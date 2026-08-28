@@ -5,7 +5,7 @@ export component Tile inherits Rectangle {
 	height: 100px;
 	in property <[TileData]> tileset: [];
 	in property <bool> imageVisible: true;
-	in-out property <int> tileId: 0;
+	in-out property <int> tileId;
 
 	visible: imageVisible;
 
@@ -13,16 +13,22 @@ export component Tile inherits Rectangle {
 		source: parent.tileset[parent.tileId].image.source;
 		source-clip-x: parent.tileset[parent.tileId].image.clipX;
 		source-clip-y: parent.tileset[parent.tileId].image.clipY;
-		source-clip-width: parent.tileset[parent.tileId].image.clipWidth;
-		source-clip-height: parent.tileset[parent.tileId].image.clipHeight;
+		source-clip-width: 16; //parent.tileset[parent.tileId].image.clipWidth;
+		source-clip-height: 16; //parent.tileset[parent.tileId].image.clipHeight;
 		width: parent.width;
 		height: parent.height;
 		image-rendering: pixelated;
 	}
 
-	TouchArea {
-		clicked => {
-			parent.tileId = Math.mod((parent.tileId + 1), parent.tileset.length);
+	FocusScope {
+		key-pressed(event) => {
+			debug(event.text);
+
+			if (event.text == Key.W) {
+				parent.tileId = Math.mod((parent.tileId + 1), parent.tileset.length);
+			}
+
+			accept;
 		}
 	}
 }

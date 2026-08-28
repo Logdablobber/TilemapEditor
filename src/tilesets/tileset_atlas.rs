@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use crate::{ClippedImage, primatives::point::Point};
-use slint::{Image, SelectBundledTranslationError::NoTranslationsBundled};
+use slint::{Image};
 
 pub struct TilesetAtlas {
 	pub source: RefCell<Image>,
@@ -53,6 +53,20 @@ impl TilesetAtlas {
 	}
 
 	pub fn get_all_tiles(&self) -> Vec<ClippedImage> {
+		let mut tiles: Vec<ClippedImage> = vec![];
 
+		for x in 0..self.cols {
+			for y in 0..self.rows {
+				tiles.push(ClippedImage {
+					source: self.source.clone().into_inner(),
+					clipX: (x * self.tile_width) as i32,
+					clipY: (y * self.tile_height) as i32,
+					clipWidth: self.tile_width as i32,
+					clipHeight: self.tile_width as i32,
+				});
+			}
+		}
+
+		tiles
 	}
 }
