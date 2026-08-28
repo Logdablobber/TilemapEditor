@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 fltk = "^1.5"
+include_assets = "1.0.0"

@@ -1,6 +1,14 @@
+mod image_button;
+mod tilemap;
+
+use image_button::ImageButton;
+
 use std::{rc::Rc, sync::Mutex};
 
-use fltk::{app, button::Button, frame::Frame, prelude::*, window::Window};
+use fltk::{app::{self, ClipboardContent::Image}, button::Button, enums, frame::Frame, prelude::*, window::Window};
+use include_assets::{NamedArchive, include_dir};
+
+use crate::tilemap::Tilemap;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Message {
@@ -9,42 +17,28 @@ pub enum Message {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+	let archive = NamedArchive::load(include_dir!("src/Assets"));
+	let image_asset = archive.get("ejc.png").unwrap();
+
     let app = app::App::default().with_scheme(app::Scheme::Gleam);
 	let mut wind = Window::default()
 						.with_size(160, 200)
 						.center_screen()
 						.with_label("Counter");
-	let mut frame = Frame::default()
-						.with_size(100, 40)
-						.center_of(&wind)
-						.with_label("0");
-	let mut but_inc = Button::default()
-						.size_of(&frame)
-						.above_of(&frame, 0)
-						.with_label("+");
-	let mut but_dec = Button::default()
-						.size_of(&frame)
-						.below_of(&frame, 0)
-						.with_label("-");
+
+	let tilemap = Tilemap::new(image_asset, 10, 10);
+
+	wind.resize_callback( move |_,_,_,_,_| { tilemap.on_resize() });
+	//let mut btn = ImageButton::new(image_asset);
+	//btn.set_color(enums::Color::Cyan);
+	//btn.set_callback(|_| println!("Clicked"));
 	wind.make_resizable(true);
 	wind.end();
 	wind.show();
-	
-	let (s, r) = app::channel::<Message>();
 
-	but_inc.emit(s, Message::Increment);
-	but_dec.emit(s, Message::Decrement);
+	app.run().unwrap();
 
-	while app.wait() {
-		let label: i32 = frame.label().parse()?;
-
-		if let Some(msg) = r.recv() {
-			match msg {
-				Message::Increment => frame.set_label(&(label + 1).to_string()),
-				Message::Decrement => frame.set_label(&(label - 1).to_string()),
-			}
-		}
-	}
+	//println!("Our button was clicked {} times", btn.num_clicks());
 
 	Ok(())
 }
