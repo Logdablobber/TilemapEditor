@@ -1,44 +1,16 @@
-mod image_button;
-mod tilemap;
+use slint::ModelRc;
 
-use image_button::ImageButton;
+mod tilesets;
+mod primatives;
 
-use std::{rc::Rc, sync::Mutex};
+slint::include_modules!();
 
-use fltk::{app::{self, ClipboardContent::Image}, button::Button, enums, frame::Frame, prelude::*, window::Window};
-use include_assets::{NamedArchive, include_dir};
+fn main() -> Result<(), slint::PlatformError> {
+    let main_window = MainWindow::new()?;
 
-use crate::tilemap::Tilemap;
+	main_window.set_size(64.0);
 
-#[derive(Debug, Clone, Copy)]
-pub enum Message {
-	Increment,
-	Decrement,
-}
+	main_window.set_Tileset();
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-	let archive = NamedArchive::load(include_dir!("src/Assets"));
-	let image_asset = archive.get("ejc.png").unwrap();
-
-    let app = app::App::default().with_scheme(app::Scheme::Gleam);
-	let mut wind = Window::default()
-						.with_size(160, 200)
-						.center_screen()
-						.with_label("Counter");
-
-	let tilemap = Tilemap::new(image_asset, 10, 10);
-
-	wind.resize_callback( move |_,_,_,_,_| { tilemap.on_resize() });
-	//let mut btn = ImageButton::new(image_asset);
-	//btn.set_color(enums::Color::Cyan);
-	//btn.set_callback(|_| println!("Clicked"));
-	wind.make_resizable(true);
-	wind.end();
-	wind.show();
-
-	app.run().unwrap();
-
-	//println!("Our button was clicked {} times", btn.num_clicks());
-
-	Ok(())
+    main_window.run()
 }

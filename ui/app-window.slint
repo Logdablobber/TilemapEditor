@@ -1,0 +1,21 @@
+import { Tile } from "tile.slint";
+import { TileData } from "tiledata.slint";
+import { ClippedImage } from "clipped-image.slint";
+
+export component MainWindow inherits Window {
+
+	in property <[TileData]> Tileset: [
+	];
+
+	in property <length> size: 100px;
+
+	for tile[i] in 9 : Tile {
+		x: Math.mod(i, 3) * size;
+		y: Math.floor(i / 3) * size;
+		width: size;
+		height: size;
+		tileset: Tileset;
+		tileId: 0;
+		imageVisible: true;
+	}
+}
