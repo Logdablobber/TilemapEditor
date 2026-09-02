@@ -1,0 +1,27 @@
+import { VerticalBox, ComboBox } from "std-widgets.slint";
+import { TileSet } from "tileset.slint";
+import { SelectorTileGrid } from "../TileGrids/selector-tile-grid.slint";
+import { Select, SelectItem } from "../slintcn/components/select.slint";
+
+export component TileSetSelector inherits VerticalBox {
+	in property <TileSet> selector-tileset;
+	in property <length> size: 100px;
+	in property <[SelectItem]> tileset-names: [];
+	in-out property <int> current-tileset-index: 0;
+
+	spacing: 0px;
+
+	callback set-set-id(int);
+
+	Select {
+		width: 300px;
+		height: 30px;
+		items: tileset-names;
+		selected-index <=> current-tileset-index;
+	}
+
+	SelectorTileGrid {
+		tileset: selector-tileset;
+		size: size;
+	}
+}

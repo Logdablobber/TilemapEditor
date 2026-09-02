@@ -1,0 +1,42 @@
+import { SelectorTile } from "./selector-tile.slint";
+import { TileSet } from "../Tileset/tileset.slint";
+import { Settings } from "../settings.slint";
+
+export component SelectorTileGrid inherits Rectangle {
+	in property <TileSet> tileset;
+	in property <length> size: 100px;
+
+	width: size * tileset.Columns;
+	height: size * tileset.Rows;
+
+	changed tileset => {
+		debug("tileset changed");
+	}
+
+	Image {
+		x: parent.x;
+		y: parent.y;
+		source: parent.tileset.Source;
+		width: size * parent.tileset.Columns;
+		height: size * parent.tileset.Rows;
+		image-rendering: pixelated;
+	}
+
+	TouchArea {
+		x: parent.x;
+		y: parent.y;
+		width: parent.width;
+		height: parent.height;
+		pointer-event(event) => {
+			if (event.button != PointerEventButton.left || event.kind != PointerEventKind.up) {
+				return;
+			}
+
+			let tile-x = Math.floor(self.mouse-x / size);
+			let tile-y = Math.floor(self.mouse-y / size);
+
+			Settings.set-id = tile-y * parent.tileset.Columns + tile-x + tileset.FirstGUID;
+			debug("Clicked tile: ", Settings.set-id);
+		}
+	}
+}

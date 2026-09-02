@@ -1,39 +1,50 @@
-use std::{path::{self, Path}, rc::Rc};
+use std::rc::Rc;
 
-use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{ModelRc, VecModel};
 
 use include_assets::{NamedArchive, include_dir};
 
-use crate::tilesets::tileset_atlas::TilesetAtlas;
+use crate::utils::funcs::Funcs;
+use crate::utils::image_loader::ImageLoader;
 
 mod tilesets;
-mod primatives;
+mod utils;
 
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
-	let archive = NamedArchive::load(include_dir!("./src/Assets/"));
-	let tileset_image_data = archive.get("Tileset.png").unwrap();
+	let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
 
-    let main_window = MainWindow::new()?;
+    let main_window = Rc::new(MainWindow::new()?);
+
+	Funcs::init(main_window.clone());
+
+	let tile_ids = Rc::new(VecModel::from(
+		vec![42, 42, 42, 
+			42, 42, 42, 
+			42, 42, 42]));
 
 	main_window.set_size(64.0);
+	main_window.set_cols(3);
+	main_window.set_tileIds(ModelRc::from(tile_ids.clone()));
 
-	let tileset_image = image::load_from_memory(tileset_image_data).expect("Error loading tileset").into_rgba8();
+	let main_window_weak = main_window.as_weak();
 
-	let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-		tileset_image.as_raw(),
-		tileset_image.width(),
-		tileset_image.height(),
-	);
+	main_window.on_get_tile_data(move |tile_id| {
+		let tilesets = main_window_weak.unwrap().get_tilesets();
 
-	let atlas = TilesetAtlas::new(Image::from_rgba8(buffer), 16, 16);
+		return tilesets.get_tile(tile_id).expect("Tile doesn't exist");
+	});
 
-	let tiles = TileData::from(atlas.get_all_tiles());
+	let empty_image = ImageLoader::load(archive.clone(), "empty-image.png").expect("Failed to load empty image");
 
-	let tile_model = ModelRc::from(Rc::new(VecModel::from(tiles)));
+	let tileset = TileSet::new(archive.clone(), "Tileset.png", 16, 16);
+	let obj_tileset = TileSet::new(archive.clone(), "Objects.png", 16, 16);
 
-	main_window.set_Tileset(tile_model);
+	let tileset_collection = TileSetCollection::new(empty_image, vec![tileset, obj_tileset]);
+
+	main_window.set_selector_tileset(tileset_collection.get_tileset(0).expect(""));
+	main_window.set_tilesets(tileset_collection);
 
     main_window.run()
 }

@@ -1,2 +1,3 @@
-pub mod tileset_atlas;
 pub mod tile_data;
+pub mod tileset;
+pub mod tileset_collection;

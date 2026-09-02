@@ -1,0 +1,59 @@
+use std::rc::Rc;
+
+use slint::{Image, Model, ModelRc, VecModel};
+
+use crate::{ClippedImage, TileData, TileSet, TileSetCollection};
+
+impl TileSetCollection {
+
+	pub fn new(empty_image: Image, mut tilesets: Vec<TileSet>) -> Self {
+		let mut index: i32 = 1; // 0 is no tile
+
+		for tileset in &mut tilesets {
+			tileset.FirstGUID = index;
+
+			index += tileset.count() as i32;
+		}
+
+		let tilesets = ModelRc::from(Rc::new(VecModel::from(tilesets)));
+
+		Self {
+			tilesets,
+			empty_image,
+		}
+	}
+
+	pub fn get_tile(&self, tile_id: i32) -> Result<TileData, &'static str> {
+		if tile_id == 0 {
+			return Ok(TileData { 
+			image: ClippedImage{
+				source: self.empty_image.clone(),
+				clipX: 0,
+				clipY: 0,
+				clipHeight: 16,
+				clipWidth: 16,
+			}, 
+			tileId: 0});
+		}
+
+		for i in 0..self.tilesets.row_count() {
+			let tileset = self.tilesets.row_data(i).expect("Tileset doesn't exist...");
+
+			if tileset.FirstGUID + (tileset.count() as i32) < tile_id {
+				continue;
+			}
+
+			return Ok(tileset.Tiles.row_data((tile_id - tileset.FirstGUID) as usize).expect(format!("Tile didn't exist (id: {})", tile_id).as_str()));
+		}
+
+		Err("Failed to find tile")
+	}
+
+	pub fn get_tileset(&self, index: usize) -> Result<TileSet, &'static str> {
+		if index >= self.tilesets.row_count() {
+			return Err("Index out of range");
+		}
+
+		return Ok(self.tilesets.row_data(index).expect("Tileset doesn't exist"));
+	}
+}

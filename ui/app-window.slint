@@ -1,21 +1,113 @@
-import { Tile } from "tile.slint";
-import { TileData } from "tiledata.slint";
-import { ClippedImage } from "clipped-image.slint";
+import { TileData } from "Tileset/tiledata.slint";
+import { TileSet } from "Tileset/tileset.slint";
+import { TileSetCollection } from "Tileset/tileset-collection.slint";
+import { TileGrid } from "TileGrids/tile-grid.slint";
+import { SelectorTileGrid } from "TileGrids/selector-tile-grid.slint";
+import { ToolMode } from "Enums/tool-mode.slint";
+import { VerticalBox, StandardButton, StandardListView, HorizontalBox } from "std-widgets.slint";
+import { Settings } from "settings.slint";
+import { TileSetSelector } from "Tileset/tileset-selector.slint";
+import { Sheet, SheetSide } from "slintcn/components/sheet.slint";
+import { Button, ButtonVariant, ButtonSize } from "slintcn/components/button.slint";
+import { SelectItem } from "slintcn/components/select.slint";
 
 export component MainWindow inherits Window {
 
-	in property <[TileData]> Tileset: [
-	];
+	width: 800px;
+	height: 480px;
+
+	in-out property <TileSet> selector-tileset;
+
+	in property <TileSetCollection> tilesets;
 
 	in property <length> size: 100px;
 
-	for tile[i] in 9 : Tile {
-		x: Math.mod(i, 3) * size;
-		y: Math.floor(i / 3) * size;
-		width: size;
-		height: size;
-		tileset: Tileset;
-		tileId: 63;
-		imageVisible: true;
+	in property <[int]> tileIds;
+	in property <int> cols: 3;
+	in-out property <int> set-id <=> Settings.set-id;
+
+	out property <int> current-tileset-index: 0;
+
+	pure callback get-tile-data(tileId: int) -> TileData;
+
+	Flickable {
+		interactive: Settings.tool-mode == ToolMode.Navigate;
+		viewport-width: root.width * 10;
+		viewport-height: root.height * 10;
+		viewport-x: 0px;
+		viewport-y: 0px;
+
+		TileGrid {
+			cols: cols;
+			tileIds: tileIds;
+			size: 75px;
+			get-tile-data(tileId) => get-tile-data(tileId);
+		}
+	}	
+
+	changed tilesets => {
+		tileset-names = get-names(tilesets.tilesets);
+
+		selected-tileset = tilesets.tilesets[selected-tileset-index];
 	}
+
+	changed selected-tileset-index => {
+		selected-tileset = tilesets.tilesets[selected-tileset-index];
+	}
+
+	private property <[SelectItem]> tileset-names: get-names(tilesets.tilesets);
+	private property <int> selected-tileset-index: 0;
+	private property <TileSet> selected-tileset: tilesets.tilesets[selected-tileset-index];
+
+	private property <bool> side-panel-open: true;
+
+	Sheet {
+		x: 0px;
+		width: 375px;
+		panel-extent: self.width;
+		open <=> side-panel-open;
+		side: SheetSide.left;
+		title: "Tileset Selector";
+		dismiss-on-backdrop: false;
+
+		TileSetSelector {
+			width: 200px;
+			x: 0px;
+			selector-tileset: selected-tileset;
+			tileset-names: tileset-names;
+			size: 15px;
+			current-tileset-index <=> selected-tileset-index;
+		}
+	}
+
+
+	FocusScope {
+		key-pressed(event) => {
+			if (event.text == "x") {
+				if (Settings.tool-mode == ToolMode.Navigate) {
+					Settings.tool-mode = ToolMode.SetTile;
+					debug("Mode set to Set Tile");
+				}
+
+				else if (Settings.tool-mode == ToolMode.SetTile) {
+					Settings.tool-mode = ToolMode.Navigate;
+					debug("Mode set to Navigate");
+				}
+
+				return EventResult.accept;
+			}
+
+			if (event.text == "z") {
+				current-tileset-index = Math.mod(current-tileset-index + 1, tilesets.tilesets.length);
+
+				selector-tileset = tilesets.tilesets[Math.mod(current-tileset-index - 1, tilesets.tilesets.length)];
+			}
+
+			return EventResult.reject;
+		}
+	}
+
+	// Util Callbacks
+
+	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
 }

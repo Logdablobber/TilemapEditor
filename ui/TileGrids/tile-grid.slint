@@ -1,0 +1,24 @@
+import { Tile } from "./tile.slint";
+import { TileSet } from "../Tileset/tileset.slint";
+import { ToolMode } from "../Enums/tool-mode.slint";
+import { TileData } from "../Tileset/tiledata.slint";
+import { Settings } from "../settings.slint";
+
+export component TileGrid inherits Rectangle {
+	in property <int> cols: 3;
+	in property <length> size: 100px;
+	in-out property <[int]> tileIds: [];
+
+	pure callback get-tile-data(tileId: int) -> TileData; 
+
+	for tileId[i] in tileIds : Tile {
+		x: Math.mod(i, cols) * (size - Settings.tile-overlap);
+		y: Math.floor(i / cols) * (size - Settings.tile-overlap);
+		width: size;
+		height: size;
+		tileId: tileId;
+		get-tile-data(tileId) => get-tile-data(tileId);
+		imageVisible: true;
+		enabled: Settings.tool-mode == ToolMode.SetTile;
+	}	
+}

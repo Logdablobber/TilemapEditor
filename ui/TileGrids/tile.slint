@@ -1,0 +1,39 @@
+import { TileSet } from "../Tileset/tileset.slint";
+import { TileData } from "../Tileset/tiledata.slint";
+import { Settings } from "../settings.slint";
+
+export component Tile inherits Rectangle {
+	width: 100px;
+	height: 100px;
+	in property <bool> imageVisible: true;
+	in-out property <int> tileId: 0;
+	in property <bool> enabled: true;
+
+	pure callback get-tile-data(tileId: int) -> TileData;
+	private property <TileData> tile-data: get-tile-data(tileId);
+
+	visible: imageVisible;
+
+	Image {
+		source: tile-data.image.source;
+		source-clip-x: tile-data.image.clipX;
+		source-clip-y: tile-data.image.clipY;
+		source-clip-width: tile-data.image.clipWidth;
+		source-clip-height: tile-data.image.clipHeight;
+		width: parent.width;
+		height: parent.height;
+		image-rendering: pixelated;
+	}
+
+	TouchArea {
+		enabled: enabled;
+
+		pointer-event(event) => {
+			if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+				parent.tileId = Settings.set-id;
+				parent.tile-data = get-tile-data(tileId);
+				debug("Set tile to " + parent.tileId);
+			}
+		}
+	}
+}

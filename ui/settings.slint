@@ -1,0 +1,8 @@
+import { ToolMode } from "./Enums/tool-mode.slint";
+
+export global Settings {
+	in-out property <ToolMode> tool-mode: ToolMode.SetTile;
+	in-out property <int> set-id: 0;
+
+	in-out property <length> tile-overlap: 1px;
+}
