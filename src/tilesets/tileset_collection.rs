@@ -18,8 +18,8 @@ impl TileSetCollection {
 		let tilesets = ModelRc::from(Rc::new(VecModel::from(tilesets)));
 
 		Self {
-			tilesets,
-			empty_image,
+			tilesets: tilesets,
+			empty_image: empty_image,
 		}
 	}
 

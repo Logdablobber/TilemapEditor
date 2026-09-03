@@ -2,6 +2,7 @@ import { TileData } from "Tileset/tiledata.slint";
 import { TileSet } from "Tileset/tileset.slint";
 import { TileSetCollection } from "Tileset/tileset-collection.slint";
 import { TileGrid } from "TileGrids/tile-grid.slint";
+import { TileLayer } from "TileGrids/tile-layer.slint";
 import { SelectorTileGrid } from "TileGrids/selector-tile-grid.slint";
 import { ToolMode } from "Enums/tool-mode.slint";
 import { VerticalBox, StandardButton, StandardListView, HorizontalBox } from "std-widgets.slint";
@@ -22,11 +23,12 @@ export component MainWindow inherits Window {
 
 	in property <length> size: 100px;
 
-	in property <[int]> tileIds;
+	in property <[TileLayer]> layers;
 	in property <int> cols: 3;
 	in-out property <int> set-id <=> Settings.set-id;
 
 	out property <int> current-tileset-index: 0;
+	out property <int> selected-layer-index: 0;
 
 	pure callback get-tile-data(tileId: int) -> TileData;
 
@@ -36,11 +38,13 @@ export component MainWindow inherits Window {
 		viewport-height: root.height * 10;
 		viewport-x: 0px;
 		viewport-y: 0px;
+		x: sheet-width;
 
-		TileGrid {
+		 for tileIds[i] in layers : TileGrid {
 			cols: cols;
-			tileIds: tileIds;
-			size: 75px;
+			layer: tileIds;
+			size: size;
+			enabled: selected-layer-index == i;
 			get-tile-data(tileId) => get-tile-data(tileId);
 		}
 	}	
@@ -56,14 +60,16 @@ export component MainWindow inherits Window {
 	}
 
 	private property <[SelectItem]> tileset-names: get-names(tilesets.tilesets);
-	private property <int> selected-tileset-index: 0;
+	in-out property <int> selected-tileset-index: 0;
 	private property <TileSet> selected-tileset: tilesets.tilesets[selected-tileset-index];
 
 	private property <bool> side-panel-open: true;
 
+	private property <length> sheet-width: 375px;
+
 	Sheet {
 		x: 0px;
-		width: 375px;
+		width: sheet-width;
 		panel-extent: self.width;
 		open <=> side-panel-open;
 		side: SheetSide.left;
@@ -97,10 +103,21 @@ export component MainWindow inherits Window {
 				return EventResult.accept;
 			}
 
-			if (event.text == "z") {
-				current-tileset-index = Math.mod(current-tileset-index + 1, tilesets.tilesets.length);
+			if (event.text == "v") {
+				selected-layer-index = Math.mod(selected-layer-index + 1, layers.length);
 
-				selector-tileset = tilesets.tilesets[Math.mod(current-tileset-index - 1, tilesets.tilesets.length)];
+				debug("Selected layer: ", selected-layer-index);
+				return EventResult.accept;
+			}
+
+			if (event.text == "s") {
+				serialize();
+				return EventResult.accept;
+			} 
+
+			if (event.text == "l") {
+				deserialize();
+				return EventResult.accept;
 			}
 
 			return EventResult.reject;
@@ -110,4 +127,8 @@ export component MainWindow inherits Window {
 	// Util Callbacks
 
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
+
+	callback serialize();
+
+	callback deserialize();
 }

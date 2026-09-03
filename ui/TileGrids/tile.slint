@@ -7,7 +7,6 @@ export component Tile inherits Rectangle {
 	height: 100px;
 	in property <bool> imageVisible: true;
 	in-out property <int> tileId: 0;
-	in property <bool> enabled: true;
 
 	pure callback get-tile-data(tileId: int) -> TileData;
 	private property <TileData> tile-data: get-tile-data(tileId);
@@ -23,17 +22,5 @@ export component Tile inherits Rectangle {
 		width: parent.width;
 		height: parent.height;
 		image-rendering: pixelated;
-	}
-
-	TouchArea {
-		enabled: enabled;
-
-		pointer-event(event) => {
-			if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
-				parent.tileId = Settings.set-id;
-				parent.tile-data = get-tile-data(tileId);
-				debug("Set tile to " + parent.tileId);
-			}
-		}
 	}
 }

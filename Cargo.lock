@@ -9,6 +9,8 @@ dependencies = [
  "image",
  "include_assets",
  "mut-rc",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "slintcn",

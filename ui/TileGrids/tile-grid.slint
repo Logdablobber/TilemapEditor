@@ -3,15 +3,17 @@ import { TileSet } from "../Tileset/tileset.slint";
 import { ToolMode } from "../Enums/tool-mode.slint";
 import { TileData } from "../Tileset/tiledata.slint";
 import { Settings } from "../settings.slint";
+import { TileLayer } from "./tile-layer.slint";
 
 export component TileGrid inherits Rectangle {
 	in property <int> cols: 3;
 	in property <length> size: 100px;
-	in-out property <[int]> tileIds: [];
+	in-out property <TileLayer> layer;
+	in property <bool> enabled: true;
 
 	pure callback get-tile-data(tileId: int) -> TileData; 
 
-	for tileId[i] in tileIds : Tile {
+	for tileId[i] in layer.data : Tile {
 		x: Math.mod(i, cols) * (size - Settings.tile-overlap);
 		y: Math.floor(i / cols) * (size - Settings.tile-overlap);
 		width: size;
@@ -19,6 +21,48 @@ export component TileGrid inherits Rectangle {
 		tileId: tileId;
 		get-tile-data(tileId) => get-tile-data(tileId);
 		imageVisible: true;
-		enabled: Settings.tool-mode == ToolMode.SetTile;
 	}	
+
+	private property <int> previous-tile-index: -1;
+
+	TouchArea {
+		enabled: Settings.tool-mode == ToolMode.SetTile && enabled;
+
+		pointer-event(event) => {
+			if (event.button == PointerEventButton.left && 
+				event.kind == PointerEventKind.down) {
+				let localX = self.mouse-x;
+				let localY = self.mouse-y;
+				let col = Math.floor(localX / (size - Settings.tile-overlap));
+				let row = Math.floor(localY / (size - Settings.tile-overlap));
+				let index = row * cols + col;
+
+				if (index >= 0 && index < layer.data.length) {
+					layer.data[index] = Settings.set-id;
+					debug("Set tile to " + Settings.set-id);
+				}
+
+				return;
+			}
+
+			if (event.button == PointerEventButton.left && 
+				event.kind == PointerEventKind.up) {
+				previous-tile-index = -1;
+			}
+		}
+
+		moved() => {
+			let localX = self.mouse-x;
+			let localY = self.mouse-y;
+			let col = Math.floor(localX / (size - Settings.tile-overlap));
+			let row = Math.floor(localY / (size - Settings.tile-overlap));
+			let index = row * cols + col;
+
+			if (index >= 0 && index < layer.data.length && previous-tile-index != index) {
+				layer.data[index] = Settings.set-id;
+				previous-tile-index = index;
+				debug("Set tile to " + Settings.set-id);
+			}
+		}
+	}
 }
