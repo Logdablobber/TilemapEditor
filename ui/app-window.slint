@@ -46,6 +46,7 @@ export component MainWindow inherits Window {
 			size: size;
 			enabled: selected-layer-index == i;
 			get-tile-data(tileId) => get-tile-data(tileId);
+			build-layer(layer) => bake-tiles(layer);
 		}
 	}	
 
@@ -127,6 +128,8 @@ export component MainWindow inherits Window {
 	// Util Callbacks
 
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
+
+	pure callback bake-tiles(layer: TileLayer) -> image;
 
 	callback serialize();
 

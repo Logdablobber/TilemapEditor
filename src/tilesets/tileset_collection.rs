@@ -49,11 +49,39 @@ impl TileSetCollection {
 		Err("Failed to find tile")
 	}
 
+	// returns the index of the tileset containing the tile_id
+	// and the first guid of that tileset
+	pub fn get_index_first_guid(&self, tile_id: i32) -> Option<(i32, i32)> {
+		if tile_id == 0 {
+			return Some((-1, 0));
+		}
+
+		for i in 0..self.tilesets.row_count() {
+			let tileset = self.tilesets.row_data(i).expect("Tileset doesn't exist...");
+
+			if tileset.FirstGUID + (tileset.count() as i32) < tile_id {
+				continue;
+			}
+
+			return Some((i as i32, tileset.FirstGUID));
+		}
+
+		return None;
+	}
+
 	pub fn get_tileset(&self, index: usize) -> Result<TileSet, &'static str> {
 		if index >= self.tilesets.row_count() {
 			return Err("Index out of range");
 		}
 
 		return Ok(self.tilesets.row_data(index).expect("Tileset doesn't exist"));
+	}
+
+	pub fn get_width(&self) -> i32 {
+		return self.tilesets.row_data(0).unwrap().TileWidth;
+	}
+
+	pub fn get_height(&self) -> i32 {
+		return self.tilesets.row_data(0).unwrap().TileHeight;
 	}
 }

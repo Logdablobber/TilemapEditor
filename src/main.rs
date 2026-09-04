@@ -16,6 +16,7 @@ use crate::utils::image_loader::ImageLoader;
 mod tilesets;
 mod utils;
 mod serialization;
+mod primatives;
 
 slint::include_modules!();
 

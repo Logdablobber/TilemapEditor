@@ -12,16 +12,23 @@ export component TileGrid inherits Rectangle {
 	in property <bool> enabled: true;
 
 	pure callback get-tile-data(tileId: int) -> TileData; 
+	pure callback build-layer(layer: TileLayer) -> image;
 
-	for tileId[i] in layer.data : Tile {
-		x: Math.mod(i, cols) * (size - Settings.tile-overlap);
-		y: Math.floor(i / cols) * (size - Settings.tile-overlap);
-		width: size;
-		height: size;
-		tileId: tileId;
-		get-tile-data(tileId) => get-tile-data(tileId);
-		imageVisible: true;
-	}	
+	private property <image> baked-layer: build-layer(layer);
+
+	changed layer => {
+		baked-layer = build-layer(layer);
+	}
+
+	Image {
+		source: baked-layer;
+		width: layer.width * size;
+		height: layer.width * size;
+		x: 0px;
+		y: 0px;
+		image-rendering: pixelated;
+
+	}
 
 	private property <int> previous-tile-index: -1;
 
@@ -38,8 +45,7 @@ export component TileGrid inherits Rectangle {
 				let index = row * cols + col;
 
 				if (index >= 0 && index < layer.data.length) {
-					layer.data[index] = Settings.set-id;
-					debug("Set tile to " + Settings.set-id);
+					set-tile(index, Settings.set-id);
 				}
 
 				return;
@@ -59,10 +65,15 @@ export component TileGrid inherits Rectangle {
 			let index = row * cols + col;
 
 			if (index >= 0 && index < layer.data.length && previous-tile-index != index) {
-				layer.data[index] = Settings.set-id;
+				set-tile(index, Settings.set-id);
 				previous-tile-index = index;
-				debug("Set tile to " + Settings.set-id);
 			}
 		}
+	}
+
+	function set-tile(index: int, value: int) {
+		layer.data[index] = Settings.set-id;
+		baked-layer = build-layer(layer);
+		debug("Set tile to " + value);
 	}
 }
