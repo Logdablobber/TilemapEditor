@@ -5,12 +5,15 @@ import { TileGrid } from "TileGrids/tile-grid.slint";
 import { TileLayer } from "TileGrids/tile-layer.slint";
 import { SelectorTileGrid } from "TileGrids/selector-tile-grid.slint";
 import { ToolMode } from "Enums/tool-mode.slint";
-import { VerticalBox, StandardButton, StandardListView, HorizontalBox } from "std-widgets.slint";
+import { VerticalBox, StandardButton, StandardListView, HorizontalBox, ListView } from "std-widgets.slint";
 import { Settings } from "settings.slint";
 import { TileSetSelector } from "Tileset/tileset-selector.slint";
 import { Sheet, SheetSide } from "slintcn/components/sheet.slint";
 import { Button, ButtonVariant, ButtonSize } from "slintcn/components/button.slint";
 import { SelectItem } from "slintcn/components/select.slint";
+import { LucidePaths } from "slintcn/components/lucide-paths.slint";
+import { Palette } from "slintcn/theme/palette.slint";
+import { LayerSelector } from "TileGrids/layer-selector.slint";
 
 export component MainWindow inherits Window {
 
@@ -31,6 +34,26 @@ export component MainWindow inherits Window {
 	out property <int> selected-layer-index: 0;
 
 	pure callback get-tile-data(tileId: int) -> TileData;
+
+	MenuBar {
+		Menu {
+			title: @tr("File");
+			MenuItem {
+				title: @tr("New");
+				activated => { debug("New Pressed"); }
+				
+			}
+			MenuItem {
+				title: @tr("Open");
+				activated => { deserialize() }
+			}
+			MenuItem {
+				title: @tr("Save");
+				activated => { serialize(); }
+				shortcut: @keys(Control + S);
+			}
+		}
+	}
 
 	Flickable {
 		interactive: Settings.tool-mode == ToolMode.Navigate;
@@ -77,6 +100,15 @@ export component MainWindow inherits Window {
 		title: "Tileset Selector";
 		dismiss-on-backdrop: false;
 
+		LayerSelector {
+			background: Palette.neutral-800;
+			selected-background: Palette.neutral-600;
+			hovered-background: Palette.neutral-700;
+			font-color: Palette.neutral-200;
+			layers: layers;
+			selected-layer <=> selected-layer-index;
+		}
+
 		TileSetSelector {
 			width: 200px;
 			x: 0px;
@@ -111,12 +143,12 @@ export component MainWindow inherits Window {
 				return EventResult.accept;
 			}
 
-			if (event.text == "s") {
+			if (event.text == "s" && false) {
 				serialize();
 				return EventResult.accept;
 			} 
 
-			if (event.text == "l") {
+			if (event.text == "l" && false) {
 				deserialize();
 				return EventResult.accept;
 			}

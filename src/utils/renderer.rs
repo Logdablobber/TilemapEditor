@@ -9,6 +9,8 @@ pub struct Renderer {
 
 impl Renderer {
 
+	// TODO: make it so that this can update with small changed 
+	// this would allow animation support and make it more efficient
 	pub fn batch_images(tile_collections: Vec<&TileCollection>, 
 						width: u32, 
 						height: u32) -> Image {

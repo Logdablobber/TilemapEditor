@@ -1,4 +1,3 @@
-import { Tile } from "./tile.slint";
 import { TileSet } from "../Tileset/tileset.slint";
 import { ToolMode } from "../Enums/tool-mode.slint";
 import { TileData } from "../Tileset/tiledata.slint";
@@ -27,7 +26,6 @@ export component TileGrid inherits Rectangle {
 		x: 0px;
 		y: 0px;
 		image-rendering: pixelated;
-
 	}
 
 	private property <int> previous-tile-index: -1;

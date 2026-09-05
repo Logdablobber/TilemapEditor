@@ -1,6 +1,6 @@
-import { SelectorTile } from "./selector-tile.slint";
 import { TileSet } from "../Tileset/tileset.slint";
 import { Settings } from "../settings.slint";
+import { Funcs } from "../funcs.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
@@ -22,7 +22,17 @@ export component SelectorTileGrid inherits Rectangle {
 		image-rendering: pixelated;
 	}
 
-	TouchArea {
+	Image {
+		visible: touch-area.has-hover && !touch-area.pressed;
+		x: parent.x + Funcs.floor-to(touch-area.mouse-x / 1px, size / 1px) * 1px;
+		y: parent.y + Funcs.floor-to(touch-area.mouse-y / 1px, size / 1px) * 1px;
+		source: @image-url("../../src/Assets/white-square.png");
+		colorize: Colors.white.transparentize(0.5);
+		width: size;
+		height: size;
+	}
+
+	touch-area := TouchArea {
 		x: parent.x;
 		y: parent.y;
 		width: parent.width;

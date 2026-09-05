@@ -1,0 +1,9 @@
+export global Funcs {
+
+	// rounds the value a down to nearest multiple of b
+	// Ex: (9, 2) => 8
+	//     (10, 7) => 7
+	public pure function floor-to(a: int, b: int) -> int {
+		return Math.floor(a / b) * b;
+	}
+}
