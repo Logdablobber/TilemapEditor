@@ -14,6 +14,21 @@ import { SelectItem } from "slintcn/components/select.slint";
 import { LucidePaths } from "slintcn/components/lucide-paths.slint";
 import { Palette } from "slintcn/theme/palette.slint";
 import { LayerSelector } from "TileGrids/layer-selector.slint";
+import { LineData } from "TileGrids/line-data.slint";
+
+export global Functions {
+	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
+
+	pure callback bake-tiles(layer: TileLayer) -> image;
+
+	callback serialize();
+
+	callback deserialize();
+
+	pure callback get-selection-borders([[bool]]) -> [LineData];
+
+	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
+}
 
 export component MainWindow inherits Window {
 
@@ -33,8 +48,6 @@ export component MainWindow inherits Window {
 	out property <int> current-tileset-index: 0;
 	out property <int> selected-layer-index: 0;
 
-	pure callback get-tile-data(tileId: int) -> TileData;
-
 	MenuBar {
 		Menu {
 			title: @tr("File");
@@ -45,11 +58,11 @@ export component MainWindow inherits Window {
 			}
 			MenuItem {
 				title: @tr("Open");
-				activated => { deserialize() }
+				activated => { Functions.deserialize() }
 			}
 			MenuItem {
 				title: @tr("Save");
-				activated => { serialize(); }
+				activated => { Functions.serialize(); }
 				shortcut: @keys(Control + S);
 			}
 		}
@@ -68,13 +81,12 @@ export component MainWindow inherits Window {
 			layer: tileIds;
 			size: size;
 			enabled: selected-layer-index == i;
-			get-tile-data(tileId) => get-tile-data(tileId);
-			build-layer(layer) => bake-tiles(layer);
+			build-layer(layer) => Functions.bake-tiles(layer);
 		}
 	}	
 
 	changed tilesets => {
-		tileset-names = get-names(tilesets.tilesets);
+		tileset-names = Functions.get-names(tilesets.tilesets);
 
 		selected-tileset = tilesets.tilesets[selected-tileset-index];
 	}
@@ -83,7 +95,7 @@ export component MainWindow inherits Window {
 		selected-tileset = tilesets.tilesets[selected-tileset-index];
 	}
 
-	private property <[SelectItem]> tileset-names: get-names(tilesets.tilesets);
+	private property <[SelectItem]> tileset-names: Functions.get-names(tilesets.tilesets);
 	in-out property <int> selected-tileset-index: 0;
 	private property <TileSet> selected-tileset: tilesets.tilesets[selected-tileset-index];
 
@@ -116,6 +128,8 @@ export component MainWindow inherits Window {
 			tileset-names: tileset-names;
 			size: 15px;
 			current-tileset-index <=> selected-tileset-index;
+			get-selection-borders(data) => Functions.get-selection-borders(data);
+			generate-2d-bool-array(width, height, default) => Functions.generate-2d-bool-array(width, height, default);
 		}
 	}
 
@@ -144,26 +158,16 @@ export component MainWindow inherits Window {
 			}
 
 			if (event.text == "s" && false) {
-				serialize();
+				Functions.serialize();
 				return EventResult.accept;
 			} 
 
 			if (event.text == "l" && false) {
-				deserialize();
+				Functions.deserialize();
 				return EventResult.accept;
 			}
 
 			return EventResult.reject;
 		}
 	}
-
-	// Util Callbacks
-
-	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
-
-	pure callback bake-tiles(layer: TileLayer) -> image;
-
-	callback serialize();
-
-	callback deserialize();
 }

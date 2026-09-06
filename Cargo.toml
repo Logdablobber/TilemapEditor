@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bitvec = "1.1.1"
 image = "0.25.10"
 include_assets = "1.0.0"
 mut-rc = "0.1.3"

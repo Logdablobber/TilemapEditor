@@ -25,18 +25,12 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let main_window = Rc::new(MainWindow::new()?);
 
-	Funcs::init(main_window.clone());
+	let mut funcs = main_window.global::<Functions>();
+
+	Funcs::init(main_window.clone(), &mut funcs);
 
 	create_tilemap(main_window.clone(), 10, 10, 3);
 	main_window.set_size(64.0);
-
-	let main_window_weak = main_window.as_weak();
-
-	main_window.on_get_tile_data(move |tile_id| {
-		let tilesets = main_window_weak.unwrap().get_tilesets();
-
-		return tilesets.get_tile(tile_id).expect("Tile doesn't exist");
-	});
 
 	let empty_image = ImageLoader::load(archive.clone(), "empty-image.png").expect("Failed to load empty image");
 
@@ -50,7 +44,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
 	let main_window_weak2 = main_window.as_weak();
 
-	main_window.on_serialize(move || {
+	funcs.on_serialize(move || {
 		let main_window = main_window_weak2.unwrap();
 
 		let json = TilemapSerializer::serialize(main_window).expect("Failed to serialize");
@@ -62,7 +56,7 @@ fn main() -> Result<(), slint::PlatformError> {
 	});
 
 	let main_window_weak3 = main_window.as_weak();
-	main_window.on_deserialize(move || {
+	funcs.on_deserialize(move || {
 		let main_window = main_window_weak3.unwrap();
 
 		let world = TilemapSerializer::deserialize("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\tilemap.json").unwrap();

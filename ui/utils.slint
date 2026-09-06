@@ -1,0 +1,6 @@
+export global Utils {
+	// floors value a to the greatest b less than or equal to a
+	public pure function floor-to(a: float, b: int) -> int {
+		return Math.floor(a / b) * b;
+	}
+}

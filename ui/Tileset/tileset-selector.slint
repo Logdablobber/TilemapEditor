@@ -2,12 +2,16 @@ import { VerticalBox, ComboBox } from "std-widgets.slint";
 import { TileSet } from "tileset.slint";
 import { SelectorTileGrid } from "../TileGrids/selector-tile-grid.slint";
 import { Select, SelectItem } from "../slintcn/components/select.slint";
+import { LineData } from "../TileGrids/line-data.slint";
 
 export component TileSetSelector inherits VerticalBox {
 	in property <TileSet> selector-tileset;
 	in property <length> size: 100px;
 	in property <[SelectItem]> tileset-names: [];
 	in-out property <int> current-tileset-index: 0;
+
+	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
+	pure callback get-selection-borders([[bool]]) -> [LineData];
 
 	spacing: 0px;
 
@@ -23,5 +27,7 @@ export component TileSetSelector inherits VerticalBox {
 	SelectorTileGrid {
 		tileset: selector-tileset;
 		size: size;
+		get-selection-borders(data) => get-selection-borders(data);
+		generate-2d-bool-array(width, height, default) => generate-2d-bool-array(width, height, default);
 	}
 }

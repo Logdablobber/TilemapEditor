@@ -27,23 +27,25 @@ impl Renderer {
 			let buffer = collection.image.to_rgba8_premultiplied().unwrap();
 
 			let buffer_width = buffer.width();
-			let buffer_height = buffer.height();
 
 			let tile_width = collection.tile_width as u32;
 			let tile_height = collection.tile_height as u32;
+
+			// these are for cropping the tileset buffer
+			let mut tile_bytes: Vec<u8> = Vec::with_capacity(tile_width as usize * tile_height as usize * 4);
+			let src_bytes = buffer.as_bytes();
+			let bw = buffer_width as usize;
+			let tw = tile_width as usize;
+			let th = tile_height as usize;
 
 			for (tile_id, positions) in &collection.tiles {
 				let x = (tile_id % collection.columns) * collection.tile_width;
 				let y = (tile_id / collection.columns) * collection.tile_height;
 
 				// Crop the tile bytes from the tileset buffer into a small pixmap
-				let src_bytes = buffer.as_bytes();
-				let bw = buffer_width as usize;
-				let tw = tile_width as usize;
-				let th = tile_height as usize;
 				let xi = x as usize;
 				let yi = y as usize;
-				let mut tile_bytes: Vec<u8> = Vec::with_capacity(tw * th * 4);
+				tile_bytes.clear();
 				for row in 0..th {
 					let src_row = yi + row;
 					let start = (src_row * bw + xi) * 4;

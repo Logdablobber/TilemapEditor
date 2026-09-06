@@ -9,8 +9,7 @@ export component TileGrid inherits Rectangle {
 	in property <length> size: 100px;
 	in-out property <TileLayer> layer;
 	in property <bool> enabled: true;
-
-	pure callback get-tile-data(tileId: int) -> TileData; 
+	
 	pure callback build-layer(layer: TileLayer) -> image;
 
 	private property <image> baked-layer: build-layer(layer);

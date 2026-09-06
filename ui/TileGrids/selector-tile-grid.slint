@@ -1,17 +1,36 @@
 import { TileSet } from "../Tileset/tileset.slint";
 import { Settings } from "../settings.slint";
-import { Funcs } from "../funcs.slint";
+import { LineData } from "line-data.slint";
+import { Utils } from "../Utils.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
 	in property <length> size: 100px;
 
+	pure callback get-selection-borders([[bool]]) -> [LineData];
+	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
+
+	private property <[LineData]> selection-borders: get-selection-borders(selection-grid);
+
+	private property <[[bool]]> selection-grid: generate-2d-bool-array(tileset.Columns, tileset.Rows, false);
+
+	// this is needed bc setting anything on the selection-grid will remove the binding
+	changed tileset => {
+		selection-grid = generate-2d-bool-array(tileset.Columns, tileset.Rows, false);
+		debug("tileset changed!");
+	}
+
+	changed selection-grid => {
+		selection-borders = get-selection-borders(selection-grid);
+		debug("selection grid changed!");
+	}
+
+	changed selection-borders => {
+		debug("selection borders changed!");
+	}
+
 	width: size * tileset.Columns;
 	height: size * tileset.Rows;
-
-	changed tileset => {
-		debug("tileset changed");
-	}
 
 	Image {
 		x: parent.x;
@@ -24,12 +43,32 @@ export component SelectorTileGrid inherits Rectangle {
 
 	Image {
 		visible: touch-area.has-hover && !touch-area.pressed;
-		x: parent.x + Funcs.floor-to(touch-area.mouse-x / 1px, size / 1px) * 1px;
-		y: parent.y + Funcs.floor-to(touch-area.mouse-y / 1px, size / 1px) * 1px;
+		x: parent.x + Utils.floor-to(touch-area.mouse-x / 1px, size / 1px) * 1px;
+		y: parent.y + Utils.floor-to(touch-area.mouse-y / 1px, size / 1px) * 1px;
 		source: @image-url("../../src/Assets/white-square.png");
 		colorize: Colors.white.transparentize(0.5);
 		width: size;
 		height: size;
+	}
+
+	for line in selection-borders : Path {
+		x: (line.start.x - 1px) * size / 1px + parent.x;
+		y: (line.start.y - 1px) * size / 1px + parent.y;
+		width: (line.end.x - line.start.x) * size / 1px;
+		height: (line.end.y - line.start.y) * size / 1px;
+		fill: white;
+
+		MoveTo {
+			x: 0;
+			y: 0;
+		}
+
+		LineTo {
+			x: (line.end.x - line.start.x) / 1px;
+			y: (line.end.y - line.start.y) / 1px;
+		}
+
+		Close {}
 	}
 
 	touch-area := TouchArea {
@@ -44,6 +83,9 @@ export component SelectorTileGrid inherits Rectangle {
 
 			let tile-x = Math.floor(self.mouse-x / size);
 			let tile-y = Math.floor(self.mouse-y / size);
+
+			selection-grid[tile-y][tile-x] = true;
+			selection-borders = get-selection-borders(selection-grid);
 
 			Settings.set-id = tile-y * parent.tileset.Columns + tile-x + tileset.FirstGUID;
 			debug("Clicked tile: ", Settings.set-id);
