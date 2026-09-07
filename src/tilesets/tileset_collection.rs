@@ -39,7 +39,7 @@ impl TileSetCollection {
 		for i in 0..self.tilesets.row_count() {
 			let tileset = self.tilesets.row_data(i).expect("Tileset doesn't exist...");
 
-			if tileset.FirstGUID + (tileset.count() as i32) < tile_id {
+			if tileset.FirstGUID + (tileset.count() as i32) <= tile_id {
 				continue;
 			}
 
@@ -59,7 +59,7 @@ impl TileSetCollection {
 		for i in 0..self.tilesets.row_count() {
 			let tileset = self.tilesets.row_data(i).expect("Tileset doesn't exist...");
 
-			if tileset.FirstGUID + (tileset.count() as i32) < tile_id {
+			if tileset.FirstGUID + (tileset.count() as i32) <= tile_id {
 				continue;
 			}
 

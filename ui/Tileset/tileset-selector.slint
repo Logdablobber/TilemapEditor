@@ -3,6 +3,8 @@ import { TileSet } from "tileset.slint";
 import { SelectorTileGrid } from "../TileGrids/selector-tile-grid.slint";
 import { Select, SelectItem } from "../slintcn/components/select.slint";
 import { LineData } from "../TileGrids/line-data.slint";
+import { SelectionPoint } from "selection-point.slint";
+import { TileLayer } from "../TileGrids/tile-layer.slint";
 
 export component TileSetSelector inherits VerticalBox {
 	in property <TileSet> selector-tileset;
@@ -12,6 +14,9 @@ export component TileSetSelector inherits VerticalBox {
 
 	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
 	pure callback get-selection-borders([[bool]]) -> [LineData];
+	pure callback convert-selection-to-points(selection: [[bool]], first-guid: int) -> [SelectionPoint];
+	pure callback selection-points-to-layer(selection: [SelectionPoint]) -> TileLayer;
+	pure callback set-2d-bool-rect(data: [[bool]], left: int, top: int, right: int, bottom: int, value: bool) -> [[bool]];
 
 	spacing: 0px;
 
@@ -29,5 +34,8 @@ export component TileSetSelector inherits VerticalBox {
 		size: size;
 		get-selection-borders(data) => get-selection-borders(data);
 		generate-2d-bool-array(width, height, default) => generate-2d-bool-array(width, height, default);
+		convert-selection-to-points(selection, first-guid) => convert-selection-to-points(selection, first-guid);
+		selection-points-to-layer(selection) => selection-points-to-layer(selection);
+		set-2d-bool-rect(data, left, top, right, bottom, value) => set-2d-bool-rect(data, left, top, right, bottom, value);
 	}
 }

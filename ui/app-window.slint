@@ -6,7 +6,7 @@ import { TileLayer } from "TileGrids/tile-layer.slint";
 import { SelectorTileGrid } from "TileGrids/selector-tile-grid.slint";
 import { ToolMode } from "Enums/tool-mode.slint";
 import { VerticalBox, StandardButton, StandardListView, HorizontalBox, ListView } from "std-widgets.slint";
-import { Settings } from "settings.slint";
+import { Globals } from "settings.slint";
 import { TileSetSelector } from "Tileset/tileset-selector.slint";
 import { Sheet, SheetSide } from "slintcn/components/sheet.slint";
 import { Button, ButtonVariant, ButtonSize } from "slintcn/components/button.slint";
@@ -15,6 +15,7 @@ import { LucidePaths } from "slintcn/components/lucide-paths.slint";
 import { Palette } from "slintcn/theme/palette.slint";
 import { LayerSelector } from "TileGrids/layer-selector.slint";
 import { LineData } from "TileGrids/line-data.slint";
+import { SelectionPoint } from "Tileset/selection-point.slint";
 
 export global Functions {
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
@@ -28,6 +29,18 @@ export global Functions {
 	pure callback get-selection-borders([[bool]]) -> [LineData];
 
 	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
+
+	pure callback convert-selection-to-points(selection: [[bool]], first-guid: int) -> [SelectionPoint];
+
+	callback apply-selection(layer: TileLayer, selection: [SelectionPoint], left: int, top: int);
+
+	pure callback selection-points-to-layer(selection: [SelectionPoint]) -> TileLayer;
+
+	// right and bottom are inclusive
+	pure callback set-2d-bool-rect(data: [[bool]], left: int, top: int, right: int, bottom: int, value: bool) -> [[bool]];
+
+	// generates a random number in the range [min, max)
+	callback randint(min: int, max: int) -> int;
 }
 
 export component MainWindow inherits Window {
@@ -43,7 +56,6 @@ export component MainWindow inherits Window {
 
 	in property <[TileLayer]> layers;
 	in property <int> cols: 3;
-	in-out property <int> set-id <=> Settings.set-id;
 
 	out property <int> current-tileset-index: 0;
 	out property <int> selected-layer-index: 0;
@@ -69,7 +81,7 @@ export component MainWindow inherits Window {
 	}
 
 	Flickable {
-		interactive: Settings.tool-mode == ToolMode.Navigate;
+		interactive: Globals.tool-mode == ToolMode.Navigate;
 		viewport-width: root.width * 10;
 		viewport-height: root.height * 10;
 		viewport-x: 0px;
@@ -82,6 +94,8 @@ export component MainWindow inherits Window {
 			size: size;
 			enabled: selected-layer-index == i;
 			build-layer(layer) => Functions.bake-tiles(layer);
+			apply-selection(layer, selection, left, top) => Functions.apply-selection(layer, selection, left, top);
+			randint(min, max) => Functions.randint(min, max);
 		}
 	}	
 
@@ -93,6 +107,8 @@ export component MainWindow inherits Window {
 
 	changed selected-tileset-index => {
 		selected-tileset = tilesets.tilesets[selected-tileset-index];
+		Globals.selection-points = [];
+		Globals.selection-preview-layer = Functions.selection-points-to-layer(Globals.selection-points);
 	}
 
 	private property <[SelectItem]> tileset-names: Functions.get-names(tilesets.tilesets);
@@ -130,6 +146,9 @@ export component MainWindow inherits Window {
 			current-tileset-index <=> selected-tileset-index;
 			get-selection-borders(data) => Functions.get-selection-borders(data);
 			generate-2d-bool-array(width, height, default) => Functions.generate-2d-bool-array(width, height, default);
+			convert-selection-to-points(selection, first-guid) => Functions.convert-selection-to-points(selection, first-guid);
+			selection-points-to-layer(selection) => Functions.selection-points-to-layer(selection);
+			set-2d-bool-rect(data, left, top, right, bottom, value) => Functions.set-2d-bool-rect(data, left, top, right, bottom, value);
 		}
 	}
 
@@ -137,13 +156,18 @@ export component MainWindow inherits Window {
 	FocusScope {
 		key-pressed(event) => {
 			if (event.text == "x") {
-				if (Settings.tool-mode == ToolMode.Navigate) {
-					Settings.tool-mode = ToolMode.SetTile;
+				if (Globals.tool-mode == ToolMode.Navigate) {
+					Globals.tool-mode = ToolMode.SetTile;
 					debug("Mode set to Set Tile");
 				}
 
-				else if (Settings.tool-mode == ToolMode.SetTile) {
-					Settings.tool-mode = ToolMode.Navigate;
+				else if (Globals.tool-mode == ToolMode.SetTile) {
+					Globals.tool-mode = ToolMode.RandomTile;
+					debug("Mode set to Random Tile");
+				}
+
+				else if (Globals.tool-mode == ToolMode.RandomTile) {
+					Globals.tool-mode = ToolMode.Navigate;
 					debug("Mode set to Navigate");
 				}
 

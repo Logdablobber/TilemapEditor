@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::ops::{BitAndAssign, BitOr, BitXorAssign, Not};
+use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
 
 use bitvec::prelude::*;
@@ -9,7 +9,7 @@ use slint::{Model, ModelRc};
 use crate::primatives::point::Point;
 use crate::tilesets::tile_collection::TileCollection;
 use crate::utils::renderer::Renderer;
-use crate::{Functions, LineData, MainWindow, TileSetCollection};
+use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSetCollection};
 use crate::SelectItem;
 
 pub struct Funcs {}
@@ -54,16 +54,177 @@ impl Funcs {
 		});
 
 		functions.on_generate_2d_bool_array(|width, height, default| {
-			let mut res: Vec<ModelRc<bool>> = Vec::with_capacity(height as usize);
+			return Self::generate_2d_bool_array(width as usize, height as usize, default);
+		});
 
-			for _ in 0..height {
-				let row = vec![default; width as usize];
+		functions.on_convert_selection_to_points(|selection, first_guid| {
+			let height = selection.row_count();
+			let width = selection.row_data(0).unwrap().row_count();
 
-				res.push(ModelRc::from(Rc::new(VecModel::from(row))));
+			let width_i32 = width as i32;
+
+			// position and tile_id
+			let mut points: Vec<SelectionPoint> = vec![];
+			let mut min_x = i32::MAX;
+			let mut min_y = i32::MAX;
+
+			for y in 0..height {
+				let row = selection.row_data(y).unwrap();
+
+				let y_i32 = y as i32;
+
+				for x in 0..width {
+					if !row.row_data(x).unwrap() {
+						continue;
+					}
+
+					let x_i32 = x as i32;
+
+					points.push(SelectionPoint {
+						x: x_i32,
+						y: y_i32,
+						set_id: y_i32 * width_i32 + x_i32 + first_guid,
+					});
+
+					if x_i32 < min_x {
+						min_x = x_i32;
+					}
+
+					if y_i32 < min_y {
+						min_y = y_i32;
+					}
+				}
+			}
+
+			// offset all points by the minimum
+			// this will allow the mouse to be at the top left of the selection
+			for point in &mut points {
+				point.x -= min_x;
+				point.y -= min_y;
+			}
+
+			return ModelRc::from(Rc::new(VecModel::from(points)));
+		});
+
+		// this modifies the layer in place
+		// and so doesn't need to return anything
+		functions.on_apply_selection(|layer, selection, left, top| {
+
+			for item in selection.clone().iter() {
+				let col = item.x + left;
+				let row = item.y + top;
+
+				if col >= layer.width {
+					continue;
+				}
+
+				if row >= layer.height {
+					return;
+				}
+
+				let index = row * layer.width + col;
+
+				layer.data.set_row_data(index as usize, item.set_id);
+			}
+		});
+
+		functions.on_selection_points_to_layer(|points| {
+			if points.row_count() == 0 {
+				return TileLayer { data: ModelRc::default(), height: 0, name: "Preview".to_shared_string(), width: 0 };
+			}
+
+			let mut width = 0;
+			let mut height = 0;
+		
+			for point in points.clone().iter() {
+				if point.x >= width {
+					width = point.x + 1;
+				}
+
+				if point.y >= height {
+					height = point.y + 1;
+				}
+			}
+
+			let mut data: Vec<i32> = vec![0; (width * height) as usize];
+
+			for point in points.clone().iter() {
+				let index = point.y * width + point.x;
+
+				data[index as usize] = point.set_id;
+			}
+
+			return TileLayer {
+				name: "Preview".to_shared_string(),
+				data: ModelRc::from(Rc::new(VecModel::from(data))),
+				width: width,
+				height: height,
+			};
+		});
+
+		// right and bottom are inclusive
+		functions.on_set_2d_bool_rect(|data, left, top, right, bottom, value| {
+			let width = data.row_data(0).unwrap().row_count();
+			let height = data.row_count();
+
+			// swap the edges if they are in the wrong order
+			let (right, left) = if right < left {(left, right)} else {(right, left)};
+			let (bottom, top) = if bottom < top {(top, bottom)} else {(bottom, top)};
+
+			let l = left as usize;
+			let t = top as usize;
+			let r = right as usize;
+			let b = bottom as usize;
+
+			// if the entire area inside the rectangle
+			if left <= 0 && top <= 0 && r + 1 >= width && b + 1 >= height {
+				return Self::generate_2d_bool_array(width, height, value);
+			}
+			
+			let mut res: Vec<ModelRc<bool>> = Vec::with_capacity(height);
+
+			for y in 0..height {
+				let row = data.row_data(y).unwrap();
+				let mut res_row = Vec::with_capacity(width);
+
+				for x in 0..width {
+					let data = row.row_data(x).unwrap();
+
+					if data == value {
+						res_row.push(data);
+						continue;
+					}
+
+					let inside_rect = x >= l && x <= r && y >= t && y <= b;
+
+					if inside_rect {
+						res_row.push(value);
+						continue;
+					}
+
+					res_row.push(data);
+				}
+
+				res.push(ModelRc::from(Rc::new(VecModel::from(res_row))));
 			}
 
 			return ModelRc::from(Rc::new(VecModel::from(res)));
 		});
+	
+		// generates a random number in the range [min, max)
+		functions.on_randint(|min, max| {
+			return rand::random_range(min..max);
+		})
+	}
+
+	fn generate_2d_bool_array(width: usize, height: usize, value: bool) -> ModelRc<ModelRc<bool>> {
+		let mut res: Vec<ModelRc<bool>> = Vec::with_capacity(height);
+
+		for _ in 0..height {
+			res.push(ModelRc::from(Rc::new(VecModel::from(vec![value; width]))));
+		}
+
+		return ModelRc::from(Rc::new(VecModel::from(res)));
 	}
 
 	// This will need to get updated when adding animated tiles
@@ -88,23 +249,24 @@ impl Funcs {
 
 			let (tileset_index, first_guid) = tileset_index.unwrap();
 
-			let local_tile_id = tile_id - first_guid;
+			let local_tile_id = (tile_id - first_guid) as u32;
+			let tile_pos = Point::new(i as i32 % cols, i as i32 / cols);
 
 			let tile_collection = tile_data.get_mut(&tileset_index);
 
 			if let Some(tile_collection) = tile_collection {
-				let tile_positions: Option<&Vec<Point>> = tile_collection.tiles.get(&(local_tile_id as u32));
+				let tile_positions: Option<&Vec<Point>> = tile_collection.tiles.get(&local_tile_id);
 
 				if tile_positions.is_none() {
-					tile_collection.tiles.insert(local_tile_id as u32, vec![Point::new(i as i32 % cols, i as i32 / rows)]);
+					tile_collection.tiles.insert(local_tile_id, vec![tile_pos]);
 				}
 				else {
-					tile_collection.tiles.get_mut(&(local_tile_id as u32)).unwrap().push(Point::new(i as i32 % cols, i as i32 / rows));
+					tile_collection.tiles.get_mut(&local_tile_id).unwrap().push(tile_pos);
 				}
 			} else {
 				let mut tile_positions: HashMap<u32, Vec<Point>> = HashMap::new();
 
-				tile_positions.insert(local_tile_id as u32, vec![Point::new(i as i32 % cols, i as i32 / rows)]);
+				tile_positions.insert(local_tile_id, vec![tile_pos]);
 
 				let tileset = tilesets.get_tileset(tileset_index as usize).unwrap();
 
@@ -121,13 +283,7 @@ impl Funcs {
 			}
 		}
 
-		let mut tile_data_vec: Vec<&TileCollection> = Vec::with_capacity(tile_data.len());
-
-		for tile_collection in tile_data.values() {
-			tile_data_vec.push(tile_collection);
-		}
-
-		return Renderer::batch_images(tile_data_vec, 
+		return Renderer::batch_images(tile_data.values().collect(), 
 									(cols * tile_width) as u32, 
 									(rows * tile_height) as u32);
 	}

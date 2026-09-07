@@ -14,6 +14,11 @@ impl Renderer {
 	pub fn batch_images(tile_collections: Vec<&TileCollection>, 
 						width: u32, 
 						height: u32) -> Image {
+
+		if width == 0 || height == 0 {
+			return Image::default();
+		}
+
 		let mut pixel_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
 
 		let mut batched_pixmap = tiny_skia::PixmapMut::from_bytes(
@@ -39,6 +44,10 @@ impl Renderer {
 			let th = tile_height as usize;
 
 			for (tile_id, positions) in &collection.tiles {
+				for pos in positions {
+					println!("Tile {} at Position ({}, {})", tile_id, pos.x, pos.y);
+				}
+
 				let x = (tile_id % collection.columns) * collection.tile_width;
 				let y = (tile_id / collection.columns) * collection.tile_height;
 

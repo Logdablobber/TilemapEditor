@@ -1,8 +1,20 @@
 import { ToolMode } from "./Enums/tool-mode.slint";
+import { SelectionPoint } from "Tileset/selection-point.slint";
+import { TileLayer } from "TileGrids/tile-layer.slint";
 
-export global Settings {
+export global Globals {
 	in-out property <ToolMode> tool-mode: ToolMode.SetTile;
-	in-out property <int> set-id: 0;
+	in-out property <[SelectionPoint]> selection-points: [];
+	in-out property <TileLayer> selection-preview-layer;
+	in-out property <int> random-tile-index: 0;
+
+	changed selection-points => {
+		debug("Selection points changed");
+	}
 
 	in-out property <length> tile-overlap: 1px;
+
+	public function get-random-tile-id() -> int {
+		return selection-points[random-tile-index].set-id;
+	}	
 }

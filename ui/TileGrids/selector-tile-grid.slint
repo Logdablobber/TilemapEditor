@@ -1,7 +1,9 @@
 import { TileSet } from "../Tileset/tileset.slint";
-import { Settings } from "../settings.slint";
+import { Globals } from "../settings.slint";
 import { LineData } from "line-data.slint";
 import { Utils } from "../Utils.slint";
+import { SelectionPoint } from "../Tileset/selection-point.slint";
+import { TileLayer } from "tile-layer.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
@@ -9,10 +11,14 @@ export component SelectorTileGrid inherits Rectangle {
 
 	pure callback get-selection-borders([[bool]]) -> [LineData];
 	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
+	pure callback convert-selection-to-points(selection: [[bool]], first-guid: int) -> [SelectionPoint];
+	pure callback selection-points-to-layer(selection: [SelectionPoint]) -> TileLayer;
+	pure callback set-2d-bool-rect(data: [[bool]], left: int, top: int, right: int, bottom: int, value: bool) -> [[bool]];
 
 	private property <[LineData]> selection-borders: get-selection-borders(selection-grid);
 
 	private property <[[bool]]> selection-grid: generate-2d-bool-array(tileset.Columns, tileset.Rows, false);
+	private property <[[bool]]> temp-selection-grid: selection-grid;
 
 	// this is needed bc setting anything on the selection-grid will remove the binding
 	changed tileset => {
@@ -22,6 +28,7 @@ export component SelectorTileGrid inherits Rectangle {
 
 	changed selection-grid => {
 		selection-borders = get-selection-borders(selection-grid);
+		
 		debug("selection grid changed!");
 	}
 
@@ -57,6 +64,7 @@ export component SelectorTileGrid inherits Rectangle {
 		width: (line.end.x - line.start.x) * size / 1px;
 		height: (line.end.y - line.start.y) * size / 1px;
 		fill: white;
+		stroke-line-join: LineJoin.bevel;
 
 		MoveTo {
 			x: 0;
@@ -71,24 +79,105 @@ export component SelectorTileGrid inherits Rectangle {
 		Close {}
 	}
 
+	// all of these basically just make sure the rect stays inside of the selector
+	pure function get-temp-selection-rect-x() -> int {
+		return Math.max(Math.min(touch-area.tile-x, touch-area.pressed-tile-x), 0);
+	}
+
+	pure function get-temp-selection-rect-y() -> int {
+		return Math.max(Math.min(touch-area.tile-y, touch-area.pressed-tile-y), 0);
+	}
+
+	pure function get-temp-selection-rect-width() -> int {
+		return Math.min((Math.abs(touch-area.tile-x - touch-area.pressed-tile-x) + 1), tileset.Columns - get-temp-selection-rect-x());
+	}
+
+	pure function get-temp-selection-rect-height() -> int {
+		return Math.min((Math.abs(touch-area.tile-y - touch-area.pressed-tile-y) + 1), tileset.Rows - get-temp-selection-rect-y());
+	}
+
+	temp-selection-rect := Rectangle {
+		visible: touch-area.selecting-area;
+		border-color: white;
+		border-width: 1px;
+		x: get-temp-selection-rect-x() * size + parent.x;
+		y: get-temp-selection-rect-y() * size + parent.y;
+		width: get-temp-selection-rect-width() * size;
+		height: get-temp-selection-rect-height() * size;
+	}
+
 	touch-area := TouchArea {
 		x: parent.x;
 		y: parent.y;
 		width: parent.width;
 		height: parent.height;
+
+		private property <float> tile-x: get-mouse-tile-pos(self.mouse-x);
+		private property <float> tile-y: get-mouse-tile-pos(self.mouse-y);
+		private property <float> pressed-tile-x: get-mouse-tile-pos(self.pressed-x);
+		private property <float> pressed-tile-y: get-mouse-tile-pos(self.pressed-y);
+		private property <float> previous-tile-x: tile-x;
+		private property <float> previous-tile-y: tile-y;
+
+		private property <bool> selecting-area: false;
+
 		pointer-event(event) => {
 			if (event.button != PointerEventButton.left || event.kind != PointerEventKind.up) {
 				return;
 			}
 
-			let tile-x = Math.floor(self.mouse-x / size);
-			let tile-y = Math.floor(self.mouse-y / size);
+			if (event.modifiers.control) {
+				if (selecting-area) {
+					selection-grid = temp-selection-grid;
 
-			selection-grid[tile-y][tile-x] = true;
+					stop-selecting();
+				}
+				else {
+					selection-grid[tile-y][tile-x] = !selection-grid[tile-y][tile-x];
+				}				
+			}
+			else {
+				selection-grid = generate-2d-bool-array(selection-grid[0].length, selection-grid.length, false);
+
+				if (selecting-area) {
+					selection-grid = set-2d-bool-rect(selection-grid, tile-x, tile-y, pressed-tile-x, pressed-tile-y, true);
+
+					stop-selecting();
+				}
+				else {
+					selection-grid[tile-y][tile-x] = true;
+				}
+			}
+
 			selection-borders = get-selection-borders(selection-grid);
+			Globals.selection-points = convert-selection-to-points(selection-grid, tileset.FirstGUID);
+			Globals.selection-preview-layer = selection-points-to-layer(Globals.selection-points);
+		}
 
-			Settings.set-id = tile-y * parent.tileset.Columns + tile-x + tileset.FirstGUID;
-			debug("Clicked tile: ", Settings.set-id);
+		moved => {
+			if previous-tile-x == tile-x && previous-tile-y == tile-y {
+				previous-tile-x = tile-x; // doing this breaks the binding
+				previous-tile-y = tile-y; // so that the values are no longer linked
+				return;
+			}
+
+			selecting-area = pressed-tile-x != tile-x || pressed-tile-y != tile-y;
+
+			previous-tile-x = tile-x;
+			previous-tile-y = tile-y;
+
+			temp-selection-grid = set-2d-bool-rect(selection-grid, tile-x, tile-y, pressed-tile-x, pressed-tile-y, true);
+			// don't update the selection preview
+			// as the player would never be able to see the preview while selecting here
+		}
+
+		pure function get-mouse-tile-pos(x: length) -> int {
+			return Math.floor(x / size);
+		}
+
+		function stop-selecting() {
+			selecting-area = false;
+			temp-selection-grid = [];
 		}
 	}
 }
