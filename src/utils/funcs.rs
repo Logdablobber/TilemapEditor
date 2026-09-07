@@ -1,21 +1,28 @@
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
 
 use bitvec::prelude::*;
+use include_assets::NamedArchive;
 use slint::{ComponentHandle, Image, LogicalPosition, ToSharedString, VecModel};
 use slint::{Model, ModelRc};
 
 use crate::primatives::point::Point;
+use crate::serialization::serializable_layer::SerializableLayer::SerializableObjectLayer;
+use crate::serialization::serializable_world::SerializableWorld;
+use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tilesets::tile_collection::TileCollection;
+use crate::utils::image_loader::ImageLoader;
 use crate::utils::renderer::Renderer;
-use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSetCollection};
+use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSet, TileSetCollection};
 use crate::SelectItem;
 
 pub struct Funcs {}
 
 impl Funcs {
-	pub fn init(window: Rc<MainWindow>, functions: &mut Functions) {
+	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>, functions: &mut Functions) {
 
 		functions.on_get_names(move |tilesets| {
 			let mut names: Vec<SelectItem> = Vec::with_capacity(tilesets.row_count());
@@ -130,7 +137,7 @@ impl Funcs {
 
 		functions.on_selection_points_to_layer(|points| {
 			if points.row_count() == 0 {
-				return TileLayer { data: ModelRc::default(), height: 0, name: "Preview".to_shared_string(), width: 0 };
+				return TileLayer { data: ModelRc::default(), id: -1, height: 0, name: "Preview".to_shared_string(), width: 0 };
 			}
 
 			let mut width = 0;
@@ -156,6 +163,7 @@ impl Funcs {
 
 			return TileLayer {
 				name: "Preview".to_shared_string(),
+				id: -1,
 				data: ModelRc::from(Rc::new(VecModel::from(data))),
 				width: width,
 				height: height,
@@ -214,7 +222,31 @@ impl Funcs {
 		// generates a random number in the range [min, max)
 		functions.on_randint(|min, max| {
 			return rand::random_range(min..max);
-		})
+		});
+
+		let main_window_weak2 = window.as_weak();
+
+		functions.on_serialize(move || {
+			let main_window = main_window_weak2.unwrap();
+
+			let json = TilemapSerializer::serialize(main_window).expect("Failed to serialize");
+
+			let mut file = File::create("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\tilemap.json").expect("Couldn't open file");
+
+			let _ = file.write_all(&json.into_bytes());
+			println!("Saved!");
+		});
+
+		let main_window_weak3 = window.as_weak();
+		functions.on_deserialize(move || {
+			let main_window = main_window_weak3.unwrap();
+
+			let world = TilemapSerializer::deserialize("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\tilemap.json").unwrap();
+
+			let empty_image = ImageLoader::load(archive.clone(), "empty-image.png").expect("Failed to load empty image");
+
+			Self::load_world(archive.clone(), empty_image, main_window, world);
+		});
 	}
 
 	fn generate_2d_bool_array(width: usize, height: usize, value: bool) -> ModelRc<ModelRc<bool>> {
@@ -405,5 +437,29 @@ impl Funcs {
 		vertical.push(bitvec![u8, Lsb0; 0; height]);
 	
 		return [horizontal, vertical];
+	}
+
+	fn load_world(archive: Rc<NamedArchive>, empty_image: Image, main_window: MainWindow, world: SerializableWorld) {
+		let mut tilesets: Vec<TileSet> = Vec::with_capacity(world.tilesets.len());
+
+		for tileset in world.tilesets {
+			tilesets.push(tileset.to_nonserializable(archive.clone()));
+		}
+
+		let tileset_collection = TileSetCollection::new(empty_image, tilesets);
+
+		main_window.set_tilesets(tileset_collection);
+
+		let mut layers: Vec<TileLayer> = Vec::with_capacity(world.tilemaps[0].layers.len());
+
+		for layer in world.tilemaps[0].layers.iter() {
+			match layer {
+				SerializableTileLayer(tile_layer) => layers.push(tile_layer.to_nonserializable()),
+				SerializableObjectLayer(_) => println!("Object layers not yet supported"),
+			};
+		}
+
+		main_window.set_layers(ModelRc::from(Rc::new(VecModel::from(layers))));
+		main_window.set_selected_tileset_index(0);
 	}
 }

@@ -16,6 +16,7 @@ import { Palette } from "slintcn/theme/palette.slint";
 import { LayerSelector } from "TileGrids/layer-selector.slint";
 import { LineData } from "TileGrids/line-data.slint";
 import { SelectionPoint } from "Tileset/selection-point.slint";
+import { SetTileCommand, SetTilesCommand } from "Commands/commands.slint";
 
 export global Functions {
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
@@ -41,6 +42,14 @@ export global Functions {
 
 	// generates a random number in the range [min, max)
 	callback randint(min: int, max: int) -> int;
+
+	// Command processing section:
+	
+	callback undo();
+	callback redo();
+	callback set-tile(command: SetTileCommand);
+	callback set-tiles(command: SetTilesCommand);
+
 }
 
 export component MainWindow inherits Window {
@@ -59,6 +68,9 @@ export component MainWindow inherits Window {
 
 	out property <int> current-tileset-index: 0;
 	out property <int> selected-layer-index: 0;
+
+	out property <SetTileCommand> stc;
+	out property <SetTilesCommand> stsc;
 
 	MenuBar {
 		Menu {

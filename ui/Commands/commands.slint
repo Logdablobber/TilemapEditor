@@ -1,0 +1,15 @@
+export struct TileDiff {
+	x: int,
+	y: int,
+	layer-id: int,
+	from-id: int,
+	to-id: int,
+}
+
+export struct SetTileCommand {
+	diff: TileDiff
+}
+
+export struct SetTilesCommand {
+	diffs: [TileDiff]
+}

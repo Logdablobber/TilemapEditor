@@ -17,6 +17,7 @@ impl TilemapSerializer {
 
 			let s_layer = SerializableTileLayer {
 				name: tile_layer.name.to_string(),
+				id: tile_layer.id,
 				width: tile_layer.width,
 				height: tile_layer.height,
 				data: tile_layer.data.iter().collect()
