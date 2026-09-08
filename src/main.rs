@@ -28,11 +28,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let main_window = Rc::new(MainWindow::new()?);
 
-	let mut command_processor = Arc::new(CommandProcessor::new(main_window.clone()));
-
-	let mut funcs = main_window.global::<Functions>();
-
-	Funcs::init(main_window.clone(), archive.clone(), &mut funcs);
+	Funcs::init(main_window.clone(), archive.clone());
 
 	create_tilemap(main_window.clone(), 10, 10, 3);
 	main_window.set_size(64.0);
@@ -46,8 +42,6 @@ fn main() -> Result<(), slint::PlatformError> {
 
 	main_window.set_selector_tileset(tileset_collection.get_tileset(0).expect(""));
 	main_window.set_tilesets(tileset_collection);
-
-	
 
     main_window.run()
 }

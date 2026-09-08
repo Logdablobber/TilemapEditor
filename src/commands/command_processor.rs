@@ -4,6 +4,7 @@ use slint::{ ComponentHandle, Model, ModelRc, Weak };
 
 use crate::{MainWindow, TileLayer, commands::command::Command, main};
 
+#[derive(Clone)]
 pub struct CommandProcessor {
 	action_queue: Arc<Mutex<VecDeque<Box<dyn Command + Send>>>>,
 	undo_stack: Arc<Mutex<VecDeque<Box<dyn Command + Send>>>>,
@@ -32,7 +33,7 @@ impl CommandProcessor {
 		let main_window_weak = main_window.as_weak();
 
 		thread::spawn(move || {
-			Self::process(main_window_weak,
+			Self::process(&main_window_weak,
 						action_queue,
 						undo_stack,
 						rx);
@@ -41,7 +42,7 @@ impl CommandProcessor {
 		processor
 	}
 
-	pub fn process(main_window_weak: Weak<MainWindow>,
+	pub fn process(main_window_weak: &Weak<MainWindow>,
 					action_queue: Arc<Mutex<VecDeque<Box<dyn Command + Send>>>>,
 					undo_stack: Arc<Mutex<VecDeque<Box<dyn Command + Send>>>>,
 					reciever: Receiver<bool>) {
@@ -71,7 +72,7 @@ impl CommandProcessor {
 			while !action_queue_lock.is_empty() {
 				let action = action_queue_lock.pop_front().unwrap();
 
-				action.execute(main_window_weak.clone());
+				action.execute(&main_window_weak.clone());
 
 				undo_stack_lock.push_back(action);
 			}
@@ -88,7 +89,7 @@ impl CommandProcessor {
 		let _ = self.sender.try_send(true); // update the processor thread
 	}
 
-	pub fn undo(&mut self, main_window_weak: Weak<MainWindow>) {
+	pub fn undo(&mut self, main_window_weak: &Weak<MainWindow>) {
 		let mut undo_stack = self.undo_stack.lock().unwrap();
 
 		if undo_stack.is_empty() {
@@ -102,7 +103,7 @@ impl CommandProcessor {
 		self.redo_queue.lock().unwrap().push_front(action);
 	}
 
-	pub fn redo(&mut self, main_window_weak: Weak<MainWindow>) {
+	pub fn redo(&mut self, main_window_weak: &Weak<MainWindow>) {
 		let mut redo_queue = self.redo_queue.lock().unwrap();
 
 		if redo_queue.is_empty() {

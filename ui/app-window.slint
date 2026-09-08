@@ -90,6 +90,19 @@ export component MainWindow inherits Window {
 				shortcut: @keys(Control + S);
 			}
 		}
+		Menu {
+			title: @tr("Edit");
+			MenuItem {
+				title: @tr("Undo");
+				activated => {Functions.undo();}
+				shortcut: @keys(Control + Z);
+			}
+			MenuItem {
+				title: @tr("Redo");
+				activated => {Functions.redo();}
+				shortcut: @keys(Control + Y);
+			}
+		}
 	}
 
 	Flickable {

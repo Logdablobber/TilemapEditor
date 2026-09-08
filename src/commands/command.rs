@@ -1,4 +1,7 @@
 use std::collections::VecDeque;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::mpsc;
 
 use slint::FilterModel;
 use slint::Model;
@@ -13,17 +16,34 @@ use crate::SetTileCommand;
 
 
 pub trait Command {
-	fn execute(&self, main_window_weak: Weak<MainWindow>);
+	fn execute(&self, main_window_weak: &Weak<MainWindow>);
 
-	fn undo(&self, main_window_weak: Weak<MainWindow>);
+	fn undo(&self, main_window_weak: &Weak<MainWindow>);
 }
 
-impl Command for SetTileCommand {
-	fn execute(&self, main_window_weak: Weak<MainWindow>) {
-		let layers = main_window_weak.unwrap().get_layers();
+fn get_layer_ids(main_window_weak: Weak<MainWindow>) -> Arc<Mutex<Vec<i32>>> {
+	let layer_ids: Arc<Mutex<Vec<i32>>> = Arc::new(Mutex::new(vec![]));
+	let (tx, rx) = mpsc::sync_channel(1);
 
-		for i in 0..layers.row_count() {
-			if layers.row_data(i).unwrap().id != self.diff.layer_id {
+	let layer_ids_clone = layer_ids.clone();
+	let _ = main_window_weak.upgrade_in_event_loop(move |mw| {
+		layer_ids_clone.lock().unwrap().extend(mw.get_layers().iter().map(|x| x.id));
+		let  _= tx.try_send(true);
+	});
+
+	let _ = rx.recv();
+
+	return layer_ids;
+}
+
+unsafe impl Send for SetTileCommand {}
+impl Command for SetTileCommand {
+	fn execute(&self, main_window_weak: &Weak<MainWindow>) {
+		let layer_ids = get_layer_ids(main_window_weak.clone());
+		let layer_ids = layer_ids.lock().unwrap();
+
+		for i in 0..layer_ids.len() {
+			if layer_ids[i] != self.diff.layer_id {
 				continue;
 			}
 
@@ -38,11 +58,12 @@ impl Command for SetTileCommand {
 		}
 	}
 
-	fn undo(&self, main_window_weak: Weak<MainWindow>) {
-		let layers = main_window_weak.unwrap().get_layers();
+	fn undo(&self, main_window_weak: &Weak<MainWindow>) {
+		let layer_ids = get_layer_ids(main_window_weak.clone());
+		let layer_ids = layer_ids.lock().unwrap();
 
-		for i in 0..layers.row_count() {
-			if layers.row_data(i).unwrap().id != self.diff.layer_id {
+		for i in 0..layer_ids.len() {
+			if layer_ids[i] != self.diff.layer_id {
 				continue;
 			}
 
@@ -58,16 +79,18 @@ impl Command for SetTileCommand {
 	}
 }
 
+unsafe impl Send for SetTilesCommand {}
 impl Command for SetTilesCommand {
-	fn execute(&self, main_window_weak: Weak<MainWindow>) {
-		let layers = main_window_weak.unwrap().get_layers();
+	fn execute(&self, main_window_weak: &Weak<MainWindow>) {
+		let layer_ids = get_layer_ids(main_window_weak.clone());
+		let layer_ids = layer_ids.lock().unwrap();
 
-		for i in 0..layers.row_count() {
-			let layer = layers.row_data(i).unwrap();
+		for i in 0..layer_ids.len() {
+			let layer_id = layer_ids[i];
 
-			let diffs: Vec<TileDiff> = FilterModel::new(self.diffs.clone(), move |d| d.layer_id == layer.id).iter().collect();
+			let diffs: Vec<TileDiff> = FilterModel::new(self.diffs.clone(), move |d| d.layer_id == layer_id).iter().collect();
 
-			main_window_weak.upgrade_in_event_loop(move |mw| {
+			let _ = main_window_weak.upgrade_in_event_loop(move |mw| {
 				let layer = mw.get_layers().row_data(i).unwrap();
 
 				for diff in diffs {
@@ -77,15 +100,16 @@ impl Command for SetTilesCommand {
 		}
 	}
 	
-	fn undo(&self, main_window_weak: Weak<MainWindow>) {
-		let layers = main_window_weak.unwrap().get_layers();
+	fn undo(&self, main_window_weak: &Weak<MainWindow>) {
+		let layer_ids = get_layer_ids(main_window_weak.clone());
+		let layer_ids = layer_ids.lock().unwrap();
 
-		for i in 0..layers.row_count() {
-			let layer = layers.row_data(i).unwrap();
+		for i in 0..layer_ids.len() {
+			let layer_id = layer_ids[i];
 
-			let diffs: Vec<TileDiff> = FilterModel::new(self.diffs.clone(), move |d| d.layer_id == layer.id).iter().collect();
+			let diffs: Vec<TileDiff> = FilterModel::new(self.diffs.clone(), move |d| d.layer_id == layer_id).iter().collect();
 
-			main_window_weak.upgrade_in_event_loop(move |mw| {
+			let _ = main_window_weak.upgrade_in_event_loop(move |mw| {
 				let layer = mw.get_layers().row_data(i).unwrap();
 
 				for diff in diffs {

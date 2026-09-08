@@ -3,26 +3,31 @@ use std::fs::File;
 use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use bitvec::prelude::*;
 use include_assets::NamedArchive;
-use slint::{ComponentHandle, Image, LogicalPosition, ToSharedString, VecModel};
+use slint::{ComponentHandle, Image, LogicalPosition, ModelExt, ToSharedString, VecModel};
 use slint::{Model, ModelRc};
 
+use crate::commands::command_processor::CommandProcessor;
 use crate::primatives::point::Point;
-use crate::serialization::serializable_layer::SerializableLayer::SerializableObjectLayer;
+use crate::serialization::serializable_layer::SerializableLayer::{SerializableObjectLayer, SerializableTileLayer};
 use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tilesets::tile_collection::TileCollection;
 use crate::utils::image_loader::ImageLoader;
 use crate::utils::renderer::Renderer;
-use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSet, TileSetCollection};
+use crate::{Functions, LineData, MainWindow, SelectionPoint, SetTileCommand, SetTilesCommand, TileDiff, TileLayer, TileSet, TileSetCollection};
 use crate::SelectItem;
 
 pub struct Funcs {}
 
 impl Funcs {
-	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>, functions: &mut Functions) {
+	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
+
+		let mut functions = window.global::<Functions>();	
+		let mut command_processor = Arc::new(CommandProcessor::new(window.clone()));
 
 		functions.on_get_names(move |tilesets| {
 			let mut names: Vec<SelectItem> = Vec::with_capacity(tilesets.row_count());
@@ -113,9 +118,12 @@ impl Funcs {
 			return ModelRc::from(Rc::new(VecModel::from(points)));
 		});
 
+		let mut processor = command_processor.clone();
 		// this modifies the layer in place
 		// and so doesn't need to return anything
-		functions.on_apply_selection(|layer, selection, left, top| {
+		functions.on_apply_selection(move |layer, selection, left, top| {
+
+			let mut diffs: Vec<TileDiff> = Vec::with_capacity(selection.row_count());
 
 			for item in selection.clone().iter() {
 				let col = item.x + left;
@@ -131,8 +139,23 @@ impl Funcs {
 
 				let index = row * layer.width + col;
 
-				layer.data.set_row_data(index as usize, item.set_id);
+				let from_tile = layer.data.row_data(index as usize).unwrap_or(0);
+
+				diffs.push(TileDiff {
+					x: col,
+					y: row,
+					layer_id: layer.id,
+					from_id: from_tile,
+					to_id: item.set_id,
+				});
 			}
+
+			if diffs.len() == 1 {
+				Arc::make_mut(&mut processor).run(Box::new(SetTileCommand {diff: diffs[0].clone()}));
+				return;
+			}
+
+			Arc::make_mut(&mut processor).run(Box::new(SetTilesCommand {diffs: ModelRc::from(Rc::new(VecModel::from(diffs)))}));
 		});
 
 		functions.on_selection_points_to_layer(|points| {
@@ -246,6 +269,33 @@ impl Funcs {
 			let empty_image = ImageLoader::load(archive.clone(), "empty-image.png").expect("Failed to load empty image");
 
 			Self::load_world(archive.clone(), empty_image, main_window, world);
+		});
+
+		Self::init_commands(window.clone(), &mut functions, command_processor);
+	}
+
+	fn init_commands(window: Rc<MainWindow>, functions: &mut Functions, command_processor: Arc<CommandProcessor>) {
+
+		let mut processor_clone = command_processor.clone();
+		let main_window_weak = window.as_weak();
+		functions.on_undo(move || {
+			Arc::make_mut(&mut processor_clone).undo(&main_window_weak);
+		});
+
+		let mut processor_clone1 = command_processor.clone();
+		let main_window_weak1 = window.as_weak();
+		functions.on_redo(move || {
+			Arc::make_mut(&mut processor_clone1).redo(&main_window_weak1);
+		});
+
+		let mut processor_clone2 = command_processor.clone();
+		functions.on_set_tile(move |command| {
+			Arc::make_mut(&mut processor_clone2).run(Box::new(command));
+		});
+
+		let mut processor_clone3 = command_processor.clone();
+		functions.on_set_tiles(move |command| {
+			Arc::make_mut(&mut processor_clone3).run(Box::new(command));
 		});
 	}
 

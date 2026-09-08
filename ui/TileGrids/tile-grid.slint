@@ -4,6 +4,7 @@ import { TileData } from "../Tileset/tiledata.slint";
 import { Globals } from "../settings.slint";
 import { TileLayer } from "./tile-layer.slint";
 import { SelectionPoint } from "../Tileset/selection-point.slint";
+import { SetTileCommand, SetTilesCommand } from "../Commands/commands.slint";
 
 export component TileGrid inherits Rectangle {
 	in property <int> cols: 3;
