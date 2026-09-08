@@ -2,13 +2,11 @@ use core::arch;
 use std::fs::File;
 use std::io::Write;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use slint::{ComponentHandle, Image, ModelRc, ToSharedString, VecModel};
 
 use include_assets::{NamedArchive, include_dir};
 
-use crate::commands::command_processor::CommandProcessor;
 use crate::serialization::serializable_layer::SerializableLayer::{self, SerializableObjectLayer, SerializableTileLayer};
 use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
@@ -19,7 +17,6 @@ mod tilesets;
 mod utils;
 mod serialization;
 mod primatives;
-mod commands;
 
 slint::include_modules!();
 
@@ -67,3 +64,26 @@ fn create_tilemap(main_window: Rc<MainWindow>, width: i32, height: i32, layers: 
 	main_window.set_cols(width);
 }
 
+fn load_world(archive: Rc<NamedArchive>, empty_image: Image, main_window: MainWindow, world: SerializableWorld) {
+	let mut tilesets: Vec<TileSet> = Vec::with_capacity(world.tilesets.len());
+
+	for tileset in world.tilesets {
+		tilesets.push(tileset.to_nonserializable(archive.clone()));
+	}
+
+	let tileset_collection = TileSetCollection::new(empty_image, tilesets);
+
+	main_window.set_tilesets(tileset_collection);
+
+	let mut layers: Vec<TileLayer> = Vec::with_capacity(world.tilemaps[0].layers.len());
+
+	for layer in world.tilemaps[0].layers.iter() {
+		match layer {
+			SerializableTileLayer(tile_layer) => layers.push(tile_layer.to_nonserializable()),
+			SerializableObjectLayer(_) => println!("Object layers not yet supported"),
+		};
+	}
+
+	main_window.set_layers(ModelRc::from(Rc::new(VecModel::from(layers))));
+	main_window.set_selected_tileset_index(0);
+}

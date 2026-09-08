@@ -1,6 +1,4 @@
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -16,7 +14,6 @@ use crate::serialization::serializable_layer::SerializableLayer::{SerializableOb
 use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tilesets::tile_collection::TileCollection;
-use crate::utils::image_loader::ImageLoader;
 use crate::utils::renderer::Renderer;
 use crate::{Functions, LineData, MainWindow, SelectionPoint, SetTileCommand, SetTilesCommand, TileDiff, TileLayer, TileSet, TileSetCollection};
 use crate::SelectItem;
@@ -270,33 +267,6 @@ impl Funcs {
 
 			Self::load_world(archive.clone(), empty_image, main_window, world);
 		});
-
-		Self::init_commands(window.clone(), &mut functions, command_processor);
-	}
-
-	fn init_commands(window: Rc<MainWindow>, functions: &mut Functions, command_processor: Arc<CommandProcessor>) {
-
-		let mut processor_clone = command_processor.clone();
-		let main_window_weak = window.as_weak();
-		functions.on_undo(move || {
-			Arc::make_mut(&mut processor_clone).undo(&main_window_weak);
-		});
-
-		let mut processor_clone1 = command_processor.clone();
-		let main_window_weak1 = window.as_weak();
-		functions.on_redo(move || {
-			Arc::make_mut(&mut processor_clone1).redo(&main_window_weak1);
-		});
-
-		let mut processor_clone2 = command_processor.clone();
-		functions.on_set_tile(move |command| {
-			Arc::make_mut(&mut processor_clone2).run(Box::new(command));
-		});
-
-		let mut processor_clone3 = command_processor.clone();
-		functions.on_set_tiles(move |command| {
-			Arc::make_mut(&mut processor_clone3).run(Box::new(command));
-		});
 	}
 
 	fn generate_2d_bool_array(width: usize, height: usize, value: bool) -> ModelRc<ModelRc<bool>> {
@@ -488,7 +458,7 @@ impl Funcs {
 	
 		return [horizontal, vertical];
 	}
-
+	
 	fn load_world(archive: Rc<NamedArchive>, empty_image: Image, main_window: MainWindow, world: SerializableWorld) {
 		let mut tilesets: Vec<TileSet> = Vec::with_capacity(world.tilesets.len());
 
