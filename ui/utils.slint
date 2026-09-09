@@ -3,4 +3,11 @@ export global Utils {
 	public pure function floor-to(a: float, b: int) -> int {
 		return Math.floor(a / b) * b;
 	}
+
+	// linearly interpolates a value
+	// value = 0 => return a
+	// value = 1 => return b
+	public pure function lerp(a: float, b: float, value: float) -> float {
+		return (b - a) * value + a;
+	}
 }

@@ -1,0 +1,114 @@
+import { LayerSelector } from "TileGrids/layer-selector.slint";
+import { TileSetSelector } from "Tileset/tileset-selector.slint";
+import { Palette } from "slintcn/theme/palette.slint";
+import { TileLayer } from "structs/tile-layer.slint";
+import { TileSet } from "structs/tileset.slint";
+import { SelectItem } from "slintcn/components/select.slint";
+import { SelectionPoint } from "structs/selection-point.slint";
+import { LineData } from "structs/line-data.slint";
+import { VerticalBox } from "std-widgets.slint";
+import { Globals } from "settings.slint";
+import { ToolMode } from "Enums/tool-mode.slint";
+import { Button } from "utils/button.slint";
+
+export component SidePanel {
+	in property <bool> open: true;
+	in property <[TileLayer]> layers: [];
+	in property <TileSet> selected-tileset;
+	in property <[SelectItem]> tileset-names: [];
+
+	in property <length> closed-offset: 0;
+	in property <length> initial-x: 0;
+
+	in property <length> toolbar-spacing: 5px;
+	in property <length> toolbar-offset: 10px;
+
+	in-out property <int> selected-layer-index: 0;
+	in-out property <int> selected-tileset-index: 0;
+
+	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
+	pure callback get-selection-borders([[bool]]) -> [LineData];
+	pure callback convert-selection-to-points(selection: [[bool]], first-guid: int) -> [SelectionPoint];
+	pure callback selection-points-to-layer(selection: [SelectionPoint]) -> TileLayer;
+	pure callback set-2d-bool-rect(data: [[bool]], left: int, top: int, right: int, bottom: int, value: bool) -> [[bool]];
+
+	selector-panel := Rectangle {
+		height: parent.height;
+		width: parent.width * 2; // this is so that the background isn't shown when openning and closing
+		y: 0;
+		background: Palette.neutral-900;
+		x: (open ? initial-x : initial-x - closed-offset) - parent.width;
+		padding-left: parent.width;
+
+		VerticalLayout {
+			padding-top: 20px;
+			padding-left: 10px + root.width;
+			padding-right: 10px;
+			LayerSelector {
+				background: Palette.neutral-800;
+				selected-background: Palette.neutral-600;
+				hovered-background: Palette.neutral-700;
+				font-color: Palette.neutral-200;
+				layers: layers;
+				selected-layer <=> selected-layer-index;
+			}
+
+			TileSetSelector {
+				width: parent.width;
+				x: 0px;
+				selector-tileset: selected-tileset;
+				tileset-names: tileset-names;
+				size: 15px;
+				current-tileset-index <=> selected-tileset-index;
+				get-selection-borders(data) => get-selection-borders(data);
+				generate-2d-bool-array(width, height, default) => generate-2d-bool-array(width, height, default);
+				convert-selection-to-points(selection, first-guid) => convert-selection-to-points(selection, first-guid);
+				selection-points-to-layer(selection) => selection-points-to-layer(selection);
+				set-2d-bool-rect(data, left, top, right, bottom, value) => set-2d-bool-rect(data, left, top, right, bottom, value);
+			}
+		}
+
+		// toolbar
+		Rectangle {
+			x: parent.width + toolbar-offset;
+			y: 10px;
+			height: 150px;
+			width: 50px;
+
+			border-radius: 10px;
+
+			background: Palette.neutral-900;
+
+			layout := VerticalLayout {
+				spacing: toolbar-spacing;
+				padding: 5px;
+
+				Button {
+					text: "N";
+					force-selected: Globals.navigation-enabled;
+					height: self.width;
+					border-radius: 5px;
+
+					clicked => {
+						Globals.navigation-enabled = !Globals.navigation-enabled;
+					}
+				}
+				Button {
+					text: "R";
+					force-selected: Globals.random-enabled;
+					height: self.width;
+					border-radius: 5px;
+
+					clicked => {
+						Globals.random-enabled = !Globals.random-enabled;
+					}
+				}
+			}
+		}
+
+		animate x {
+			duration: 1500ms;
+			easing: ease-in-out-back;
+		}
+	}
+}

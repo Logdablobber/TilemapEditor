@@ -1,0 +1,61 @@
+import { Utils } from "../Utils.slint";
+import { MouseState } from "../structs/mouse-state.slint";
+
+export component GridTouchArea inherits TouchArea {
+	in property <length> tile-width: 100px;
+	in property <length> tile-height: 100px;
+
+	in property <int> grid-width: 10;
+	in property <int> grid-height: 10;
+
+	out property <int> tile-x: get-tile-pos(self.mouse-x, tile-width);
+	out property <int> tile-y: get-tile-pos(self.mouse-y, tile-height);
+
+	out property <int> pressed-tile-x: get-tile-pos(self.pressed-x, tile-width);
+	out property <int> pressed-tile-y: get-tile-pos(self.pressed-y, tile-height);
+
+	out property <MouseState> mouse-state: {left: false, right: false, middle: false};
+
+	width: tile-width * grid-width;
+	height: tile-height * grid-height;
+
+	pointer-event(event) => {
+		if (event.button == PointerEventButton.left) {
+			if (event.kind == PointerEventKind.down) {
+				mouse-state.left == true;
+			}
+			else if (event.kind == PointerEventKind.up ||
+					event.kind == PointerEventKind.cancel) {
+				mouse-state.left = false;
+			}
+		}
+
+		else if (event.button == PointerEventButton.right) {
+			if (event.kind == PointerEventKind.down) {
+				mouse-state.right == true;
+			}
+			else if (event.kind == PointerEventKind.up ||
+					event.kind == PointerEventKind.cancel) {
+				mouse-state.right = false;
+			}
+		}
+
+		else if (event.button == PointerEventButton.middle) {
+			if (event.kind == PointerEventKind.down) {
+				mouse-state.middle == true;
+			}
+			else if (event.kind == PointerEventKind.up ||
+					event.kind == PointerEventKind.cancel) {
+				mouse-state.middle = false;
+			}
+		}
+	}
+
+	pure function get-tile-pos(abs-pos: length, tile-size: length) -> int {
+		return Math.floor(abs-pos / tile-size);
+	}
+
+	pure function get-tile-index(x: int, y: int) -> int {
+		return y * self.grid-width + x;
+	}
+}

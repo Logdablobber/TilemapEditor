@@ -1,10 +1,10 @@
-import { TileSet } from "../Tileset/tileset.slint";
+import { TileSet } from "../structs/tileset.slint";
 import { ToolMode } from "../Enums/tool-mode.slint";
-import { TileData } from "../Tileset/tiledata.slint";
+import { TileData } from "../structs/tiledata.slint";
 import { Globals } from "../settings.slint";
-import { TileLayer } from "./tile-layer.slint";
-import { SelectionPoint } from "../Tileset/selection-point.slint";
-import { SetTileCommand, SetTilesCommand } from "../Commands/commands.slint";
+import { TileLayer } from "../structs/tile-layer.slint";
+import { SelectionPoint } from "../structs/selection-point.slint";
+import { GridTouchArea } from "../utils/grid-touch-area.slint";
 
 export component TileGrid inherits Rectangle {
 	in property <int> cols: 3;
@@ -15,6 +15,7 @@ export component TileGrid inherits Rectangle {
 	pure callback build-layer(layer: TileLayer) -> image;
 	callback apply-selection(layer: TileLayer, selection: [SelectionPoint], left: int, top: int);
 	callback randint(min: int, max: int) -> int;
+	callback save-state();
 
 	private property <image> baked-layer: build-layer(layer);
 	private property <image> baked-preview: build-layer(Globals.selection-preview-layer);
@@ -26,12 +27,12 @@ export component TileGrid inherits Rectangle {
 	private property <TileLayer> selection-preview-layer <=> Globals.selection-preview-layer;
 
 	changed selection-preview-layer => {
-		if (Globals.tool-mode == ToolMode.SetTile) {
+		if (!Globals.random-enabled && !Globals.navigation-enabled) {
 			baked-preview = build-layer(Globals.selection-preview-layer);
 		}
 	}
 
-	Image {
+	layer-image := Image {
 		source: baked-layer;
 		width: layer.width * size;
 		height: layer.width * size;
@@ -43,19 +44,28 @@ export component TileGrid inherits Rectangle {
 	// TODO: make the preview part of the normal baked layer
 	// so that empty previews work
 	preview := Image {
-		visible: touch-area.has-hover && (Globals.tool-mode == ToolMode.SetTile || Globals.tool-mode == ToolMode.RandomTile) && enabled;
+		visible: touch-area.has-hover && !Globals.navigation-enabled && enabled;
 		source: baked-preview;
-		x: touch-area.get-mouse-tile-x() * size;
-		y: touch-area.get-mouse-tile-y() * size;
-		width: size * (Globals.tool-mode == ToolMode.RandomTile ? 1 : Globals.selection-preview-layer.width);
-		height: size * (Globals.tool-mode == ToolMode.RandomTile ? 1 : Globals.selection-preview-layer.height);
+		x: touch-area.tile-x * size;
+		y: touch-area.tile-y * size;
+		width: size * (Globals.random-enabled ? 1 : Globals.selection-preview-layer.width);
+		height: size * (Globals.random-enabled ? 1 : Globals.selection-preview-layer.height);
 		image-rendering: pixelated;
 	}
 
 	private property <int> previous-tile-index: -1;
 
-	touch-area := TouchArea {
-		enabled: (Globals.tool-mode == ToolMode.SetTile || Globals.tool-mode == ToolMode.RandomTile) && enabled;
+	touch-area := GridTouchArea {
+		enabled: !Globals.navigation-enabled && root.enabled;
+
+		x: parent.x;
+		y: parent.y;
+
+		tile-width: size;
+		tile-height: size;
+
+		grid-width: layer.width;
+		grid-height: layer.height;
 
 		pointer-event(event) => {
 			if (event.button == PointerEventButton.left && 
@@ -68,6 +78,7 @@ export component TileGrid inherits Rectangle {
 			if (event.button == PointerEventButton.left && 
 				event.kind == PointerEventKind.up) {
 				previous-tile-index = -1;
+				save-state();
 			}
 		}
 
@@ -76,14 +87,12 @@ export component TileGrid inherits Rectangle {
 		}
 
 		function on_selection() {
-			let col = get-mouse-tile-x();
-			let row = get-mouse-tile-y();
 
-			if (Globals.tool-mode == ToolMode.SetTile) {
-				apply-selection(layer, Globals.selection-points, col, row);
+			if (!Globals.random-enabled) {
+				apply-selection(layer, Globals.selection-points, self.tile-x, self.tile-y);
 			}
-			else if (Globals.tool-mode == ToolMode.RandomTile) {
-				apply-selection(layer, [{x: 0, y: 0, set-id: Globals.get-random-tile-id()}], col, row);
+			else {
+				apply-selection(layer, [{x: 0, y: 0, set-id: Globals.get-random-tile-id()}], self.tile-x, self.tile-y);
 			}
 			
 			baked-layer = build-layer(layer);
@@ -91,29 +100,42 @@ export component TileGrid inherits Rectangle {
 
 		// RandomTile mode
 
-		private property <ToolMode> tool-mode <=> Globals.tool-mode;
+		private property <bool> random-enabled <=> Globals.random-enabled;
+		private property <bool> navigation-enabled <=> Globals.navigation-enabled;
 
-		changed tool-mode => {
-			if tool-mode == ToolMode.RandomTile {
+		changed random-enabled => {
+			update();
+		}
+
+		changed navigation-enabled => {
+			update();
+		}
+
+		function update() {
+			if random-enabled {
 				on_moved();
-			} else if (tool-mode == ToolMode.SetTile) {
+			} else {
 				baked-preview = build-layer(Globals.selection-preview-layer);
 			}
 		}
 
 		changed mouse-x => {
-			if self.has-hover && Globals.tool-mode == ToolMode.RandomTile {
+			if self.has-hover && Globals.random-enabled {
 				on_moved()
 			}
 		}
 
 		changed mouse-y => {
-			if self.has-hover && Globals.tool-mode == ToolMode.RandomTile {
+			if self.has-hover && Globals.random-enabled {
 				on_moved()
 			}
 		}
 
 		function on_moved() {
+
+			if (Globals.selection-points.length == 0) {
+				return;
+			}
 
 			Globals.random-tile-index = randint(0, Globals.selection-points.length);
 
@@ -123,14 +145,6 @@ export component TileGrid inherits Rectangle {
 				height: 1,
 				data: [Globals.get-random-tile-id()]
 			});
-		}
-
-		function get-mouse-tile-x() -> int {
-			return Math.floor(self.mouse-x / size);
-		}
-
-		function get-mouse-tile-y() -> int {
-			return Math.floor(self.mouse-y / size);
 		}
 	}
 }

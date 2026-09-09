@@ -1,10 +1,10 @@
 import { VerticalBox, ComboBox } from "std-widgets.slint";
-import { TileSet } from "tileset.slint";
+import { TileSet } from "../structs/tileset.slint";
 import { SelectorTileGrid } from "../TileGrids/selector-tile-grid.slint";
 import { Select, SelectItem } from "../slintcn/components/select.slint";
-import { LineData } from "../TileGrids/line-data.slint";
-import { SelectionPoint } from "selection-point.slint";
-import { TileLayer } from "../TileGrids/tile-layer.slint";
+import { LineData } from "../structs/line-data.slint";
+import { SelectionPoint } from "../structs/selection-point.slint";
+import { TileLayer } from "../structs/tile-layer.slint";
 
 export component TileSetSelector inherits VerticalBox {
 	in property <TileSet> selector-tileset;

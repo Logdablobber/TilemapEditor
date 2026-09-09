@@ -1,0 +1,124 @@
+import { Utils } from "../Utils.slint";
+export component DragArea inherits Rectangle {
+	in-out property <length> x-offset: 0;
+	in-out property <length> y-offset: 0;
+
+	in property <bool> enabled: true;
+	in property <float> scroll-speed: 0.01;
+
+	private property <length> origin-x: 0;
+	private property <length> origin-y: 0;
+
+	
+
+	touch-area := TouchArea {
+		x: 0;
+		y: 0;
+		width: parent.width;
+		height: parent.height;
+
+		private property <length> previous-offset-x: 0px;
+		private property <length> previous-offset-y: 0px;
+
+		out property <length> middle-pressed-x;
+		out property <length> middle-pressed-y;
+
+		out property <bool> middle-down;
+		out property <bool> left-down;
+
+		out property <float> scale: 1;
+
+		pointer-event(event) => {
+			if (event.button == PointerEventButton.middle) {
+ 
+				if (event.kind == PointerEventKind.down) {
+					middle-pressed-x = self.mouse-x;
+					middle-pressed-y = self.mouse-y;
+
+					previous-offset-x = root.x-offset;
+					previous-offset-y = root.y-offset;
+					middle-down = true;
+					left-down = false;
+				}
+				else if (event.kind == PointerEventKind.up) {
+
+					previous-offset-x = 0px;
+					previous-offset-y = 0px;
+					middle-down = false;
+				}
+				
+				return;
+			}
+
+			if (event.button == PointerEventButton.left) {
+				if (!enabled) {
+					return EventResult.reject;
+				}
+
+				if (event.kind == PointerEventKind.down && !middle-down) {
+					previous-offset-x = root.x-offset;
+					previous-offset-y = root.y-offset;
+					left-down = true;
+				}
+
+				else if (event.kind == PointerEventKind.up && left-down) {
+					previous-offset-x = 0px;
+					previous-offset-y = 0px;
+					left-down = false;
+				}
+
+				return;
+			}
+		}
+
+		scroll-event(event) => {
+			if (event.delta-y == 0) {
+				return reject;
+			}
+			let scale-delta = 1 / (1 + event.delta-y / 1px * -scroll-speed);
+
+			scale *= scale-delta;
+
+			let new-origin-x = Utils.lerp(origin-x / 1px, (self.mouse-x - root.x-offset) / 1px, Math.abs(scale-delta));
+			let new-origin-y = Utils.lerp(origin-y / 1px, (self.mouse-y - root.y-offset) / 1px, Math.abs(scale-delta));
+
+			root.x-offset -= (origin-x - new-origin-x * 1px) / 2;
+			root.y-offset -= (origin-y - new-origin-y * 1px) / 2;
+
+			//debug(new-origin-x, " ", new-origin-y);
+
+			origin-x = new-origin-x * 1px;
+			origin-y = new-origin-y * 1px;
+
+			return reject;
+		}
+
+		changed mouse-x => on-moved();
+		changed mouse-y => on-moved();
+
+		function on-moved() {
+			if ((!left-down || !self.enabled) && !middle-down)  { 
+				return;
+			}
+
+			if (left-down) {
+				root.x-offset =  self.mouse-x - self.pressed-x + previous-offset-x;
+				root.y-offset = self.mouse-y - self.pressed-y + previous-offset-y;
+				return;
+			}
+
+			root.x-offset = self.mouse-x - self.middle-pressed-x + previous-offset-x;
+			root.y-offset = self.mouse-y - self.middle-pressed-y + previous-offset-y;
+		}
+	}
+
+	Rectangle {
+		x: x-offset;
+		y: y-offset;
+		width: parent.width;
+		height: parent.height;
+		transform-scale: touch-area.scale;
+
+		@children
+	}
+}

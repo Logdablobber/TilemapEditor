@@ -1,4 +1,7 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -8,14 +11,15 @@ use include_assets::NamedArchive;
 use slint::{ComponentHandle, Image, LogicalPosition, ModelExt, ToSharedString, VecModel};
 use slint::{Model, ModelRc};
 
-use crate::commands::command_processor::CommandProcessor;
 use crate::primatives::point::Point;
 use crate::serialization::serializable_layer::SerializableLayer::{SerializableObjectLayer, SerializableTileLayer};
 use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
+use crate::states::state_manager::StateManager;
 use crate::tilesets::tile_collection::TileCollection;
+use crate::utils::image_loader::ImageLoader;
 use crate::utils::renderer::Renderer;
-use crate::{Functions, LineData, MainWindow, SelectionPoint, SetTileCommand, SetTilesCommand, TileDiff, TileLayer, TileSet, TileSetCollection};
+use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSet, TileSetCollection};
 use crate::SelectItem;
 
 pub struct Funcs {}
@@ -24,7 +28,6 @@ impl Funcs {
 	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
 
 		let mut functions = window.global::<Functions>();	
-		let mut command_processor = Arc::new(CommandProcessor::new(window.clone()));
 
 		functions.on_get_names(move |tilesets| {
 			let mut names: Vec<SelectItem> = Vec::with_capacity(tilesets.row_count());
@@ -115,13 +118,9 @@ impl Funcs {
 			return ModelRc::from(Rc::new(VecModel::from(points)));
 		});
 
-		let mut processor = command_processor.clone();
 		// this modifies the layer in place
 		// and so doesn't need to return anything
 		functions.on_apply_selection(move |layer, selection, left, top| {
-
-			let mut diffs: Vec<TileDiff> = Vec::with_capacity(selection.row_count());
-
 			for item in selection.clone().iter() {
 				let col = item.x + left;
 				let row = item.y + top;
@@ -136,23 +135,8 @@ impl Funcs {
 
 				let index = row * layer.width + col;
 
-				let from_tile = layer.data.row_data(index as usize).unwrap_or(0);
-
-				diffs.push(TileDiff {
-					x: col,
-					y: row,
-					layer_id: layer.id,
-					from_id: from_tile,
-					to_id: item.set_id,
-				});
+				layer.data.set_row_data(index as usize, item.set_id);
 			}
-
-			if diffs.len() == 1 {
-				Arc::make_mut(&mut processor).run(Box::new(SetTileCommand {diff: diffs[0].clone()}));
-				return;
-			}
-
-			Arc::make_mut(&mut processor).run(Box::new(SetTilesCommand {diffs: ModelRc::from(Rc::new(VecModel::from(diffs)))}));
 		});
 
 		functions.on_selection_points_to_layer(|points| {
@@ -266,6 +250,30 @@ impl Funcs {
 			let empty_image = ImageLoader::load(archive.clone(), "empty-image.png").expect("Failed to load empty image");
 
 			Self::load_world(archive.clone(), empty_image, main_window, world);
+		});
+
+		Self::init_state_manager(window.clone(), &functions);
+	}
+
+	fn init_state_manager(window: Rc<MainWindow>, functions: &Functions) {
+		let state_manager = Rc::new(RefCell::new(StateManager::new(100)));
+
+		let window_weak = window.as_weak();
+		let state_manager1 = state_manager.clone();
+		functions.on_save_state(move || {
+			state_manager1.borrow_mut().save_state(window_weak.unwrap());
+		});
+
+		let window_weak1 = window.as_weak();
+		let state_manager2 = state_manager.clone();
+		functions.on_undo(move || {
+			state_manager2.borrow_mut().revert_state(window_weak1.unwrap());
+		});
+
+		let window_weak2 = window.as_weak();
+		let state_manager3 = state_manager.clone();
+		functions.on_redo(move || {
+			state_manager3.borrow_mut().redo_state(window_weak2.unwrap());
 		});
 	}
 

@@ -1,9 +1,10 @@
-import { TileSet } from "../Tileset/tileset.slint";
+import { TileSet } from "../structs/tileset.slint";
 import { Globals } from "../settings.slint";
-import { LineData } from "line-data.slint";
+import { LineData } from "../structs/line-data.slint";
 import { Utils } from "../Utils.slint";
-import { SelectionPoint } from "../Tileset/selection-point.slint";
-import { TileLayer } from "tile-layer.slint";
+import { SelectionPoint } from "../structs/selection-point.slint";
+import { TileLayer } from "../structs/tile-layer.slint";
+import { GridTouchArea } from "../utils/grid-touch-area.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
@@ -106,18 +107,17 @@ export component SelectorTileGrid inherits Rectangle {
 		height: get-temp-selection-rect-height() * size;
 	}
 
-	touch-area := TouchArea {
+	touch-area := GridTouchArea {
 		x: parent.x;
 		y: parent.y;
-		width: parent.width;
-		height: parent.height;
+		grid-width: tileset.Columns;
+		grid-height: tileset.Rows;
 
-		private property <float> tile-x: get-mouse-tile-pos(self.mouse-x);
-		private property <float> tile-y: get-mouse-tile-pos(self.mouse-y);
-		private property <float> pressed-tile-x: get-mouse-tile-pos(self.pressed-x);
-		private property <float> pressed-tile-y: get-mouse-tile-pos(self.pressed-y);
-		private property <float> previous-tile-x: tile-x;
-		private property <float> previous-tile-y: tile-y;
+		tile-width: size;
+		tile-height: size;
+
+		private property <float> previous-tile-x: self.tile-x;
+		private property <float> previous-tile-y: self.tile-y;
 
 		private property <bool> selecting-area: false;
 
@@ -133,19 +133,19 @@ export component SelectorTileGrid inherits Rectangle {
 					stop-selecting();
 				}
 				else {
-					selection-grid[tile-y][tile-x] = !selection-grid[tile-y][tile-x];
+					selection-grid[self.tile-y][self.tile-x] = !selection-grid[self.tile-y][self.tile-x];
 				}				
 			}
 			else {
 				selection-grid = generate-2d-bool-array(selection-grid[0].length, selection-grid.length, false);
 
 				if (selecting-area) {
-					selection-grid = set-2d-bool-rect(selection-grid, tile-x, tile-y, pressed-tile-x, pressed-tile-y, true);
+					selection-grid = set-2d-bool-rect(selection-grid, self.tile-x, self.tile-y, self.pressed-tile-x, self.pressed-tile-y, true);
 
 					stop-selecting();
 				}
 				else {
-					selection-grid[tile-y][tile-x] = true;
+					selection-grid[self.tile-y][self.tile-x] = true;
 				}
 			}
 
@@ -155,24 +155,20 @@ export component SelectorTileGrid inherits Rectangle {
 		}
 
 		moved => {
-			if previous-tile-x == tile-x && previous-tile-y == tile-y {
-				previous-tile-x = tile-x; // doing this breaks the binding
-				previous-tile-y = tile-y; // so that the values are no longer linked
+			if previous-tile-x == self.tile-x && previous-tile-y == self.tile-y {
+				previous-tile-x = self.tile-x; // doing this breaks the binding
+				previous-tile-y = self.tile-y; // so that the values are no longer linked
 				return;
 			}
 
-			selecting-area = pressed-tile-x != tile-x || pressed-tile-y != tile-y;
+			selecting-area = self.pressed-tile-x != self.tile-x || self.pressed-tile-y != self.tile-y;
 
-			previous-tile-x = tile-x;
-			previous-tile-y = tile-y;
+			previous-tile-x = self.tile-x;
+			previous-tile-y = self.tile-y;
 
-			temp-selection-grid = set-2d-bool-rect(selection-grid, tile-x, tile-y, pressed-tile-x, pressed-tile-y, true);
+			temp-selection-grid = set-2d-bool-rect(selection-grid, self.tile-x, self.tile-y, self.pressed-tile-x, self.pressed-tile-y, true);
 			// don't update the selection preview
 			// as the player would never be able to see the preview while selecting here
-		}
-
-		pure function get-mouse-tile-pos(x: length) -> int {
-			return Math.floor(x / size);
 		}
 
 		function stop-selecting() {

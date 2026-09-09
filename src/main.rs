@@ -17,6 +17,7 @@ mod tilesets;
 mod utils;
 mod serialization;
 mod primatives;
+mod states;
 
 slint::include_modules!();
 
@@ -39,6 +40,8 @@ fn main() -> Result<(), slint::PlatformError> {
 
 	main_window.set_selector_tileset(tileset_collection.get_tileset(0).expect(""));
 	main_window.set_tilesets(tileset_collection);
+
+	main_window.global::<Functions>().invoke_save_state(); // initial save state
 
     main_window.run()
 }
