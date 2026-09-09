@@ -6,10 +6,11 @@ export component DragArea inherits Rectangle {
 	in property <bool> enabled: true;
 	in property <float> scroll-speed: 0.01;
 
+	in property <float> min-zoom: 0.03;
+	in property <float> max-zoom: 30;
+
 	private property <length> origin-x: 0;
 	private property <length> origin-y: 0;
-
-	
 
 	touch-area := TouchArea {
 		x: 0;
@@ -75,20 +76,20 @@ export component DragArea inherits Rectangle {
 			if (event.delta-y == 0) {
 				return reject;
 			}
+			let old-x-scroll-offset = (self.mouse-x - rect.transform-origin.x) / scale;
+			let old-y-scroll-offset = (self.mouse-y - rect.transform-origin.y) / scale;
+
 			let scale-delta = 1 / (1 + event.delta-y / 1px * -scroll-speed);
 
-			scale *= scale-delta;
+			scale = Math.clamp(scale * scale-delta, root.min-zoom, root.max-zoom);
 
-			let new-origin-x = Utils.lerp(origin-x / 1px, (self.mouse-x - root.x-offset) / 1px, Math.abs(scale-delta));
-			let new-origin-y = Utils.lerp(origin-y / 1px, (self.mouse-y - root.y-offset) / 1px, Math.abs(scale-delta));
+			let x-scroll-offset = (self.mouse-x - rect.transform-origin.x) / scale;
+			let y-scroll-offset = (self.mouse-y - rect.transform-origin.y) / scale;
 
-			root.x-offset -= (origin-x - new-origin-x * 1px) / 2;
-			root.y-offset -= (origin-y - new-origin-y * 1px) / 2;
+			root.x-offset -= old-x-scroll-offset - x-scroll-offset;
+			root.y-offset -= old-y-scroll-offset - y-scroll-offset;
 
-			//debug(new-origin-x, " ", new-origin-y);
-
-			origin-x = new-origin-x * 1px;
-			origin-y = new-origin-y * 1px;
+			debug(x-scroll-offset, " ", y-scroll-offset);
 
 			return reject;
 		}
@@ -111,14 +112,19 @@ export component DragArea inherits Rectangle {
 			root.y-offset = self.mouse-y - self.middle-pressed-y + previous-offset-y;
 		}
 	}
+	
 
-	Rectangle {
-		x: x-offset;
-		y: y-offset;
-		width: parent.width;
-		height: parent.height;
+	rect := Rectangle {
 		transform-scale: touch-area.scale;
+		width: parent.width;
+		x: 0;
+		y: 0;
 
-		@children
+		Rectangle {
+			x: x-offset;
+			y: y-offset;
+			@children
+		}
+		
 	}
 }

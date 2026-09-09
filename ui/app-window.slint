@@ -52,8 +52,11 @@ export global Functions {
 
 export component MainWindow inherits Window {
 
-	width: 800px;
-	height: 480px;
+	min-width: 800px;
+	min-height: 480px;
+
+	preferred-width: 800px;
+	preferred-height: 480px;
 
 	in-out property <TileSet> selector-tileset;
 
@@ -107,7 +110,7 @@ export component MainWindow inherits Window {
 
 	DragArea {
 		enabled: Globals.navigation-enabled;
-		width: root.width;
+		width: root.width - sheet-width;
 		height: root.height;
 		x-offset: 0px;
 		y-offset: 0px;
@@ -147,7 +150,7 @@ export component MainWindow inherits Window {
 
 	private property <length> sheet-width: 375px;
 
-	SidePanel {
+	panel := SidePanel {
 		x: 0px;
 		y: 0px;
 		width: sheet-width;
@@ -173,24 +176,6 @@ export component MainWindow inherits Window {
 
 	FocusScope {
 		key-pressed(event) => {
-			if (event.text == "x") {
-				if (Globals.tool-mode == ToolMode.Navigate) {
-					Globals.tool-mode = ToolMode.SetTile;
-					debug("Mode set to Set Tile");
-				}
-
-				else if (Globals.tool-mode == ToolMode.SetTile) {
-					Globals.tool-mode = ToolMode.RandomTile;
-					debug("Mode set to Random Tile");
-				}
-
-				else if (Globals.tool-mode == ToolMode.RandomTile) {
-					Globals.tool-mode = ToolMode.Navigate;
-					debug("Mode set to Navigate");
-				}
-
-				return EventResult.accept;
-			}
 
 			if (event.text == "v") {
 				selected-layer-index = Math.mod(selected-layer-index + 1, layers.length);
