@@ -23,7 +23,7 @@ import { DragArea } from "utils/drag-area.slint";
 export global Functions {
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
 
-	pure callback bake-tiles(layer: TileLayer) -> image;
+	pure callback bake-tiles(layer: TileLayer, background: color) -> image;
 
 	callback serialize();
 
@@ -123,7 +123,8 @@ export component MainWindow inherits Window {
 			layer: tileIds;
 			size: size;
 			enabled: selected-layer-index == i;
-			build-layer(layer) => Functions.bake-tiles(layer);
+			bottom-layer: i == 0;
+			build-layer(layer, background) => Functions.bake-tiles(layer, background);
 			apply-selection(layer, selection, left, top) => Functions.apply-selection(layer, selection, left, top);
 			randint(min, max) => Functions.randint(min, max);
 			save-state => Functions.save-state();

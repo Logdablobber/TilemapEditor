@@ -5,6 +5,7 @@ import { Utils } from "../Utils.slint";
 import { SelectionPoint } from "../structs/selection-point.slint";
 import { TileLayer } from "../structs/tile-layer.slint";
 import { GridTouchArea } from "../utils/grid-touch-area.slint";
+import { Line } from "../utils/line.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
@@ -59,25 +60,12 @@ export component SelectorTileGrid inherits Rectangle {
 		height: size;
 	}
 
-	for line in selection-borders : Path {
-		x: (line.start.x - 1px) * size / 1px + parent.x;
-		y: (line.start.y - 1px) * size / 1px + parent.y;
-		width: (line.end.x - line.start.x) * size / 1px;
-		height: (line.end.y - line.start.y) * size / 1px;
-		fill: white;
-		stroke-line-join: LineJoin.bevel;
+	for line in selection-borders : Line {
+		start-x: (line.start.x - 1px) * size / 1px + parent.x;
+		start-y: (line.start.y - 1px) * size / 1px + parent.y;
+		end-x: (line.end.x - 1px) * size / 1px + parent.x;
+		end-y: (line.end.y - 1px) * size / 1px + parent.y;
 
-		MoveTo {
-			x: 0;
-			y: 0;
-		}
-
-		LineTo {
-			x: (line.end.x - line.start.x) / 1px;
-			y: (line.end.y - line.start.y) / 1px;
-		}
-
-		Close {}
 	}
 
 	// all of these basically just make sure the rect stays inside of the selector

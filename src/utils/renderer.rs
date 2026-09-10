@@ -1,8 +1,10 @@
 
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
-use tiny_skia::{PixmapRef, PixmapPaint, Transform};
+use std::default;
 
-use crate::tilesets::tile_collection::TileCollection;
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use tiny_skia::{PixmapMut, PixmapPaint, PixmapRef, Transform};
+
+use crate::{TileSet, primatives::point::Point, tilesets::tile_collection::TileCollection};
 
 pub struct Renderer {
 }
@@ -13,7 +15,8 @@ impl Renderer {
 	// this would allow animation support and make it more efficient
 	pub fn batch_images(tile_collections: Vec<&TileCollection>, 
 						width: u32, 
-						height: u32) -> Image {
+						height: u32,
+						background: tiny_skia::Color) -> Image {
 
 		if width == 0 || height == 0 {
 			return Image::default();
@@ -26,7 +29,7 @@ impl Renderer {
 			width, 
 			height).unwrap();
 
-		batched_pixmap.fill(tiny_skia::Color::TRANSPARENT);
+		batched_pixmap.fill(background);
 
 		for collection in tile_collections {
 			let buffer = collection.image.to_rgba8_premultiplied().unwrap();
@@ -61,9 +64,7 @@ impl Renderer {
 
 				let tile_pixmap = PixmapRef::from_bytes(&tile_bytes, tile_width, tile_height).unwrap();
 
-				for position in positions {
-					batched_pixmap.draw_pixmap(position.x * (tile_width as i32), position.y * (tile_height as i32), tile_pixmap, &PixmapPaint::default(), Transform::default(), None);
-				}
+				Self::batch_image(&mut batched_pixmap, positions, tile_pixmap, tile_width as i32, tile_height as i32);
 			}
 		}
 
@@ -74,5 +75,33 @@ impl Renderer {
 		let image = Image::from_rgba8_premultiplied(pixel_buffer);
 
 		return image;
+	}
+
+	pub fn update_tile(image: Image,
+						x: i32,
+						y: i32,
+						tile_width: i32,
+						tile_height: i32,
+						tilesets: TileCollection,
+						tile_id: i32) -> Image {
+						
+		let mut pixel_buffer = image.to_rgba8_premultiplied().unwrap();
+
+		let mut batched_pixmap = tiny_skia::PixmapMut::from_bytes(
+			pixel_buffer.make_mut_bytes(), 
+			image.size().width, 
+			image.size().height).unwrap();
+
+		return default::Default();
+	}
+
+	fn batch_image(pixmap: &mut PixmapMut, 
+					positions: &Vec<Point>, 
+					tile_pixmap: PixmapRef,
+					tile_width: i32,
+					tile_height: i32) {
+		for position in positions {
+			pixmap.draw_pixmap(position.x * tile_width, position.y * tile_height, tile_pixmap, &PixmapPaint::default(), Transform::default(), None);
+		}
 	}
 }

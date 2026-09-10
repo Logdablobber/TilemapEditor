@@ -21,6 +21,12 @@ export component DragArea inherits Rectangle {
 		private property <length> previous-offset-x: 0px;
 		private property <length> previous-offset-y: 0px;
 
+		private property <length> centered-mouse-x: self.mouse-x - rect.transform-origin.x;
+		private property <length> centered-mouse-y: self.mouse-y - rect.transform-origin.y;
+
+		private property <length> centered-pressed-x: self.pressed-x - rect.transform-origin.x;
+		private property <length> centered-pressed-y: self.pressed-y - rect.transform-origin.y;
+
 		out property <length> middle-pressed-x;
 		out property <length> middle-pressed-y;
 
@@ -33,8 +39,8 @@ export component DragArea inherits Rectangle {
 			if (event.button == PointerEventButton.middle) {
  
 				if (event.kind == PointerEventKind.down) {
-					middle-pressed-x = self.mouse-x;
-					middle-pressed-y = self.mouse-y;
+					middle-pressed-x = self.centered-mouse-x;
+					middle-pressed-y = self.centered-mouse-y;
 
 					previous-offset-x = root.x-offset;
 					previous-offset-y = root.y-offset;
@@ -76,15 +82,15 @@ export component DragArea inherits Rectangle {
 			if (event.delta-y == 0) {
 				return reject;
 			}
-			let old-x-scroll-offset = (self.mouse-x - rect.transform-origin.x) / scale;
-			let old-y-scroll-offset = (self.mouse-y - rect.transform-origin.y) / scale;
+			let old-x-scroll-offset = self.centered-mouse-x / scale;
+			let old-y-scroll-offset = self.centered-mouse-y / scale;
 
 			let scale-delta = 1 / (1 + event.delta-y / 1px * -scroll-speed);
 
 			scale = Math.clamp(scale * scale-delta, root.min-zoom, root.max-zoom);
 
-			let x-scroll-offset = (self.mouse-x - rect.transform-origin.x) / scale;
-			let y-scroll-offset = (self.mouse-y - rect.transform-origin.y) / scale;
+			let x-scroll-offset = self.centered-mouse-x / scale;
+			let y-scroll-offset = self.centered-mouse-y / scale;
 
 			root.x-offset -= old-x-scroll-offset - x-scroll-offset;
 			root.y-offset -= old-y-scroll-offset - y-scroll-offset;
@@ -103,17 +109,16 @@ export component DragArea inherits Rectangle {
 			}
 
 			if (left-down) {
-				root.x-offset =  self.mouse-x - self.pressed-x + previous-offset-x;
-				root.y-offset = self.mouse-y - self.pressed-y + previous-offset-y;
+				root.x-offset =  (self.centered-mouse-x - self.centered-pressed-x) / scale + previous-offset-x;
+				root.y-offset = (self.centered-mouse-y - self.centered-pressed-y) / scale + previous-offset-y;
 				return;
 			}
 
-			root.x-offset = self.mouse-x - self.middle-pressed-x + previous-offset-x;
-			root.y-offset = self.mouse-y - self.middle-pressed-y + previous-offset-y;
+			root.x-offset = (self.centered-mouse-x - self.middle-pressed-x) / scale + previous-offset-x;
+			root.y-offset = (self.centered-mouse-y - self.middle-pressed-y) / scale + previous-offset-y;
 		}
 	}
 	
-
 	rect := Rectangle {
 		transform-scale: touch-area.scale;
 		width: parent.width;

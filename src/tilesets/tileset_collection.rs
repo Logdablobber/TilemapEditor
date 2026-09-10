@@ -1,12 +1,12 @@
 use std::rc::Rc;
 
-use slint::{Image, Model, ModelRc, VecModel};
+use slint::{Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::{ClippedImage, TileData, TileSet, TileSetCollection};
 
 impl TileSetCollection {
 
-	pub fn new(empty_image: Image, mut tilesets: Vec<TileSet>) -> Self {
+	pub fn new(mut tilesets: Vec<TileSet>) -> Self {
 		let mut index: i32 = 1; // 0 is no tile
 
 		for tileset in &mut tilesets {
@@ -16,6 +16,9 @@ impl TileSetCollection {
 		}
 
 		let tilesets = ModelRc::from(Rc::new(VecModel::from(tilesets)));
+
+		let empty_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(16, 16);
+		let empty_image = Image::from_rgba8(empty_buffer);
 
 		Self {
 			tilesets: tilesets,

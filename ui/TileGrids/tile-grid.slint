@@ -5,37 +5,68 @@ import { Globals } from "../settings.slint";
 import { TileLayer } from "../structs/tile-layer.slint";
 import { SelectionPoint } from "../structs/selection-point.slint";
 import { GridTouchArea } from "../utils/grid-touch-area.slint";
+import { Line } from "../utils/line.slint";
+import { Palette } from "../slintcn/theme/palette.slint";
 
 export component TileGrid inherits Rectangle {
 	in property <int> cols: 3;
 	in property <length> size: 100px;
 	in-out property <TileLayer> layer;
 	in property <bool> enabled: true;
+	in property <bool> bottom-layer: false;
 
-	pure callback build-layer(layer: TileLayer) -> image;
+	pure callback build-layer(layer: TileLayer, background: color) -> image;
 	callback apply-selection(layer: TileLayer, selection: [SelectionPoint], left: int, top: int);
 	callback randint(min: int, max: int) -> int;
 	callback save-state();
 
-	private property <image> baked-layer: build-layer(layer);
-	private property <image> baked-preview: build-layer(Globals.selection-preview-layer);
+	private property <image> baked-layer: build-layer(layer, Colors.transparent);
+	private property <image> baked-preview: build-layer(Globals.selection-preview-layer, Colors.transparent);
+
+	background: bottom-layer ? Palette.neutral-800 : transparent;
+	width: layer.width * size;
+	height: layer.height * size;
 
 	changed layer => {
-		baked-layer = build-layer(layer);
+		baked-layer = build-layer(layer, Colors.transparent);
 	}
 
 	private property <TileLayer> selection-preview-layer <=> Globals.selection-preview-layer;
 
 	changed selection-preview-layer => {
 		if (!Globals.random-enabled && !Globals.navigation-enabled) {
-			baked-preview = build-layer(Globals.selection-preview-layer);
+			baked-preview = build-layer(Globals.selection-preview-layer, Colors.transparent);
 		}
+	}
+
+	for i in bottom-layer ? layer.width + 1 : 0 : Line {
+		start-x: i * size;
+		end-x: i * size;
+		start-y: 0;
+		end-y: layer.height * size;
+
+		stroke: Palette.neutral-700;
+		stroke-width: 1px;
+		stroke-line-cap: butt;
+		anti-alias: false;
+	}
+
+	for i in bottom-layer ? layer.height + 1 : 0 : Line {
+		start-x: 0;
+		end-x: layer.width * size;
+		start-y: i * size;
+		end-y: i * size;
+
+		stroke: Palette.neutral-700;
+		stroke-width: 1px;
+		stroke-line-cap: butt;
+		anti-alias: false;
 	}
 
 	layer-image := Image {
 		source: baked-layer;
-		width: layer.width * size;
-		height: layer.width * size;
+		width: root.width;
+		height: root.height;
 		x: 0px;
 		y: 0px;
 		image-rendering: pixelated;
@@ -53,8 +84,7 @@ export component TileGrid inherits Rectangle {
 		image-rendering: pixelated;
 	}
 
-	private property <int> previous-tile-index: -1;
-
+	
 	touch-area := GridTouchArea {
 		enabled: !Globals.navigation-enabled && root.enabled;
 
@@ -67,26 +97,37 @@ export component TileGrid inherits Rectangle {
 		grid-width: layer.width;
 		grid-height: layer.height;
 
+		private property <bool> left-down;
+
 		pointer-event(event) => {
 			if (event.button == PointerEventButton.left && 
 				event.kind == PointerEventKind.down) {
 				on_selection();
+				left-down = true;
 
 				return;
 			}
 
 			if (event.button == PointerEventButton.left && 
 				event.kind == PointerEventKind.up) {
-				previous-tile-index = -1;
 				save-state();
+				left-down = false
 			}
 		}
 
-		moved() => {
+		moved() => { 
+			if !self.left-down {
+			 	return;
+			}
+
 			on_selection();
 		}
 
 		function on_selection() {
+			if (self.tile-x < 0 || self.tile-x >= self.grid-width || self.tile-y < 0 || self.tile-y >= self.grid-height) {
+				return;
+			}
+
 
 			if (!Globals.random-enabled) {
 				apply-selection(layer, Globals.selection-points, self.tile-x, self.tile-y);
@@ -95,7 +136,7 @@ export component TileGrid inherits Rectangle {
 				apply-selection(layer, [{x: 0, y: 0, set-id: Globals.get-random-tile-id()}], self.tile-x, self.tile-y);
 			}
 			
-			baked-layer = build-layer(layer);
+			baked-layer = build-layer(layer, Colors.transparent);
 		}
 
 		// RandomTile mode
@@ -115,7 +156,7 @@ export component TileGrid inherits Rectangle {
 			if random-enabled {
 				on_moved();
 			} else {
-				baked-preview = build-layer(Globals.selection-preview-layer);
+				baked-preview = build-layer(Globals.selection-preview-layer, Colors.transparent);
 			}
 		}
 
@@ -143,8 +184,9 @@ export component TileGrid inherits Rectangle {
 				name: "Preview",
 				width: 1,
 				height: 1,
-				data: [Globals.get-random-tile-id()]
-			});
+				data: [Globals.get-random-tile-id()],
+			},
+			Colors.transparent);
 		}
 	}
 }

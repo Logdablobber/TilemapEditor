@@ -4,11 +4,11 @@ use std::fs::File;
 use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
-use std::sync::Arc;
 
 use bitvec::prelude::*;
 use include_assets::NamedArchive;
-use slint::{ComponentHandle, Image, LogicalPosition, ModelExt, ToSharedString, VecModel};
+use rfd::FileDialog;
+use slint::{ComponentHandle, Image, LogicalPosition, ToSharedString, VecModel};
 use slint::{Model, ModelRc};
 
 use crate::primatives::point::Point;
@@ -17,7 +17,6 @@ use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
 use crate::tilesets::tile_collection::TileCollection;
-use crate::utils::image_loader::ImageLoader;
 use crate::utils::renderer::Renderer;
 use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSet, TileSetCollection};
 use crate::SelectItem;
@@ -27,7 +26,7 @@ pub struct Funcs {}
 impl Funcs {
 	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
 
-		let mut functions = window.global::<Functions>();	
+		let functions = window.global::<Functions>();	
 
 		functions.on_get_names(move |tilesets| {
 			let mut names: Vec<SelectItem> = Vec::with_capacity(tilesets.row_count());
@@ -43,7 +42,7 @@ impl Funcs {
 		let window_weak = window.as_weak();
 
 		functions.on_bake_tiles(
-			move |layer| {
+			move |layer, background| {
 				let window = window_weak.unwrap();
 
 				let tilesets = window.get_tilesets();
@@ -57,7 +56,8 @@ impl Funcs {
 					layer.width,
 					layer.height,
 					width,
-					height);
+					height,
+					tiny_skia::Color::from_rgba8(background.red(), background.green(), background.blue(), background.alpha()));
 			}
 		);
 
@@ -233,23 +233,33 @@ impl Funcs {
 		functions.on_serialize(move || {
 			let main_window = main_window_weak2.unwrap();
 
-			let json = TilemapSerializer::serialize(main_window).expect("Failed to serialize");
+			let file = FileDialog::new()
+													.add_filter("Tilemap", &[".etm"])
+													.save_file();
 
-			let mut file = File::create("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\tilemap.json").expect("Couldn't open file");
+			if let Some(save_file) = file {
+				let json = TilemapSerializer::serialize(main_window).expect("Failed to serialize");
 
-			let _ = file.write_all(&json.into_bytes());
-			println!("Saved!");
+				let mut file = File::create(save_file).expect("Couldn't open file");
+
+				let _ = file.write_all(&json.into_bytes());
+				println!("Saved!");
+			}
 		});
 
 		let main_window_weak3 = window.as_weak();
 		functions.on_deserialize(move || {
 			let main_window = main_window_weak3.unwrap();
 
-			let world = TilemapSerializer::deserialize("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\tilemap.json").unwrap();
+			let file = FileDialog::new()
+											.add_filter("Tilemap", &[".etm"])
+											.pick_file();
 
-			let empty_image = ImageLoader::load(archive.clone(), "empty-image.png").expect("Failed to load empty image");
+			if let Some(load_file) = file {
+				let world = TilemapSerializer::deserialize(load_file.to_str().unwrap()).unwrap();
 
-			Self::load_world(archive.clone(), empty_image, main_window, world);
+				Self::load_world(archive.clone(), main_window, world);
+			}
 		});
 
 		Self::init_state_manager(window.clone(), &functions);
@@ -294,7 +304,8 @@ impl Funcs {
 					cols: i32, 
 					rows: i32,
 					tile_width: i32,
-					tile_height: i32) -> Image {
+					tile_height: i32,
+					background: tiny_skia::Color) -> Image {
 
 		let mut tile_data: HashMap<i32, TileCollection> = HashMap::new();
 
@@ -345,7 +356,8 @@ impl Funcs {
 
 		return Renderer::batch_images(tile_data.values().collect(), 
 									(cols * tile_width) as u32, 
-									(rows * tile_height) as u32);
+									(rows * tile_height) as u32,
+									background);
 	}
 
 	// this uses the greedy meshing bitwise algorithm to get the borders 
@@ -467,14 +479,14 @@ impl Funcs {
 		return [horizontal, vertical];
 	}
 	
-	fn load_world(archive: Rc<NamedArchive>, empty_image: Image, main_window: MainWindow, world: SerializableWorld) {
+	fn load_world(archive: Rc<NamedArchive>, main_window: MainWindow, world: SerializableWorld) {
 		let mut tilesets: Vec<TileSet> = Vec::with_capacity(world.tilesets.len());
 
 		for tileset in world.tilesets {
 			tilesets.push(tileset.to_nonserializable(archive.clone()));
 		}
 
-		let tileset_collection = TileSetCollection::new(empty_image, tilesets);
+		let tileset_collection = TileSetCollection::new(tilesets);
 
 		main_window.set_tilesets(tileset_collection);
 
