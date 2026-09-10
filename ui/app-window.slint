@@ -19,11 +19,14 @@ import { SelectionPoint } from "structs/selection-point.slint";
 import { Sidebar } from "slintcn/components/sidebar.slint";
 import { SidePanel } from "side-panel.slint";
 import { DragArea } from "utils/drag-area.slint";
+import { TileDiff } from "structs/tile-diff.slint";
+import { Bounds } from "structs/bounds.slint";
 
 export global Functions {
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
 
 	pure callback bake-tiles(layer: TileLayer, background: color) -> image;
+	pure callback build-differences(base-image: image, diffs: [TileDiff], layer: TileLayer) -> image;
 
 	callback serialize();
 
@@ -35,7 +38,8 @@ export global Functions {
 
 	pure callback convert-selection-to-points(selection: [[bool]], first-guid: int) -> [SelectionPoint];
 
-	callback apply-selection(layer: TileLayer, selection: [SelectionPoint], left: int, top: int);
+	callback fill(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int) -> image;
+	pure callback draw-selection(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int, apply: bool) -> image;
 
 	pure callback selection-points-to-layer(selection: [SelectionPoint]) -> TileLayer;
 
@@ -57,6 +61,8 @@ export component MainWindow inherits Window {
 
 	preferred-width: 800px;
 	preferred-height: 480px;
+
+	background: Palette.neutral-800;
 
 	in-out property <TileSet> selector-tileset;
 
@@ -125,9 +131,10 @@ export component MainWindow inherits Window {
 			enabled: selected-layer-index == i;
 			bottom-layer: i == 0;
 			build-layer(layer, background) => Functions.bake-tiles(layer, background);
-			apply-selection(layer, selection, left, top) => Functions.apply-selection(layer, selection, left, top);
 			randint(min, max) => Functions.randint(min, max);
 			save-state => Functions.save-state();
+			draw-selection(base-layer, bounds, layer, selection, left, top, apply) => Functions.draw-selection(base-layer, bounds, layer, selection, left, top, apply);
+			fill(base-layer, bounds, layer, selection, left, top) => Functions.fill(base-layer, bounds, layer, selection, left, top);
 		}
 	}	
 

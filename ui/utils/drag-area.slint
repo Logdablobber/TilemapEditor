@@ -95,15 +95,10 @@ export component DragArea inherits Rectangle {
 			root.x-offset -= old-x-scroll-offset - x-scroll-offset;
 			root.y-offset -= old-y-scroll-offset - y-scroll-offset;
 
-			debug(x-scroll-offset, " ", y-scroll-offset);
-
 			return reject;
 		}
 
-		changed mouse-x => on-moved();
-		changed mouse-y => on-moved();
-
-		function on-moved() {
+		moved => {
 			if ((!left-down || !self.enabled) && !middle-down)  { 
 				return;
 			}

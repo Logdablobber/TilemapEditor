@@ -16,20 +16,32 @@ impl Renderer {
 	pub fn batch_images(tile_collections: Vec<&TileCollection>, 
 						width: u32, 
 						height: u32,
-						background: tiny_skia::Color) -> Image {
+						background: tiny_skia::Color,
+						base_image: Option<Image>) -> Image {
 
 		if width == 0 || height == 0 {
 			return Image::default();
 		}
 
-		let mut pixel_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+		let mut pixel_buffer;
+
+		let has_base_image = !base_image.is_none();
+
+		if has_base_image {
+			let base = base_image.unwrap();
+
+			pixel_buffer = base.to_rgba8_premultiplied().unwrap();
+		}
+		else {
+			pixel_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+		}
 
 		let mut batched_pixmap = tiny_skia::PixmapMut::from_bytes(
-			pixel_buffer.make_mut_bytes(), 
+			pixel_buffer.make_mut_bytes(),
 			width, 
 			height).unwrap();
 
-		batched_pixmap.fill(background);
+		if !has_base_image {batched_pixmap.fill(background)}
 
 		for collection in tile_collections {
 			let buffer = collection.image.to_rgba8_premultiplied().unwrap();
@@ -68,8 +80,6 @@ impl Renderer {
 			}
 		}
 
-		println!("Rendered!");
-
 		//let _ = batched_pixmap.as_ref().save_png("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\pixmap.png");
 
 		let image = Image::from_rgba8_premultiplied(pixel_buffer);
@@ -77,31 +87,18 @@ impl Renderer {
 		return image;
 	}
 
-	pub fn update_tile(image: Image,
-						x: i32,
-						y: i32,
-						tile_width: i32,
-						tile_height: i32,
-						tilesets: TileCollection,
-						tile_id: i32) -> Image {
-						
-		let mut pixel_buffer = image.to_rgba8_premultiplied().unwrap();
-
-		let mut batched_pixmap = tiny_skia::PixmapMut::from_bytes(
-			pixel_buffer.make_mut_bytes(), 
-			image.size().width, 
-			image.size().height).unwrap();
-
-		return default::Default();
-	}
-
 	fn batch_image(pixmap: &mut PixmapMut, 
 					positions: &Vec<Point>, 
 					tile_pixmap: PixmapRef,
 					tile_width: i32,
 					tile_height: i32) {
+		const PAINT: PixmapPaint = PixmapPaint {
+			blend_mode: tiny_skia::BlendMode::Source,
+			opacity: 1.0,
+			quality: tiny_skia::FilterQuality::Bilinear};
+
 		for position in positions {
-			pixmap.draw_pixmap(position.x * tile_width, position.y * tile_height, tile_pixmap, &PixmapPaint::default(), Transform::default(), None);
+			pixmap.draw_pixmap(position.x * tile_width, position.y * tile_height, tile_pixmap, &PAINT, Transform::default(), None);
 		}
 	}
 }

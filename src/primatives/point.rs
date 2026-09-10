@@ -1,5 +1,6 @@
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 
+#[derive(Hash, Eq, Clone, PartialEq)]
 pub struct Point {
 	pub x: i32,
 	pub y: i32
@@ -10,6 +11,34 @@ impl Point {
 		Self {
 			x,
 			y
+		}
+	}
+
+	pub fn above(&self) -> Self {
+		Self {
+			x: self.x,
+			y: self.y - 1
+		}
+	}
+
+	pub fn below(&self) -> Self {
+		Self {
+			x: self.x,
+			y: self.y + 1
+		}
+	}
+
+	pub fn left(&self) -> Self {
+		Self {
+			x: self.x - 1,
+			y: self.y
+		}
+	}
+
+	pub fn right(&self) -> Self {
+		Self {
+			x: self.x + 1,
+			y: self.y
 		}
 	}
 }

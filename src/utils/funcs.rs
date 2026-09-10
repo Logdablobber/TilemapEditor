@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
@@ -18,7 +18,7 @@ use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
 use crate::tilesets::tile_collection::TileCollection;
 use crate::utils::renderer::Renderer;
-use crate::{Functions, LineData, MainWindow, SelectionPoint, TileLayer, TileSet, TileSetCollection};
+use crate::{Functions, LineData, MainWindow, SelectionPoint, TileDiff, TileLayer, TileSet, TileSetCollection};
 use crate::SelectItem;
 
 pub struct Funcs {}
@@ -118,25 +118,95 @@ impl Funcs {
 			return ModelRc::from(Rc::new(VecModel::from(points)));
 		});
 
-		// this modifies the layer in place
-		// and so doesn't need to return anything
-		functions.on_apply_selection(move |layer, selection, left, top| {
-			for item in selection.clone().iter() {
-				let col = item.x + left;
-				let row = item.y + top;
+		let window_weak_2 = window.as_weak();
+		// edits the layer in place, but only if apply is true
+		// otherwise it's for drawing the preview onto the layer
+		functions.on_draw_selection(move |base_layer, bounds, layer, selection, left, top, apply| {
+			let tilesets = window_weak_2.unwrap().get_tilesets();
 
-				if col >= layer.width {
-					continue;
+			let width = tilesets.get_width();
+			let height = tilesets.get_height();
+
+			let cols = layer.width;
+			let rows = layer.height;
+
+			let selection: Vec<SelectionPoint> = selection.iter().map_while(|pt| {
+				
+					let x = pt.x + left;
+					let y = pt.y + top;
+
+					// don't draw elements not inside the bounds/layer
+					if bounds.left != -1 && (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) ||
+						x < 0 || x >= layer.width || y < 0 || y >= layer.height {
+						return None;
+					}
+
+					Some(SelectionPoint {x: pt.x + left, y: pt.y + top, set_id: pt.set_id})
+				}
+			).collect();
+
+			if apply {Self::set_tiles(&layer, &selection);}
+
+			return Self::build_differences(tilesets, base_layer, selection, cols, rows, width, height);
+		});
+
+		let window_weak_3 = window.as_weak();
+		functions.on_fill(move |base_layer, bounds, layer, selection, left, top| {
+			let window = window_weak_3.unwrap();
+
+			let start_point = Point::new(left, top);
+
+			let mut selections = HashSet::from([start_point]);
+
+			loop {
+				let mut made_change = false;
+
+				// TODO: optimize this
+				let points_to_check: Vec<Point> = selections.iter().cloned().collect();
+				for point in points_to_check {
+					for pt in &[point.above(), point.below(), point.left(), point.right()] {
+
+						if bounds.left != -1 && (pt.x < bounds.left || pt.x >= bounds.right || pt.y < bounds.top || pt.y >= bounds.bottom) {
+							continue;
+						}
+
+						// this returns -1 when the tile is outside the borders
+						let tile = layer.get_tile(pt.x, pt.y);
+
+						if layer.get_tile(point.x, point.y) != tile || tile == -1 {
+							continue;
+						}
+
+						if selections.insert(pt.clone()) { made_change = true; }
+					}
 				}
 
-				if row >= layer.height {
-					return;
+				if !made_change {
+					break;
 				}
-
-				let index = row * layer.width + col;
-
-				layer.data.set_row_data(index as usize, item.set_id);
 			}
+
+			let tilesets = window.get_tilesets();
+
+			let width = tilesets.get_width();
+			let height = tilesets.get_height();
+
+			let cols = layer.width;
+			let rows = layer.height;
+
+			let id_count = selection.row_count();
+
+			let selection: Vec<SelectionPoint> = selections.iter().map(|pt| 
+				SelectionPoint {
+					x: pt.x, 
+					y: pt.y, 
+					set_id: selection.row_data(rand::random_range(0..id_count)).unwrap().set_id
+				}
+			).collect();
+
+			Self::set_tiles(&layer, &selection);
+
+			return Self::build_differences(tilesets, base_layer, selection, cols, rows, width, height);
 		});
 
 		functions.on_selection_points_to_layer(|points| {
@@ -297,6 +367,30 @@ impl Funcs {
 		return ModelRc::from(Rc::new(VecModel::from(res)));
 	}
 
+	fn set_tiles(layer: &TileLayer,
+				selections: &Vec<SelectionPoint>) {
+
+		let cols = layer.width;
+		let rows = layer.height;
+
+		for item in selections {
+			let col = item.x;
+			let row = item.y;
+
+			if col >= cols {
+				continue;
+			}
+
+			if row >= rows {
+				break;
+			}
+
+			let index = row * layer.width + col;
+
+			layer.data.set_row_data(index as usize, item.set_id);
+		}			
+	}
+
 	// This will need to get updated when adding animated tiles
 	// Maybe render them seperately?
 	fn build_layer(tilesets: TileSetCollection, 
@@ -312,52 +406,90 @@ impl Funcs {
 		for i in 0..tiles.row_count() {
 			let tile_id = tiles.row_data(i).unwrap();
 
-			let tileset_index = tilesets.get_index_first_guid(tile_id);
-
-			if tileset_index.is_none() || tileset_index.unwrap().0 == -1 {
-				continue;
-			}
-
-			let (tileset_index, first_guid) = tileset_index.unwrap();
-
-			let local_tile_id = (tile_id - first_guid) as u32;
-			let tile_pos = Point::new(i as i32 % cols, i as i32 / cols);
-
-			let tile_collection = tile_data.get_mut(&tileset_index);
-
-			if let Some(tile_collection) = tile_collection {
-				let tile_positions: Option<&Vec<Point>> = tile_collection.tiles.get(&local_tile_id);
-
-				if tile_positions.is_none() {
-					tile_collection.tiles.insert(local_tile_id, vec![tile_pos]);
-				}
-				else {
-					tile_collection.tiles.get_mut(&local_tile_id).unwrap().push(tile_pos);
-				}
-			} else {
-				let mut tile_positions: HashMap<u32, Vec<Point>> = HashMap::new();
-
-				tile_positions.insert(local_tile_id, vec![tile_pos]);
-
-				let tileset = tilesets.get_tileset(tileset_index as usize).unwrap();
-
-				let collection = TileCollection {
-					image: tileset.Source,
-					tile_width: tileset.TileWidth as u32,
-					tile_height: tileset.TileHeight as u32,
-					columns: tileset.Columns as u32,
-					rows: tileset.Rows as u32,
-					tiles: tile_positions
-				};
-
-				tile_data.insert(tileset_index, collection);
-			}
+			Self::insert_tile(&mut tile_data, &tilesets, tile_id, i as i32, cols);
 		}
 
 		return Renderer::batch_images(tile_data.values().collect(), 
 									(cols * tile_width) as u32, 
 									(rows * tile_height) as u32,
-									background);
+									background,
+									None);
+	}
+
+	fn build_differences(tilesets: TileSetCollection,
+						baked_layer: Image,
+						tile_diffs: Vec<SelectionPoint>,
+						cols: i32, 
+						rows: i32,
+						tile_width: i32,
+						tile_height: i32) -> Image {
+						
+		let mut tile_data: HashMap<i32, TileCollection> = HashMap::new();
+
+		for diff in tile_diffs {
+
+			if diff.y < 0 || diff.y >= rows || diff.x < 0 || diff.x >= cols {
+				continue;
+			}
+
+			let i = diff.y * cols + diff.x;
+
+			Self::insert_tile(&mut tile_data, &tilesets, diff.set_id, i as i32, cols);
+		}
+
+		return Renderer::batch_images(tile_data.values().collect(), 
+									(cols * tile_width) as u32, 
+									(rows * tile_height) as u32,
+									tiny_skia::Color::TRANSPARENT, // this gets ignored when base image exists
+									Some(baked_layer));
+	}
+
+	fn insert_tile(tile_data: &mut HashMap<i32, TileCollection>, 
+					tilesets: &TileSetCollection, 
+					tile_id: i32,
+					tile_index: i32,
+					cols: i32) {
+
+		let tileset_index = tilesets.get_index_first_guid(tile_id);
+
+		if tileset_index.is_none() {
+			return;
+		}
+
+		let (tileset_index, first_guid) = tileset_index.unwrap();
+
+		let local_tile_id = (tile_id - first_guid) as u32;
+		let tile_pos = Point::new(tile_index % cols, tile_index / cols);
+
+		let tile_collection = tile_data.get_mut(&tileset_index);
+
+		if let Some(tile_collection) = tile_collection {
+			let tile_positions: Option<&Vec<Point>> = tile_collection.tiles.get(&local_tile_id);
+
+			if tile_positions.is_none() {
+				tile_collection.tiles.insert(local_tile_id, vec![tile_pos]);
+			}
+			else {
+				tile_collection.tiles.get_mut(&local_tile_id).unwrap().push(tile_pos);
+			}
+		} else {
+			let mut tile_positions: HashMap<u32, Vec<Point>> = HashMap::new();
+
+			tile_positions.insert(local_tile_id, vec![tile_pos]);
+
+			let tileset = tilesets.get_tileset(tileset_index).unwrap();
+
+			let collection = TileCollection {
+				image: tileset.Source,
+				tile_width: tileset.TileWidth as u32,
+				tile_height: tileset.TileHeight as u32,
+				columns: tileset.Columns as u32,
+				rows: tileset.Rows as u32,
+				tiles: tile_positions
+			};
+
+			tile_data.insert(tileset_index, collection);
+		}
 	}
 
 	// this uses the greedy meshing bitwise algorithm to get the borders 

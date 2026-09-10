@@ -1,3 +1,5 @@
+import { Bounds } from "structs/bounds.slint";
+
 export global Utils {
 	// floors value a to the greatest b less than or equal to a
 	public pure function floor-to(a: float, b: int) -> int {
@@ -9,5 +11,14 @@ export global Utils {
 	// value = 1 => return b
 	public pure function lerp(a: float, b: float, value: float) -> float {
 		return (b - a) * value + a;
+	}
+
+	public pure function to-bounds(x: int, y: int, width: int, height: int) -> Bounds {
+		return {
+			top: y,
+			left: x,
+			right: x + width,
+			bottom: y + height,
+		};
 	}
 }

@@ -23,12 +23,10 @@ export component GridTouchArea inherits TouchArea {
 		if (event.button == PointerEventButton.left) {
 			if (event.kind == PointerEventKind.down) {
 				mouse-state.left == true;
-				debug("Left Down!");
 			}
 			else if (event.kind == PointerEventKind.up ||
 					event.kind == PointerEventKind.cancel) {
 				mouse-state.left = false;
-				debug("Left Up!");
 			}
 		}
 

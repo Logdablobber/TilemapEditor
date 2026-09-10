@@ -1,14 +1,17 @@
 use std::rc::Rc;
 
-use slint::{Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, ToSharedString, VecModel};
 
 use crate::{ClippedImage, TileData, TileSet, TileSetCollection};
 
 impl TileSetCollection {
 
 	pub fn new(mut tilesets: Vec<TileSet>) -> Self {
-		let mut index: i32 = 1; // 0 is no tile
-
+		
+		let empty_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(16, 16);
+		let empty_image = Image::from_rgba8(empty_buffer);
+		
+		let mut index: i32 = 0;
 		for tileset in &mut tilesets {
 			tileset.FirstGUID = index;
 
@@ -17,12 +20,10 @@ impl TileSetCollection {
 
 		let tilesets = ModelRc::from(Rc::new(VecModel::from(tilesets)));
 
-		let empty_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(16, 16);
-		let empty_image = Image::from_rgba8(empty_buffer);
-
 		Self {
 			tilesets: tilesets,
-			empty_image: empty_image,
+			empty_image: empty_image.clone(),
+			empty_tileset: TileSet::from_image(empty_image, 16, 16),
 		}
 	}
 
@@ -72,12 +73,16 @@ impl TileSetCollection {
 		return None;
 	}
 
-	pub fn get_tileset(&self, index: usize) -> Result<TileSet, &'static str> {
-		if index >= self.tilesets.row_count() {
+	pub fn get_tileset(&self, index: i32) -> Result<TileSet, &'static str> {
+		if index >= (self.tilesets.row_count() as i32) {
 			return Err("Index out of range");
 		}
 
-		return Ok(self.tilesets.row_data(index).expect("Tileset doesn't exist"));
+		if index == -1 {
+			return Ok(self.empty_tileset.clone());
+		}
+
+		return Ok(self.tilesets.row_data(index as usize).expect("Tileset doesn't exist"));
 	}
 
 	pub fn get_width(&self) -> i32 {

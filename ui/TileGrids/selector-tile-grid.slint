@@ -6,6 +6,7 @@ import { SelectionPoint } from "../structs/selection-point.slint";
 import { TileLayer } from "../structs/tile-layer.slint";
 import { GridTouchArea } from "../utils/grid-touch-area.slint";
 import { Line } from "../utils/line.slint";
+import { SelectionRect } from "../utils/selection-rect.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
@@ -68,31 +69,15 @@ export component SelectorTileGrid inherits Rectangle {
 
 	}
 
-	// all of these basically just make sure the rect stays inside of the selector
-	pure function get-temp-selection-rect-x() -> int {
-		return Math.max(Math.min(touch-area.tile-x, touch-area.pressed-tile-x), 0);
-	}
-
-	pure function get-temp-selection-rect-y() -> int {
-		return Math.max(Math.min(touch-area.tile-y, touch-area.pressed-tile-y), 0);
-	}
-
-	pure function get-temp-selection-rect-width() -> int {
-		return Math.min((Math.abs(touch-area.tile-x - touch-area.pressed-tile-x) + 1), tileset.Columns - get-temp-selection-rect-x());
-	}
-
-	pure function get-temp-selection-rect-height() -> int {
-		return Math.min((Math.abs(touch-area.tile-y - touch-area.pressed-tile-y) + 1), tileset.Rows - get-temp-selection-rect-y());
-	}
-
-	temp-selection-rect := Rectangle {
+	temp-selection-rect := SelectionRect {
 		visible: touch-area.selecting-area;
 		border-color: white;
 		border-width: 1px;
-		x: get-temp-selection-rect-x() * size + parent.x;
-		y: get-temp-selection-rect-y() * size + parent.y;
-		width: get-temp-selection-rect-width() * size;
-		height: get-temp-selection-rect-height() * size;
+
+		start-x: clamp(Math.min(touch-area.tile-x, touch-area.pressed-tile-x), 0, tileset.Columns) * size + parent.x;
+		start-y: clamp(Math.min(touch-area.tile-y, touch-area.pressed-tile-y), 0, tileset.Rows) * size + parent.y;
+		end-x: clamp(Math.max(touch-area.tile-x, touch-area.pressed-tile-x) + 1, 0, tileset.Columns) * size + parent.x;
+		end-y: clamp(Math.max(touch-area.tile-y, touch-area.pressed-tile-y) + 1, 0, tileset.Rows) * size + parent.y;
 	}
 
 	touch-area := GridTouchArea {
@@ -104,10 +89,16 @@ export component SelectorTileGrid inherits Rectangle {
 		tile-width: size;
 		tile-height: size;
 
-		private property <float> previous-tile-x: self.tile-x;
-		private property <float> previous-tile-y: self.tile-y;
+		private property <float> previous-tile-x: 0;
+		private property <float> previous-tile-y: 0;
 
 		private property <bool> selecting-area: false;
+
+		init => {
+			// initialize without bindings
+			previous-tile-x = self.tile-x;
+			previous-tile-y = self.tile-y;
+		}
 
 		pointer-event(event) => {
 			if (event.button != PointerEventButton.left || event.kind != PointerEventKind.up) {
@@ -144,8 +135,6 @@ export component SelectorTileGrid inherits Rectangle {
 
 		moved => {
 			if previous-tile-x == self.tile-x && previous-tile-y == self.tile-y {
-				previous-tile-x = self.tile-x; // doing this breaks the binding
-				previous-tile-y = self.tile-y; // so that the values are no longer linked
 				return;
 			}
 

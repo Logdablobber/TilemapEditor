@@ -103,6 +103,36 @@ export component SidePanel {
 						Globals.random-enabled = !Globals.random-enabled;
 					}
 				}
+				Button {
+					text: "F";
+					force-selected: Globals.tool-mode == ToolMode.Fill;
+					height: self.width;
+					border-radius: 5px;
+
+					clicked => {
+						if Globals.tool-mode == ToolMode.Fill {
+							Globals.tool-mode = ToolMode.SetTile;
+						}
+						else {
+							Globals.tool-mode = ToolMode.Fill;
+						}
+					}
+				}
+				Button {
+					text: "S";
+					force-selected: Globals.tool-mode == ToolMode.Select;
+					height: self.width;
+					border-radius: 5px;
+
+					clicked => {
+						if Globals.tool-mode == ToolMode.Select {
+							Globals.tool-mode = ToolMode.SetTile;
+						}
+						else {
+							Globals.tool-mode = ToolMode.Select;
+						}
+					}
+				}
 			}
 		}
 

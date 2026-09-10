@@ -4,11 +4,15 @@ import { TileLayer } from "structs/tile-layer.slint";
 
 export global Globals {
 	in-out property <ToolMode> tool-mode: ToolMode.SetTile;
-	in-out property <bool> navigation-enabled: false;
 	in-out property <bool> random-enabled: false;
+	in-out property <bool> navigation-enabled: false;
+
 	in-out property <[SelectionPoint]> selection-points: [];
 	in-out property <TileLayer> selection-preview-layer;
 	in-out property <int> random-tile-index: 0;
+
+	in-out property <[int]> tile-clipboard: [];
+	in-out property <int> tile-clipboard-width: 0;
 
 	changed selection-points => {
 		debug("Selection points changed");
