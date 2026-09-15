@@ -187,7 +187,7 @@ export component TileGrid inherits Rectangle {
 					return;
 				}
 
-				if (event.kind == PointerEventKind.up) {
+				else if (event.kind == PointerEventKind.up) {
 
 					if Globals.tool-mode == ToolMode.Select && !Globals.navigation-enabled && !in-bounds(self.tile-x, self.tile-y) {
 						if moving-selection {
@@ -233,7 +233,7 @@ export component TileGrid inherits Rectangle {
 				return;
 			}
 
-			if Globals.tool-mode == ToolMode.Select {
+			else if Globals.tool-mode == ToolMode.Select {
 				return;
 			}
 
@@ -256,7 +256,7 @@ export component TileGrid inherits Rectangle {
 				return;
 			}
 
-			if Globals.tool-mode == ToolMode.Select {
+			else if Globals.tool-mode == ToolMode.Select {
 				return;
 			}
 
@@ -331,7 +331,7 @@ export component TileGrid inherits Rectangle {
 				return;
 			}
 
-			if (Globals.selection-points.length == 0) {
+			else if (Globals.selection-points.length == 0) {
 				return;
 			}
 
@@ -351,13 +351,14 @@ export component TileGrid inherits Rectangle {
 	}
 
 	function update-preview-layer() {
+		if Globals.tool-mode == ToolMode.Select {
+				baked-layer-preview = draw-selection(baked-layer, get-bounds(), layer, Globals.selection-points, selection-start-x, selection-start-y, false);
+				return;
+		}
+
 		if enabled && touch-area.has-hover {
 			if Globals.random-enabled && Globals.tool-mode != ToolMode.Select {
 				baked-layer-preview = draw-selection(baked-layer, get-bounds(), layer, [{x:0, y:0, set-id:Globals.get-random-tile-id()}], touch-area.tile-x, touch-area.tile-y, false);
-				return;
-			}
-			else if Globals.tool-mode == ToolMode.Select {
-				baked-layer-preview = draw-selection(baked-layer, get-bounds(), layer, Globals.selection-points, selection-start-x, selection-start-y, false);
 				return;
 			}
 

@@ -127,8 +127,8 @@ export component MainWindow inherits Window {
 
 	drag-area := DragArea {
 		enabled: Globals.navigation-enabled;
-		width: root.width - sheet-width;
-		height: root.height;
+		width: parent.width - sheet-width;
+		height: parent.height;
 		x-offset: 0px;
 		y-offset: 0px;
 		x: sheet-width;
@@ -140,9 +140,9 @@ export component MainWindow inherits Window {
 			cols: cols;
 			layer: tile-layer;
 			size: size;
-			enabled: root.selected-layer-index == i;
+			enabled: selected-layer-index == i;
 			bottom-layer: i == 0;
-			tscale: parent.child-scale;
+			tscale: drag-area.child-scale;
 			build-layer(layer, background) => Functions.bake-tiles(layer, background);
 			randint(min, max) => Functions.randint(min, max);
 			save-state => Functions.save-state();
@@ -150,7 +150,7 @@ export component MainWindow inherits Window {
 			fill(base_layer, bounds, layer, selection, left, top, ignore_diffs) => Functions.fill(base_layer, bounds, layer, selection, left, top, ignore_diffs);
 			copy-selection(bounds, layer) => Functions.copy-selection(bounds, layer);
 		}
-	}	
+	}
 
 	changed tilesets => {
 		tileset-names = Functions.get-names(tilesets.tilesets);
@@ -205,17 +205,14 @@ export component MainWindow inherits Window {
 				selected-layer-index = Math.mod(selected-layer-index + 1, layers.length);
 
 				debug("Selected layer: ", selected-layer-index);
-				return EventResult.accept;
 			}
 
 			if (event.text == "s" && false) {
 				Functions.serialize();
-				return EventResult.accept;
 			} 
 
 			if (event.text == "l" && false) {
 				Functions.deserialize();
-				return EventResult.accept;
 			}
 
 			if (event.text == "t") {

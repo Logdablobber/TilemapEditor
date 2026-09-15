@@ -51,14 +51,9 @@ export component DragArea inherits Rectangle {
 					previous-offset-x = 0px;
 					previous-offset-y = 0px;
 				}
-				
-				return EventResult.reject;
 			}
 
-			if (event.button == PointerEventButton.left) {
-				if (!enabled) {
-					return EventResult.reject;
-				}
+			else if (event.button == PointerEventButton.left && enabled) {
 
 				if (event.kind == PointerEventKind.down && !self.middle-down) {
 					previous-offset-x = root.x-offset;
@@ -69,8 +64,6 @@ export component DragArea inherits Rectangle {
 					previous-offset-x = 0px;
 					previous-offset-y = 0px;
 				}
-
-				return EventResult.reject;
 			}
 		}
 
