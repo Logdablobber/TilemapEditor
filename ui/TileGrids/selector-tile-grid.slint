@@ -7,6 +7,7 @@ import { TileLayer } from "../structs/tile-layer.slint";
 import { GridTouchArea } from "../utils/grid-touch-area.slint";
 import { Line } from "../utils/line.slint";
 import { SelectionRect } from "../utils/selection-rect.slint";
+import { ToolMode } from "../Enums/tool-mode.slint";
 
 export component SelectorTileGrid inherits Rectangle {
 	in property <TileSet> tileset;
@@ -81,6 +82,8 @@ export component SelectorTileGrid inherits Rectangle {
 	}
 
 	touch-area := GridTouchArea {
+		enabled: Globals.tool-mode != ToolMode.Select;
+
 		x: parent.x;
 		y: parent.y;
 		grid-width: tileset.Columns;
@@ -133,8 +136,17 @@ export component SelectorTileGrid inherits Rectangle {
 			Globals.selection-preview-layer = selection-points-to-layer(Globals.selection-points);
 		}
 
+		private property <ToolMode> tool-mode: Globals.tool-mode;
+
+		changed tool-mode => {
+			if tool-mode == ToolMode.Select {
+				stop-selecting();
+				selection-grid = generate-2d-bool-array(selection-grid[0].length, selection-grid.length, false);
+			}
+		}
+
 		moved => {
-			if previous-tile-x == self.tile-x && previous-tile-y == self.tile-y {
+			if (previous-tile-x == self.tile-x && previous-tile-y == self.tile-y) || !self.left-down {
 				return;
 			}
 

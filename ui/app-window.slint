@@ -21,12 +21,16 @@ import { SidePanel } from "side-panel.slint";
 import { DragArea } from "utils/drag-area.slint";
 import { TileDiff } from "structs/tile-diff.slint";
 import { Bounds } from "structs/bounds.slint";
+import { GlobalTouchAreaSet } from "utils/global-touch-area.slint";
 
 export global Functions {
 	pure callback get-names(tilesets: [TileSet]) -> [SelectItem];
 
 	pure callback bake-tiles(layer: TileLayer, background: color) -> image;
 	pure callback build-differences(base-image: image, diffs: [TileDiff], layer: TileLayer) -> image;
+
+	// copies the selection in the bounds and returns it
+	pure callback copy-selection(bounds: Bounds, layer: TileLayer) -> [SelectionPoint];
 
 	callback serialize();
 
@@ -36,10 +40,10 @@ export global Functions {
 
 	pure callback generate-2d-bool-array(width: int, height: int, default: bool) -> [[bool]];
 
-	pure callback convert-selection-to-points(selection: [[bool]], first-guid: int) -> [SelectionPoint];
+	pure callback convert-selection-to-points(selection: [[bool]], first_guid: int) -> [SelectionPoint];
 
-	callback fill(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int) -> image;
-	pure callback draw-selection(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int, apply: bool) -> image;
+	callback fill(base_layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int, ignore_diffs: bool) -> image;
+	pure callback draw-selection(base_layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int, apply: bool) -> image;
 
 	pure callback selection-points-to-layer(selection: [SelectionPoint]) -> TileLayer;
 
@@ -114,7 +118,14 @@ export component MainWindow inherits Window {
 		}
 	}
 
-	DragArea {
+	global-touch := GlobalTouchAreaSet {
+		x: 0;
+		y: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	drag-area := DragArea {
 		enabled: Globals.navigation-enabled;
 		width: root.width - sheet-width;
 		height: root.height;
@@ -122,19 +133,22 @@ export component MainWindow inherits Window {
 		y-offset: 0px;
 		x: sheet-width;
 
-		 for tileIds[i] in layers : TileGrid {
+		 for tile-layer[i] in layers : TileGrid {
 		 	x: 0;
 			y: 0;
+			scale-origin: {x:0, y:0};
 			cols: cols;
-			layer: tileIds;
+			layer: tile-layer;
 			size: size;
-			enabled: selected-layer-index == i;
+			enabled: root.selected-layer-index == i;
 			bottom-layer: i == 0;
+			tscale: parent.child-scale;
 			build-layer(layer, background) => Functions.bake-tiles(layer, background);
 			randint(min, max) => Functions.randint(min, max);
 			save-state => Functions.save-state();
-			draw-selection(base-layer, bounds, layer, selection, left, top, apply) => Functions.draw-selection(base-layer, bounds, layer, selection, left, top, apply);
-			fill(base-layer, bounds, layer, selection, left, top) => Functions.fill(base-layer, bounds, layer, selection, left, top);
+			draw-selection(base_layer, bounds, layer, selection, left, top, apply) => Functions.draw-selection(base_layer, bounds, layer, selection, left, top, apply);
+			fill(base_layer, bounds, layer, selection, left, top, ignore_diffs) => Functions.fill(base_layer, bounds, layer, selection, left, top, ignore_diffs);
+			copy-selection(bounds, layer) => Functions.copy-selection(bounds, layer);
 		}
 	}	
 
@@ -169,6 +183,8 @@ export component MainWindow inherits Window {
 		closed-offset: sheet-width;
 		
 		selected-tileset-index <=> selected-tileset-index;
+		selected-layer-index <=> selected-layer-index;
+
 		selected-tileset: selected-tileset;
 		tileset-names: tileset-names;
 
@@ -176,7 +192,7 @@ export component MainWindow inherits Window {
 
 		get-selection-borders(data) => Functions.get-selection-borders(data);
 		generate-2d-bool-array(width, height, default) => Functions.generate-2d-bool-array(width, height, default);
-		convert-selection-to-points(selection, first-guid) => Functions.convert-selection-to-points(selection, first-guid);
+		convert-selection-to-points(selection, first_guid) => Functions.convert-selection-to-points(selection, first_guid);
 		selection-points-to-layer(selection) => Functions.selection-points-to-layer(selection);
 		set-2d-bool-rect(data, left, top, right, bottom, value) => Functions.set-2d-bool-rect(data, left, top, right, bottom, value);
 	}

@@ -5,6 +5,8 @@ use std::io::Write;
 use std::ops::{BitAndAssign, BitOr, Not};
 use std::rc::Rc;
 
+use std::cmp::{min, max};
+
 use bitvec::prelude::*;
 use include_assets::NamedArchive;
 use rfd::FileDialog;
@@ -130,18 +132,18 @@ impl Funcs {
 			let cols = layer.width;
 			let rows = layer.height;
 
-			let selection: Vec<SelectionPoint> = selection.iter().map_while(|pt| {
+			let selection: Vec<SelectionPoint> = selection.iter().filter_map(|pt| {
 				
 					let x = pt.x + left;
 					let y = pt.y + top;
 
 					// don't draw elements not inside the bounds/layer
-					if bounds.left != -1 && (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) ||
-						x < 0 || x >= layer.width || y < 0 || y >= layer.height {
+					if (bounds.left != -1 && (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom)) ||
+						(x < 0 || x >= layer.width || y < 0 || y >= layer.height) {
 						return None;
 					}
 
-					Some(SelectionPoint {x: pt.x + left, y: pt.y + top, set_id: pt.set_id})
+					Some(SelectionPoint {x: x, y: y, set_id: pt.set_id})
 				}
 			).collect();
 
@@ -151,38 +153,54 @@ impl Funcs {
 		});
 
 		let window_weak_3 = window.as_weak();
-		functions.on_fill(move |base_layer, bounds, layer, selection, left, top| {
+		// ignore diffs fills the entire area, regardless of tile ids
+		functions.on_fill(move |base_layer, bounds, layer, selection, left, top, ignore_diffs| {
 			let window = window_weak_3.unwrap();
 
 			let start_point = Point::new(left, top);
 
 			let mut selections = HashSet::from([start_point]);
 
-			loop {
-				let mut made_change = false;
+			if ignore_diffs {
+				let start_y = max(bounds.top, 0);
+				let end_y = if bounds.bottom == -1 {layer.height} else {min(bounds.bottom, layer.height)};
 
-				// TODO: optimize this
-				let points_to_check: Vec<Point> = selections.iter().cloned().collect();
-				for point in points_to_check {
-					for pt in &[point.above(), point.below(), point.left(), point.right()] {
+				let start_x = max(bounds.left, 0);
+				let end_x = if bounds.right == -1 {layer.width} else {min(bounds.right, layer.width)};
 
-						if bounds.left != -1 && (pt.x < bounds.left || pt.x >= bounds.right || pt.y < bounds.top || pt.y >= bounds.bottom) {
-							continue;
-						}
-
-						// this returns -1 when the tile is outside the borders
-						let tile = layer.get_tile(pt.x, pt.y);
-
-						if layer.get_tile(point.x, point.y) != tile || tile == -1 {
-							continue;
-						}
-
-						if selections.insert(pt.clone()) { made_change = true; }
+				for y in start_y..end_y {
+					for x in start_x..end_x {
+						selections.insert(Point::new(x, y));
 					}
 				}
+			}
+			else {
+				loop {
+					let mut made_change = false;
 
-				if !made_change {
-					break;
+					// TODO: optimize this
+					let points_to_check: Vec<Point> = selections.iter().cloned().collect();
+					for point in points_to_check {
+						for pt in &[point.above(), point.below(), point.left(), point.right()] {
+
+							if bounds.left != -1 && (pt.x < bounds.left || pt.x >= bounds.right || pt.y < bounds.top || pt.y >= bounds.bottom) {
+								continue;
+							}
+
+							// this returns -1 when the tile is outside the borders
+							let tile = layer.get_tile(pt.x, pt.y);
+
+							if layer.get_tile(point.x, point.y) != tile || tile == -1 {
+								continue;
+							}
+
+							if selections.insert(pt.clone()) { made_change = true; }
+						}
+					}
+
+					if !made_change {
+						break;
+					}
 				}
 			}
 
@@ -207,6 +225,40 @@ impl Funcs {
 			Self::set_tiles(&layer, &selection);
 
 			return Self::build_differences(tilesets, base_layer, selection, cols, rows, width, height);
+		});
+
+		functions.on_copy_selection(|bounds, layer| {
+			let mut selection: Vec<SelectionPoint> = Vec::with_capacity(((bounds.bottom - bounds.top).abs() * (bounds.right - bounds.left).abs()) as usize);
+
+			for y in bounds.top..bounds.bottom {
+				if y < 0 {
+					continue;
+				}
+
+				if y >= layer.height {
+					break;
+				}
+
+				for x in bounds.left..bounds.right {
+					if x < 0 {
+						continue;
+					}
+
+					if x >= layer.width {
+						break;
+					}
+
+					let pt = SelectionPoint {
+						x: x - bounds.left,
+						y: y - bounds.top,
+						set_id: layer.data.row_data((y * layer.width + x) as usize).unwrap(),
+					};
+
+					selection.push(pt);
+				}
+			}
+
+			return ModelRc::from(Rc::new(VecModel::from(selection)));
 		});
 
 		functions.on_selection_points_to_layer(|points| {
@@ -295,6 +347,10 @@ impl Funcs {
 	
 		// generates a random number in the range [min, max)
 		functions.on_randint(|min, max| {
+			if max - 1 <= min {
+				return min;
+			}
+
 			return rand::random_range(min..max);
 		});
 

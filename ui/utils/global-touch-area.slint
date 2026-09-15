@@ -1,0 +1,151 @@
+export global GlobalMouseData {
+	in-out property <length> mouse-x;
+	in-out property <length> mouse-y;
+	in-out property <length> pressed-x;
+	in-out property <length> pressed-y;
+	in-out property <bool> pressed;
+
+	in-out property <bool> left-down;
+	in-out property <bool> right-down;
+	in-out property <bool> middle-down;
+
+	in-out property <length> scroll-y-amount: 0;
+}
+
+export component GlobalTouchAreaSet inherits TouchArea {
+	changed mouse-x => {
+		GlobalMouseData.mouse-x = self.mouse-x;
+	}
+	changed mouse-y => {
+		GlobalMouseData.mouse-y = self.mouse-y;
+	}
+	changed pressed-x => {
+		GlobalMouseData.pressed-x = self.pressed-x;
+	}
+	changed pressed-y => {
+		GlobalMouseData.pressed-y = self.pressed-y;
+	}
+	changed pressed => {
+		GlobalMouseData.pressed = self.pressed;
+	}
+
+	pointer-event(event) => {
+		if event.button == PointerEventButton.left {
+			if event.kind == PointerEventKind.down {
+				GlobalMouseData.left-down = true;
+			}
+			else if event.kind == PointerEventKind.up {
+				GlobalMouseData.left-down = false;
+			}
+		}
+
+		else if event.button == PointerEventButton.middle {
+			if event.kind == PointerEventKind.down {
+				GlobalMouseData.middle-down = true;
+			}
+			else if event.kind == PointerEventKind.up {
+				GlobalMouseData.middle-down = false;
+			}
+		}
+
+		else if event.button == PointerEventButton.right {
+			if event.kind == PointerEventKind.down {
+				GlobalMouseData.right-down = true;
+			}
+			else if event.kind == PointerEventKind.up {
+				GlobalMouseData.right-down = false;
+			}
+		}
+	}
+
+	scroll-event(event) => {
+		if event.delta-y == 0 { return reject; }
+
+		GlobalMouseData.scroll-y-amount += event.delta-y;
+
+		reject;
+	}
+}
+
+export component GlobalTouchArea inherits Rectangle {
+	in property <bool> enabled: true;
+
+	in property <bool> ignore-scroll: false;
+
+	in-out property <float> scale: 1.0;
+	in property <Point> scale-origin: self.absolute-position;
+
+	out property <length> mouse-x: get-x(GlobalMouseData.mouse-x);
+	out property <length> mouse-y: get-y(GlobalMouseData.mouse-y);
+	out property <length> pressed-x: get-x(GlobalMouseData.pressed-x);
+	out property <length> pressed-y: get-y(GlobalMouseData.pressed-y);
+
+	out property <bool> pressed: GlobalMouseData.pressed && has-hover;
+	out property <bool> has-hover: contains-mouse();
+
+	out property <bool> left-down: GlobalMouseData.left-down && has-hover;
+	out property <bool> right-down: GlobalMouseData.right-down && has-hover;
+	out property <bool> middle-down: GlobalMouseData.middle-down && has-hover;
+
+	private property <length> scroll-amount-y: GlobalMouseData.scroll-y-amount;
+	private property <length> previous-scroll-amount: 0;
+
+	changed left-down => {
+		pointer-event({button: PointerEventButton.left, kind: left-down ? PointerEventKind.down : PointerEventKind.up});
+	}
+	changed right-down => {
+		pointer-event({button: PointerEventButton.right, kind: right-down ? PointerEventKind.down : PointerEventKind.up});
+	}
+	changed middle-down => {
+		pointer-event({button: PointerEventButton.middle, kind: middle-down ? PointerEventKind.down : PointerEventKind.up});
+	}
+
+	changed mouse-x => {
+		if !has-hover {return;}
+
+		moved();
+	}
+
+	changed mouse-y => {
+		if !has-hover {return;}
+
+		moved();
+	}
+
+	changed scroll-amount-y => {
+		if (ignore-scroll) { return; }
+
+		let scroll-delta = (scroll-amount-y) - (previous-scroll-amount);
+
+		previous-scroll-amount = scroll-amount-y;
+		if !has-hover {
+			return;
+		}
+
+		scroll-event({delta-y: scroll-delta});
+	}
+
+	callback pointer-event(PointerEvent);
+	callback scroll-event(PointerScrollEvent);
+	callback moved();
+
+	pure function contains-mouse() -> bool{
+		return enabled && mouse-x >= 0 && mouse-x <= self.width && mouse-y >= 0 && mouse-y <= self.height;
+	}
+
+	pure function get-x(x: length) -> length{
+		if scale-origin.x == self.absolute-position.x {
+			return (x - self.absolute-position.x) * scale;
+		}
+
+		return (x - (self.absolute-position.x) - self.x * scale) / scale;
+	}
+
+	pure function get-y(y: length) -> length {
+		if scale-origin.y == self.absolute-position.y {
+			return (y - self.absolute-position.y) * scale;
+		}
+
+		return (y - (self.absolute-position.y) - self.y * scale) / scale;
+	}
+}

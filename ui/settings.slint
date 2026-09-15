@@ -11,8 +11,7 @@ export global Globals {
 	in-out property <TileLayer> selection-preview-layer;
 	in-out property <int> random-tile-index: 0;
 
-	in-out property <[int]> tile-clipboard: [];
-	in-out property <int> tile-clipboard-width: 0;
+	in-out property <[SelectionPoint]> tile-clipboard: [];
 
 	changed selection-points => {
 		debug("Selection points changed");

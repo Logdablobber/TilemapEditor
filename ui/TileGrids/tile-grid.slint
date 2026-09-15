@@ -18,10 +18,15 @@ export component TileGrid inherits Rectangle {
 	in property <bool> enabled: true;
 	in property <bool> bottom-layer: false;
 
+	in property <Point> scale-origin: self.absolute-position;
+
+	in-out property <float> tscale: 1.0;
+
 	pure callback build-layer(layer: TileLayer, background: color) -> image;
-	callback fill(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int) -> image;
+	callback fill(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int, ignore-diffs: bool) -> image;
 	pure callback draw-selection(base-layer: image, bounds: Bounds, layer: TileLayer, selection: [SelectionPoint], left: int, top: int, apply: bool) -> image;
 	callback randint(min: int, max: int) -> int;
+	pure callback copy-selection(bounds: Bounds, layer: TileLayer) -> [SelectionPoint];
 	callback save-state();
 
 	private property <image> baked-layer: build-layer(layer, Colors.transparent);
@@ -87,7 +92,7 @@ export component TileGrid inherits Rectangle {
 	}
 
 	temp-selection-rect := SelectionRect {
-		visible: Globals.tool-mode == ToolMode.Select && touch-area.left-down && !Globals.navigation-enabled;
+		visible: Globals.tool-mode == ToolMode.Select && touch-area.left-down && !Globals.navigation-enabled && !touch-area.moving-selection;
 		border-color: Palette.neutral-200;
 		border-width: 3px;
 		start-x: clamp(Math.min(touch-area.tile-x, touch-area.pressed-tile-x), 0, layer.width) * size + parent.x;
@@ -106,11 +111,39 @@ export component TileGrid inherits Rectangle {
 		end-y: clamp(selection-end-y + 1, 0, layer.height) * size + parent.y;
 	}
 
+	focus-area := FocusScope {
+		x: parent.x;
+		y: parent.y;
+		z: -1;
+		width: 0;
+		height: 0;
+		enabled: Globals.tool-mode == ToolMode.Select && !Globals.navigation-enabled && root.enabled;
+		focus-on-click: false;
+
+		KeyBinding {
+			keys: @keys(Delete);
+			activated => {
+				if !touch-area.moving-selection {
+					baked-layer = fill(baked-layer, get-bounds(), layer, [{x: 0, y: 0, set-id: 0}], selection-start-x, selection-start-y, true);
+					selected = false;
+				}
+				else {
+					Globals.selection-points = [];
+					touch-area.moving-selection = false;
+					selected = false;
+				}
+				update-preview-layer();
+			}
+		}
+	}
+
 	touch-area := GridTouchArea {
 		enabled: !Globals.navigation-enabled && root.enabled;
 
 		x: parent.x;
 		y: parent.y;
+
+		scale-origin: parent.scale-origin;
 
 		tile-width: size;
 		tile-height: size;
@@ -118,8 +151,9 @@ export component TileGrid inherits Rectangle {
 		grid-width: layer.width;
 		grid-height: layer.height;
 
-		private property <bool> left-down;
-		private property <bool> right-down;
+		scale <=> root.tscale;
+
+		private property <bool> moving-selection: false;
 
 		private property <int> previous-tile-x: 0;
 		private property <int> previous-tile-y: 0;
@@ -131,21 +165,38 @@ export component TileGrid inherits Rectangle {
 		}
 
 		pointer-event(event) => {
+			focus-area.focus();
+
 			if (event.button == PointerEventButton.left) {
 
 				if (event.kind == PointerEventKind.down) {
+					if (tool-mode == ToolMode.Select && in-bounds(self.tile-x, self.tile-y) && !moving-selection) {
+						moving-selection = true;
+
+						previous-tile-x = self.tile-x;
+						previous-tile-y = self.tile-y;
+
+						Globals.selection-points = copy-selection(get-bounds(), layer);
+						debug(Globals.selection-points[0]);
+						baked-layer = fill(baked-layer, get-bounds(), layer, [{x: 0, y: 0, set-id: 0}], selection-start-x, selection-start-y, true);
+						update-preview-layer();
+					}
+
 					on-clicked();
-					left-down = true;
 
 					return;
 				}
 
 				if (event.kind == PointerEventKind.up) {
-				
-					left-down = false;
 
-					if Globals.tool-mode == ToolMode.Select && !Globals.navigation-enabled {
-						if self.pressed-tile-x == self.tile-x && self.pressed-tile-y == self.tile-y {
+					if Globals.tool-mode == ToolMode.Select && !Globals.navigation-enabled && !in-bounds(self.tile-x, self.tile-y) {
+						if moving-selection {
+							moving-selection = false;
+							baked-layer = draw-selection(baked-layer, get-bounds(), layer, Globals.selection-points, selection-start-x, selection-start-y, true);
+							Globals.selection-points = [];
+						}
+
+						if !in-bounds(self.tile-x, self.tile-y) && self.pressed-tile-x == self.tile-x && self.pressed-tile-y == self.tile-y {
 							selected = false;
 							return;
 						}
@@ -167,12 +218,10 @@ export component TileGrid inherits Rectangle {
 			else if (event.button == PointerEventButton.right) {
 				if (event.kind == PointerEventKind.down) {
 					on-right-clicked();
-					right-down = true;
 					return;
 				}
 
 				if (event.kind == PointerEventKind.up) {
-					right-down = false;
 					save-state();
 					return;
 				}
@@ -196,7 +245,7 @@ export component TileGrid inherits Rectangle {
 			else if (Globals.tool-mode == ToolMode.Fill) {
 				let points = Globals.random-enabled ? Globals.selection-points : [Globals.selection-points[0]];
 
-				baked-layer = fill(baked-layer, get-bounds(), layer, points, self.tile-x, self.tile-y);
+				baked-layer = fill(baked-layer, get-bounds(), layer, points, self.tile-x, self.tile-y, false);
 			}
 
 			update-preview-layer();
@@ -218,12 +267,19 @@ export component TileGrid inherits Rectangle {
 
 		// RandomTile mode
 
+		private property <ToolMode> previous-tool-mode: ToolMode.None;
 		private property <ToolMode> tool-mode <=> Globals.tool-mode;
 		private property <bool> navigation-enabled <=> Globals.navigation-enabled;
 		private property <bool> random-enabled <=> Globals.random-enabled;
 
 		changed tool-mode => {
+			if (previous-tool-mode == ToolMode.Select || tool-mode == ToolMode.Select) {
+				Globals.selection-points = [];
+			}
+
 			update-preview-layer();
+
+			previous-tool-mode = tool-mode;
 		}
 
 		changed navigation-enabled => {
@@ -251,11 +307,31 @@ export component TileGrid inherits Rectangle {
 		}
 
 		function on_moved() {
-			if (Globals.selection-points.length == 0 || !enabled) {
+			if (!enabled) {
 				return;
 			}
 
 			if Globals.tool-mode == ToolMode.Select {
+				if (!moving-selection || !self.left-down) {
+					return;
+				}
+
+				let delta-x = self.tile-x - self.previous-tile-x;
+				let delta-y = self.tile-y - self.previous-tile-y;
+
+				selection-start-x += delta-x;
+				selection-end-x += delta-x;
+				selection-start-y += delta-y;
+				selection-end-y += delta-y;
+
+				previous-tile-x = self.tile-x;
+				previous-tile-y = self.tile-y;
+
+				update-preview-layer();
+				return;
+			}
+
+			if (Globals.selection-points.length == 0) {
 				return;
 			}
 
@@ -276,8 +352,12 @@ export component TileGrid inherits Rectangle {
 
 	function update-preview-layer() {
 		if enabled && touch-area.has-hover {
-			if Globals.random-enabled {
+			if Globals.random-enabled && Globals.tool-mode != ToolMode.Select {
 				baked-layer-preview = draw-selection(baked-layer, get-bounds(), layer, [{x:0, y:0, set-id:Globals.get-random-tile-id()}], touch-area.tile-x, touch-area.tile-y, false);
+				return;
+			}
+			else if Globals.tool-mode == ToolMode.Select {
+				baked-layer-preview = draw-selection(baked-layer, get-bounds(), layer, Globals.selection-points, selection-start-x, selection-start-y, false);
 				return;
 			}
 
@@ -289,7 +369,7 @@ export component TileGrid inherits Rectangle {
 		}
 	}
 
-	function get-bounds() -> Bounds {
+	pure function get-bounds() -> Bounds {
 
 		if selected {
 			return {left: selection-start-x, 
@@ -299,5 +379,15 @@ export component TileGrid inherits Rectangle {
 		}
 
 		return {left: -1, top: -1, right: -1, bottom: -1};
+	}
+
+	pure function in-bounds(x: int, y: int) -> bool {
+		if !selected {
+			return false;
+		}
+
+		let bounds = get-bounds();
+
+		return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
 	}
 }

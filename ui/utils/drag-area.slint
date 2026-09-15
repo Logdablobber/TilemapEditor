@@ -1,23 +1,27 @@
 import { Utils } from "../Utils.slint";
+import { GlobalTouchArea } from "global-touch-area.slint";
 export component DragArea inherits Rectangle {
 	in-out property <length> x-offset: 0;
 	in-out property <length> y-offset: 0;
 
-	in property <bool> enabled: true;
+	in property <bool> enabled: false;
 	in property <float> scroll-speed: 0.01;
 
 	in property <float> min-zoom: 0.03;
 	in property <float> max-zoom: 30;
 
+	out property <float> child-scale: touch-area.child-scale;
+
 	private property <length> origin-x: 0;
 	private property <length> origin-y: 0;
 
-	touch-area := TouchArea {
+	touch-area := GlobalTouchArea {
 		x: 0;
 		y: 0;
+		z: 2;
 		width: parent.width;
 		height: parent.height;
-
+		
 		private property <length> previous-offset-x: 0px;
 		private property <length> previous-offset-y: 0px;
 
@@ -30,10 +34,7 @@ export component DragArea inherits Rectangle {
 		out property <length> middle-pressed-x;
 		out property <length> middle-pressed-y;
 
-		out property <bool> middle-down;
-		out property <bool> left-down;
-
-		out property <float> scale: 1;
+		out property <float> child-scale: 1.0;
 
 		pointer-event(event) => {
 			if (event.button == PointerEventButton.middle) {
@@ -44,17 +45,14 @@ export component DragArea inherits Rectangle {
 
 					previous-offset-x = root.x-offset;
 					previous-offset-y = root.y-offset;
-					middle-down = true;
-					left-down = false;
 				}
 				else if (event.kind == PointerEventKind.up) {
 
 					previous-offset-x = 0px;
 					previous-offset-y = 0px;
-					middle-down = false;
 				}
 				
-				return;
+				return EventResult.reject;
 			}
 
 			if (event.button == PointerEventButton.left) {
@@ -62,63 +60,65 @@ export component DragArea inherits Rectangle {
 					return EventResult.reject;
 				}
 
-				if (event.kind == PointerEventKind.down && !middle-down) {
+				if (event.kind == PointerEventKind.down && !self.middle-down) {
 					previous-offset-x = root.x-offset;
 					previous-offset-y = root.y-offset;
-					left-down = true;
 				}
 
-				else if (event.kind == PointerEventKind.up && left-down) {
+				else if (event.kind == PointerEventKind.up && self.left-down) {
 					previous-offset-x = 0px;
 					previous-offset-y = 0px;
-					left-down = false;
 				}
 
-				return;
+				return EventResult.reject;
 			}
 		}
 
 		scroll-event(event) => {
 			if (event.delta-y == 0) {
-				return reject;
+				return;
 			}
-			let old-x-scroll-offset = self.centered-mouse-x / scale;
-			let old-y-scroll-offset = self.centered-mouse-y / scale;
+			let old-x-scroll-offset = self.centered-mouse-x / child-scale;
+			let old-y-scroll-offset = self.centered-mouse-y / child-scale;
 
 			let scale-delta = 1 / (1 + event.delta-y / 1px * -scroll-speed);
 
-			scale = Math.clamp(scale * scale-delta, root.min-zoom, root.max-zoom);
+			child-scale = Math.clamp(child-scale * scale-delta, root.min-zoom, root.max-zoom);
 
-			let x-scroll-offset = self.centered-mouse-x / scale;
-			let y-scroll-offset = self.centered-mouse-y / scale;
+			let x-scroll-offset = self.centered-mouse-x / child-scale;
+			let y-scroll-offset = self.centered-mouse-y / child-scale;
 
 			root.x-offset -= old-x-scroll-offset - x-scroll-offset;
 			root.y-offset -= old-y-scroll-offset - y-scroll-offset;
 
-			return reject;
+			return;
 		}
 
 		moved => {
-			if ((!left-down || !self.enabled) && !middle-down)  { 
+			if (!(self.enabled && self.left-down) && !self.middle-down)  { 
 				return;
 			}
 
-			if (left-down) {
-				root.x-offset =  (self.centered-mouse-x - self.centered-pressed-x) / scale + previous-offset-x;
-				root.y-offset = (self.centered-mouse-y - self.centered-pressed-y) / scale + previous-offset-y;
+			if (!self.middle-down && self.left-down && enabled) {
+				root.x-offset =  (self.centered-mouse-x - self.centered-pressed-x) / child-scale + previous-offset-x;
+				root.y-offset = (self.centered-mouse-y - self.centered-pressed-y) / child-scale + previous-offset-y;
 				return;
 			}
 
-			root.x-offset = (self.centered-mouse-x - self.middle-pressed-x) / scale + previous-offset-x;
-			root.y-offset = (self.centered-mouse-y - self.middle-pressed-y) / scale + previous-offset-y;
+			if (self.middle-down) {
+				root.x-offset = (self.centered-mouse-x - self.middle-pressed-x) / child-scale + previous-offset-x;
+				root.y-offset = (self.centered-mouse-y - self.middle-pressed-y) / child-scale + previous-offset-y;
+			}
+			
 		}
 	}
 	
 	rect := Rectangle {
-		transform-scale: touch-area.scale;
+		transform-scale: touch-area.child-scale;
 		width: parent.width;
 		x: 0;
 		y: 0;
+		transform-origin: {x: 0, y: 0};
 
 		Rectangle {
 			x: x-offset;

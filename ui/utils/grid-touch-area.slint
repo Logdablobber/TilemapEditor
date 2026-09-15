@@ -1,7 +1,8 @@
 import { Utils } from "../Utils.slint";
 import { MouseState } from "../structs/mouse-state.slint";
+import { GlobalTouchArea } from "global-touch-area.slint"; 
 
-export component GridTouchArea inherits TouchArea {
+export component GridTouchArea inherits GlobalTouchArea {
 	in property <length> tile-width: 100px;
 	in property <length> tile-height: 100px;
 
