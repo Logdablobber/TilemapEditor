@@ -1,10 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
+use std::thread;
 
 use raw_input::Event::KeyDown;
-use raw_input::{Event, Key, Listen};
+use raw_input::{Core, Event, Grab, Key, Listen};
 
-type KeybindMap = Arc<Mutex<HashMap<KeyEvent, Box<&'static (dyn Fn() -> () + Sync)>>>>;
+type Callback = fn();
+type KeybindMap = Arc<Mutex<HashMap<KeyEvent, Callback>>>;
 
 #[derive(PartialEq, Eq, Hash)]
 pub enum KeyEvent {
@@ -20,6 +22,11 @@ pub struct InputManager {
 
 impl InputManager {
 	pub fn new() -> Self {
+
+		thread::spawn(|| {
+			Core::start().expect("Failed to start raw-input core");
+		});
+
 		let keybinds = Arc::new(Mutex::new(HashMap::new()));
 
 		let keybind_clone = keybinds.clone();
@@ -28,6 +35,8 @@ impl InputManager {
 		Listen::subscribe(move |event| {
 			Self::process_event(event, keybind_clone.clone());
 		});
+
+		Grab::keyboard(true);
 
 		Self {
 			keys_down: Arc::new(Mutex::new(HashSet::new())),
@@ -46,6 +55,8 @@ impl InputManager {
 			return;
 		}
 
+		println!("Recieved keyboard event!");
+
 		let keybind = keybind.unwrap();
 
 		let keybinds_lock = keybinds.lock().unwrap();
@@ -55,10 +66,10 @@ impl InputManager {
 		}
 	}
 
-	pub fn add_keybind(&mut self, event: KeyEvent, callback: Box<&'static (dyn Fn() -> () + Sync)>) {
-		let keybinds = Arc::get_mut(&mut self.keybinds).unwrap();
+	pub fn add_keybind(&mut self, event: KeyEvent, callback: Callback) {
+		let mut keybinds = self.keybinds.lock().unwrap();
 
-		keybinds.get_mut().unwrap().insert(event, callback);
+		(*keybinds).insert(event, callback);
 	}
 
 	

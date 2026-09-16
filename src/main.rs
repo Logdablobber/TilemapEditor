@@ -3,6 +3,7 @@ use std::fs::File;
 use std::io::Write;
 use std::rc::Rc;
 
+use raw_input::Key;
 use slint::{ComponentHandle, Image, ModelRc, ToSharedString, VecModel};
 
 use include_assets::{NamedArchive, include_dir};
@@ -12,6 +13,7 @@ use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::utils::funcs::Funcs;
 use crate::utils::image_loader::ImageLoader;
+use crate::utils::input_manager::{self, InputManager, KeyEvent};
 
 mod tilesets;
 mod utils;
@@ -21,10 +23,17 @@ mod states;
 
 slint::include_modules!();
 
+fn p_pressed() {
+	println!("P Pressed");
+}
+
 fn main() -> Result<(), slint::PlatformError> {
 	let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
 
     let main_window = Rc::new(MainWindow::new()?);
+	let mut input_manager = InputManager::new();
+
+	input_manager.add_keybind(KeyEvent::Up(Key::KeyP), p_pressed);
 
 	Funcs::init(main_window.clone(), archive.clone());
 
