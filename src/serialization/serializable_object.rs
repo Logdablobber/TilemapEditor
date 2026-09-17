@@ -1,6 +1,6 @@
 use serde::{ Serialize, Deserialize };
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableObject {
 	pub name: String,
 	pub x: i32,

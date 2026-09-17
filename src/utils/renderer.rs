@@ -1,10 +1,8 @@
 
-use std::default;
 
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
-use tiny_skia::{PixmapMut, PixmapPaint, PixmapRef, Transform};
+use tiny_skia::{Pixmap, PixmapMut, PixmapPaint, PixmapRef, Transform};
 
-use crate::{TileSet, primatives::point::Point, tilesets::tile_collection::TileCollection};
+use crate::{primatives::point::Point, tilesets::tile_collection::TileCollection};
 
 pub struct Renderer {
 }
@@ -17,10 +15,10 @@ impl Renderer {
 						width: u32, 
 						height: u32,
 						background: tiny_skia::Color,
-						base_image: Option<Image>) -> Image {
+						base_image: Option<Pixmap>) -> Pixmap {
 
 		if width == 0 || height == 0 {
-			return Image::default();
+			return Pixmap::new(width, height).unwrap();
 		}
 
 		let mut pixel_buffer;
@@ -28,18 +26,13 @@ impl Renderer {
 		let has_base_image = !base_image.is_none();
 
 		if has_base_image {
-			let base = base_image.unwrap();
-
-			pixel_buffer = base.to_rgba8_premultiplied().unwrap();
+			pixel_buffer = base_image.unwrap();
 		}
 		else {
-			pixel_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+			pixel_buffer = Pixmap::new(width, height).unwrap();
 		}
 
-		let mut batched_pixmap = tiny_skia::PixmapMut::from_bytes(
-			pixel_buffer.make_mut_bytes(),
-			width, 
-			height).unwrap();
+		let mut batched_pixmap = pixel_buffer.as_mut();
 
 		if !has_base_image {batched_pixmap.fill(background)}
 
@@ -80,11 +73,7 @@ impl Renderer {
 			}
 		}
 
-		//let _ = batched_pixmap.as_ref().save_png("C:\\ProgramData\\GithubRepos\\TilemapEditor\\src\\Assets\\pixmap.png");
-
-		let image = Image::from_rgba8_premultiplied(pixel_buffer);
-
-		return image;
+		return pixel_buffer;
 	}
 
 	fn batch_image(pixmap: &mut PixmapMut, 

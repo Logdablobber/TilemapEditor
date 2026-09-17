@@ -12,6 +12,7 @@ use include_assets::NamedArchive;
 use rfd::FileDialog;
 use slint::{ComponentHandle, Image, LogicalPosition, ToSharedString, VecModel};
 use slint::{Model, ModelRc};
+use tiny_skia::Pixmap;
 
 use crate::primatives::point::Point;
 use crate::serialization::serializable_layer::SerializableLayer::{SerializableObjectLayer, SerializableTileLayer};
@@ -28,7 +29,7 @@ pub struct Funcs {}
 impl Funcs {
 	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
 
-		let functions = window.global::<Functions>();	
+		/*let functions = window.global::<Functions>();	
 
 		functions.on_get_names(move |tilesets| {
 			let mut names: Vec<SelectItem> = Vec::with_capacity(tilesets.row_count());
@@ -388,7 +389,7 @@ impl Funcs {
 			}
 		});
 
-		Self::init_state_manager(window.clone(), &functions);
+		Self::init_state_manager(window.clone(), &functions);*/
 	}
 
 	fn init_state_manager(window: Rc<MainWindow>, functions: &Functions) {
@@ -449,18 +450,18 @@ impl Funcs {
 
 	// This will need to get updated when adding animated tiles
 	// Maybe render them seperately?
-	fn build_layer(tilesets: TileSetCollection, 
-					tiles: ModelRc<i32>,
+	pub fn build_layer(tilesets: TileSetCollection, 
+					tiles: Vec<i32>,
 					cols: i32, 
 					rows: i32,
 					tile_width: i32,
 					tile_height: i32,
-					background: tiny_skia::Color) -> Image {
+					background: tiny_skia::Color) -> Pixmap {
 
 		let mut tile_data: HashMap<i32, TileCollection> = HashMap::new();
 
-		for i in 0..tiles.row_count() {
-			let tile_id = tiles.row_data(i).unwrap();
+		for i in 0..tiles.len() {
+			let tile_id = tiles[i];
 
 			Self::insert_tile(&mut tile_data, &tilesets, tile_id, i as i32, cols);
 		}
@@ -478,7 +479,7 @@ impl Funcs {
 						cols: i32, 
 						rows: i32,
 						tile_width: i32,
-						tile_height: i32) -> Image {
+						tile_height: i32) -> Pixmap {
 						
 		let mut tile_data: HashMap<i32, TileCollection> = HashMap::new();
 

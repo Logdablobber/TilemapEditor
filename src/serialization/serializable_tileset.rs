@@ -5,7 +5,7 @@ use serde::{ Serialize, Deserialize };
 
 use crate::TileSet;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableTileset {
 	pub path: String,
 	pub first_guid: i32,
