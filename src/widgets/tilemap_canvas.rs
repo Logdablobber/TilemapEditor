@@ -1,10 +1,11 @@
-use iced::{Element, Rectangle, Renderer, Theme, advanced::image::Handle, mouse, widget::canvas};
+use iced::{Element, Point, Rectangle, Renderer, Theme, Vector, advanced::image::Handle, mouse, widget::{canvas, image::FilterMethod}};
 
-use crate::{tilemap::tilemap::{Tilemap, TilemapLayer}};
+use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas<'a> {
-	tilemap: &'a Tilemap
+	world: &'a TilemapWorld,
+	offset: Vector,
 }
 
 impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
@@ -20,27 +21,42 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 	) -> Vec<canvas::Geometry> {
 		let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-		for layer in &self.tilemap.layers {
-			match layer {
-				TilemapLayer::TileLayer(tile_layer) => {
-					if let Some(image) = &tile_layer.image {
-						let bytes = image.data().to_vec(); // I don't like having to clone it here...
+		for map in &self.world.tilemaps {
+			frame.translate(Vector::new(map.x as f32, map.y as f32) + self.offset);
 
-						let layer = canvas::Image::new(Handle::from_rgba(image.width(), image.height(), bytes));
-
-						frame.draw_image(bounds, layer);
-					}	
-				}
-				_ => {}
+			for layer in &map.layers {
+				Self::draw_layer(layer, &mut frame, &bounds);
 			}
-		}		
+		}
 
 		vec![frame.into_geometry()]
 	}
 }
 
 impl TilemapCanvas<'_> {
-	pub fn view<'a, Message: 'a>(tilemap: &'a Tilemap) -> Element<'a, Message> {
-		canvas(TilemapCanvas { tilemap }).into()
+	pub fn view<'a, Message: 'a>(world: &'a TilemapWorld, offset: Vector) -> Element<'a, Message> {
+
+		canvas(TilemapCanvas { world, offset }).into()
+	}
+
+	fn draw_layer(layer: &TilemapLayer,
+					frame: &mut canvas::Frame,
+					bounds: &Rectangle) {
+		match layer {
+			TilemapLayer::TileLayer(tile_layer) => {
+
+				if let Some(image) = &tile_layer.image {
+
+					let bytes = image.data().to_vec(); // I don't like having to clone it here...
+
+					let layer = canvas::Image::new(Handle::from_rgba(image.width(), image.height(), bytes))
+													.filter_method(FilterMethod::Nearest);
+
+					frame.draw_image(*bounds, layer);
+				}
+			}
+			_ => {}
+		}
+		
 	}
 }

@@ -1,23 +1,16 @@
-use core::arch;
-use std::fs::File;
-use std::io::Write;
 use std::rc::Rc;
 
-use iced::widget::{Column, Container, button, container, text};
-use raw_input::Key;
+use iced::advanced::mouse;
+use iced::keyboard::Event::KeyReleased;
+use iced::{Point, Rectangle, Subscription, Vector, keyboard};
+use iced::widget::{MouseArea, float, mouse_area};
 use rfd::FileDialog;
-use slint::{ComponentHandle, Image, ModelRc, ToSharedString, VecModel};
 
 use include_assets::{NamedArchive, include_dir};
-
-use crate::serialization::serializable_layer::SerializableLayer::{self, SerializableObjectLayer, SerializableTileLayer};
-use crate::serialization::serializable_world::SerializableWorld;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tilemap::tilemap::TilemapWorld;
-use crate::utils::funcs::Funcs;
-use crate::utils::image_loader::ImageLoader;
-use crate::utils::input_manager::{self, InputManager, KeyEvent};
-use crate::utils::renderer::Renderer;
+use crate::utils::globals;
+use crate::utils::math::clamp_f32;
 use crate::widgets::tilemap_canvas::TilemapCanvas;
 
 mod tilesets;
@@ -28,13 +21,34 @@ mod states;
 mod widgets;
 mod tilemap;
 
-slint::include_modules!();
-
-fn p_pressed() {
-	println!("P Pressed");
+fn main() -> iced::Result {
+	iced::application(Editor::default, Editor::update, Editor::view)
+		.subscription(key_subscription)
+		.title("Entropy Editor")
+		.run()
 }
 
-fn on_load() -> Message {
+struct Editor {
+	world: TilemapWorld,
+	zoom_scale: f32,
+	mouse_pos: Point,
+	world_offset: Vector,
+}
+
+impl Default for Editor {
+	fn default() -> Self {
+		Self {
+			world: Default::default(),
+			zoom_scale: 1.0_f32,
+			mouse_pos: Default::default(),
+			world_offset: Default::default()
+		}
+	}
+}
+
+fn load() -> Option<TilemapWorld> {
+
+	let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
 
 	let file = FileDialog::new()
 											.add_filter("Tilemap", &[".etm"])
@@ -43,86 +57,82 @@ fn on_load() -> Message {
 	if let Some(load_file) = file {
 		let world = TilemapSerializer::deserialize(load_file.to_str().unwrap()).unwrap();
 
-		return Message::Load(world.as_nonserializable());
+		return Some(world.as_nonserializable(archive));
 	}
 
-	return Message::None;
+	return None;
 }
 
-fn main() -> iced::Result {
-    //let main_window = Rc::new(MainWindow::new()?);
-	let mut input_manager = InputManager::new();
-
-	input_manager.add_keybind(KeyEvent::Up(Key::KeyP), p_pressed);
-
-	iced::run(Editor::update, Editor::view)
-
-	/*Funcs::init(main_window.clone(), archive.clone());
-
-	create_tilemap(main_window.clone(), 10, 10, 3);
-	main_window.set_size(64.0);
-
-	let tileset = TileSet::new(archive.clone(), "Tileset.png", 16, 16);
-	let obj_tileset = TileSet::new(archive.clone(), "Objects.png", 16, 16);
-
-	let tileset_collection = TileSetCollection::new(vec![tileset, obj_tileset]);
-
-	main_window.set_selector_tileset(tileset_collection.get_tileset(0).expect(""));
-	main_window.set_tilesets(tileset_collection);
-
-	main_window.global::<Functions>().invoke_save_state(); // initial save state
-
-    main_window.run()*/
-}
-
-#[derive(Default)]
-struct Editor {
-	world: TilemapWorld
+fn key_subscription(_editor: &Editor) -> Subscription<Message> {
+	keyboard::listen().map(Message::KeyEvent)
 }
 
 #[derive(Debug, Clone)]
 enum Message {
-	None,
-    Load(TilemapWorld)
+	KeyEvent(keyboard::Event),
+	ScrollEvent(mouse::ScrollDelta),
+	MoveEvent(Point),
+	LeftPress
 }
 
 impl Editor {
     fn update(&mut self, message: Message) {
 		match message {
-			Message::Load(world) => {
-				self.world = world;
+			Message::KeyEvent(event) => {
+				match event {
+					KeyReleased { key, modified_key: _, physical_key: _, location: _, modifiers: _ } => {
+						if let keyboard::Key::Character(c) = key {
+							if c == "p" && let Some(world) = load() {
+								self.world = world;
+								self.world.build_maps();
+							}
+						}
+					},
+					_ => {}
+				}
 			},
+			Message::ScrollEvent(delta) => {
+				if let mouse::ScrollDelta::Lines { x: _, y} = delta {
+
+					if y == 0.0 {
+						return;
+					}
+
+					// replace self.world_offset with the distance between the mouse cursor and the origin of the zoom
+					let previous_offset = self.world_offset / self.zoom_scale;
+
+					let scale_delta = 1.0 / (1.0 + y * globals::SCROLL_SPEED);
+					self.zoom_scale = clamp_f32(globals::MIN_ZOOM, globals::MAX_ZOOM, scale_delta * self.zoom_scale);
+
+					let new_offset = self.world_offset / self.zoom_scale;
+
+
+				}
+			},
+			Message::MoveEvent(pos) => {
+				self.mouse_pos = pos;
+			}
 			_ => {}
 		}
 
     }
 
-    fn view(&self) -> Container<'_, Message> {
-		let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
+    fn view(&self) -> MouseArea<'_, Message> {
 
-		let tileset = TileSet::new(archive.clone(), "Tileset.png", 16, 16);
-		let obj_tileset = TileSet::new(archive.clone(), "Objects.png", 16, 16);
-
-		let tileset_collection = TileSetCollection::new(vec![tileset, obj_tileset]);
-
-		let layer = TilemapTileLayer {
-			name: "N/a".to_string(),
-			data: vec![52, 52, 52, 52, 52, 52, 52, 52, 52],
-			rows: 3,
-			cols: 3,
-			tile_width: 16,
-			tile_height: 16,
-			image: Funcs::build_layer(tileset_collection, vec![40, 40, 40, 40, 40, 40, 40, 40, 40], 3, 3, 16, 16, tiny_skia::Color::TRANSPARENT)
-		};
-
-        container(
-            TilemapCanvas::view(self.world.tilemaps[0])
-		)
+		mouse_area(float(
+			TilemapCanvas::view(&self.world, self.world_offset)
+	
+		).scale(self.zoom_scale))
+			.on_scroll(Message::ScrollEvent)
+			.on_press(Message::LeftPress)
+			.on_move(Message::MoveEvent)
     }
 }
 
-fn create_tilemap(main_window: Rc<MainWindow>, width: i32, height: i32, layers: i32) {
-	let mut layers_vec: Vec<TileLayer> = Vec::with_capacity(layers as usize);
+
+
+/*fn create_tilemap(width: i32, height: i32, layers: i32) {
+	let mut layers_vec: Vec<TilemapLayer> = Vec::with_capacity(layers as usize);
 
 	for i in 0..layers {
 		let layer = TileLayer { 
@@ -140,4 +150,4 @@ fn create_tilemap(main_window: Rc<MainWindow>, width: i32, height: i32, layers: 
 
 	main_window.set_layers(layer_models);
 	main_window.set_cols(width);
-}
+}*/

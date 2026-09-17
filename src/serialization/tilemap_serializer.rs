@@ -1,13 +1,11 @@
-use std::{error::Error, fs::File, io::Read};
+use std::{fs::File, io::Read};
 
-use slint::{Model, ToSharedString};
-
-use crate::{MainWindow, TileSetCollection, serialization::{serializable_layer::{SerializableLayer, SerializableTileLayer}, serializable_object::SerializableObject, serializable_tilemap::SerializableTilemap, serializable_tileset::SerializableTileset, serializable_world::SerializableWorld}};
+use crate::serialization::serializable_world::SerializableWorld;
 
 pub struct TilemapSerializer {}
 
 impl TilemapSerializer {
-	pub fn serialize(main_window: MainWindow) -> Result<String, serde_json::Error> {
+	/*pub fn serialize(main_window: MainWindow) -> Result<String, serde_json::Error> {
 		let layers = main_window.get_layers();
 
 		let mut s_layers: Vec<SerializableLayer> = vec![];
@@ -54,7 +52,7 @@ impl TilemapSerializer {
 		};
 
 		return serde_json::to_string_pretty(&s_world);
-	}
+	}*/
 
 	pub fn deserialize(path: &str) -> Result<SerializableWorld, std::io::Error> {
 		let mut file = File::open(path)?;

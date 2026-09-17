@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use crate::{MainWindow, states::map_state::MapState};
+use crate::states::map_state::MapState;
 
 pub struct StateManager {
 	states: VecDeque<MapState>,
@@ -17,7 +17,7 @@ impl StateManager {
 		}
 	}
 
-	pub fn save_state(&mut self, window: MainWindow) {
+	/*pub fn save_state(&mut self, window: MainWindow) {
 	
 		let state = MapState::save(&window);
 
@@ -87,5 +87,5 @@ impl StateManager {
 
 	fn update_redo(&self, window: &MainWindow) {
 		window.set_redo_enabled(self.redo_cache.len() > 0);
-	}
+	}*/
 }

@@ -37,16 +37,14 @@ impl Renderer {
 		if !has_base_image {batched_pixmap.fill(background)}
 
 		for collection in tile_collections {
-			let buffer = collection.image.to_rgba8_premultiplied().unwrap();
-
-			let buffer_width = buffer.width();
+			let buffer_width = collection.image.width();
 
 			let tile_width = collection.tile_width as u32;
 			let tile_height = collection.tile_height as u32;
 
 			// these are for cropping the tileset buffer
 			let mut tile_bytes: Vec<u8> = Vec::with_capacity(tile_width as usize * tile_height as usize * 4);
-			let src_bytes = buffer.as_bytes();
+			let src_bytes = collection.image.data();
 			let bw = buffer_width as usize;
 			let tw = tile_width as usize;
 			let th = tile_height as usize;

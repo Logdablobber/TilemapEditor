@@ -1,35 +1,19 @@
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::fs::File;
-use std::io::Write;
-use std::ops::{BitAndAssign, BitOr, Not};
-use std::rc::Rc;
-
-use std::cmp::{min, max};
-
-use bitvec::prelude::*;
-use include_assets::NamedArchive;
-use rfd::FileDialog;
-use slint::{ComponentHandle, Image, LogicalPosition, ToSharedString, VecModel};
-use slint::{Model, ModelRc};
+use std::cell::{RefCell, RefMut};
+use std::collections::HashMap;
 use tiny_skia::Pixmap;
 
 use crate::primatives::point::Point;
-use crate::serialization::serializable_layer::SerializableLayer::{SerializableObjectLayer, SerializableTileLayer};
-use crate::serialization::serializable_world::SerializableWorld;
-use crate::serialization::tilemap_serializer::TilemapSerializer;
-use crate::states::state_manager::StateManager;
+use crate::tilemap::selection_point::SelectionPoint;
 use crate::tilesets::tile_collection::TileCollection;
+use crate::tilesets::tileset_collection::TilesetCollection;
 use crate::utils::renderer::Renderer;
-use crate::{Functions, LineData, MainWindow, SelectionPoint, TileDiff, TileLayer, TileSet, TileSetCollection};
-use crate::SelectItem;
 
 pub struct Funcs {}
 
 impl Funcs {
-	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
+	/*pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
 
-		/*let functions = window.global::<Functions>();	
+		let functions = window.global::<Functions>();	
 
 		functions.on_get_names(move |tilesets| {
 			let mut names: Vec<SelectItem> = Vec::with_capacity(tilesets.row_count());
@@ -389,7 +373,7 @@ impl Funcs {
 			}
 		});
 
-		Self::init_state_manager(window.clone(), &functions);*/
+		Self::init_state_manager(window.clone(), &functions);
 	}
 
 	fn init_state_manager(window: Rc<MainWindow>, functions: &Functions) {
@@ -446,66 +430,69 @@ impl Funcs {
 
 			layer.data.set_row_data(index as usize, item.set_id);
 		}			
-	}
+	}*/
 
 	// This will need to get updated when adding animated tiles
 	// Maybe render them seperately?
-	pub fn build_layer(tilesets: TileSetCollection, 
-					tiles: Vec<i32>,
-					cols: i32, 
-					rows: i32,
-					tile_width: i32,
-					tile_height: i32,
+	pub fn build_layer<'a>(tilesets: &'a TilesetCollection, 
+					tiles: &Vec<u32>,
+					cols: usize, 
+					rows: usize,
+					tile_width: u32,
+					tile_height: u32,
 					background: tiny_skia::Color) -> Pixmap {
 
-		let mut tile_data: HashMap<i32, TileCollection> = HashMap::new();
+		let tile_data: RefCell<HashMap<u32, TileCollection<'a>>> = RefCell::new(HashMap::new());
 
 		for i in 0..tiles.len() {
 			let tile_id = tiles[i];
 
-			Self::insert_tile(&mut tile_data, &tilesets, tile_id, i as i32, cols);
+			Self::insert_tile(tile_data.borrow_mut(), tilesets, tile_id, i, cols);
 		}
 
-		return Renderer::batch_images(tile_data.values().collect(), 
-									(cols * tile_width) as u32, 
-									(rows * tile_height) as u32,
+		return Renderer::batch_images(tile_data.borrow().values().collect(), 
+									(cols as u32) * tile_width, 
+									(rows as u32) * tile_height,
 									background,
 									None);
 	}
 
-	fn build_differences(tilesets: TileSetCollection,
-						baked_layer: Image,
+	fn build_differences<'a>(tilesets: &'a TilesetCollection,
+						baked_layer: Pixmap,
 						tile_diffs: Vec<SelectionPoint>,
-						cols: i32, 
-						rows: i32,
-						tile_width: i32,
-						tile_height: i32) -> Pixmap {
+						cols: usize, 
+						rows: usize,
+						tile_width: usize,
+						tile_height: usize) -> Pixmap {
 						
-		let mut tile_data: HashMap<i32, TileCollection> = HashMap::new();
+		let tile_data: RefCell<HashMap<u32, TileCollection>> = RefCell::new(HashMap::new());
+
+		let rows_u = rows as u32;
+		let cols_u = cols as u32;
 
 		for diff in tile_diffs {
 
-			if diff.y < 0 || diff.y >= rows || diff.x < 0 || diff.x >= cols {
+			if diff.y >= rows_u || diff.x >= cols_u{
 				continue;
 			}
 
-			let i = diff.y * cols + diff.x;
+			let i = diff.y * cols_u + diff.x;
 
-			Self::insert_tile(&mut tile_data, &tilesets, diff.set_id, i as i32, cols);
+			Self::insert_tile(tile_data.borrow_mut(), tilesets, diff.tile_id, i as usize, cols);
 		}
 
-		return Renderer::batch_images(tile_data.values().collect(), 
+		return Renderer::batch_images(tile_data.borrow().values().collect(), 
 									(cols * tile_width) as u32, 
 									(rows * tile_height) as u32,
 									tiny_skia::Color::TRANSPARENT, // this gets ignored when base image exists
 									Some(baked_layer));
 	}
 
-	fn insert_tile(tile_data: &mut HashMap<i32, TileCollection>, 
-					tilesets: &TileSetCollection, 
-					tile_id: i32,
-					tile_index: i32,
-					cols: i32) {
+	fn insert_tile<'a>(mut tile_data: RefMut<HashMap<u32, TileCollection<'a>>>, 
+					tilesets: &'a TilesetCollection, 
+					tile_id: u32,
+					tile_index: usize,
+					cols: usize) {
 
 		let tileset_index = tilesets.get_index_first_guid(tile_id);
 
@@ -516,9 +503,9 @@ impl Funcs {
 		let (tileset_index, first_guid) = tileset_index.unwrap();
 
 		let local_tile_id = (tile_id - first_guid) as u32;
-		let tile_pos = Point::new(tile_index % cols, tile_index / cols);
+		let tile_pos = Point::new((tile_index % cols) as i32, (tile_index / cols) as i32);
 
-		let tile_collection = tile_data.get_mut(&tileset_index);
+		let tile_collection = tile_data.get_mut(&(tileset_index as u32));
 
 		if let Some(tile_collection) = tile_collection {
 			let tile_positions: Option<&Vec<Point>> = tile_collection.tiles.get(&local_tile_id);
@@ -536,22 +523,22 @@ impl Funcs {
 
 			let tileset = tilesets.get_tileset(tileset_index).unwrap();
 
-			let collection = TileCollection {
-				image: tileset.Source,
-				tile_width: tileset.TileWidth as u32,
-				tile_height: tileset.TileHeight as u32,
-				columns: tileset.Columns as u32,
-				rows: tileset.Rows as u32,
+			let collection = TileCollection::<'a> {
+				image: tileset.source.as_ref().unwrap().as_ref(),
+				tile_width: tileset.tile_width,
+				tile_height: tileset.tile_height,
+				columns: tileset.cols,
+				rows: tileset.rows,
 				tiles: tile_positions
 			};
 
-			tile_data.insert(tileset_index, collection);
+			tile_data.insert(tileset_index as u32, collection);
 		}
 	}
 
 	// this uses the greedy meshing bitwise algorithm to get the borders 
 	// the result will have 2 additional rows and columns as the outside edges
-	fn get_all_selection_borders(selection: ModelRc<ModelRc<bool>>) -> ModelRc<LineData> {
+	/*fn get_all_selection_borders(selection: ModelRc<ModelRc<bool>>) -> ModelRc<LineData> {
 		let mut selection_data = Self::model_to_border_vecs(selection);
 
 		let mut borders = Self::get_selection_borders(&mut selection_data[0], false); // this one should be horizontal
@@ -666,16 +653,16 @@ impl Funcs {
 		vertical.push(bitvec![u8, Lsb0; 0; height]);
 	
 		return [horizontal, vertical];
-	}
+	}*/
 	
-	fn load_world(archive: Rc<NamedArchive>, main_window: MainWindow, world: SerializableWorld) {
+	/*fn load_world(archive: Rc<NamedArchive>, main_window: MainWindow, world: SerializableWorld) {
 		let mut tilesets: Vec<TileSet> = Vec::with_capacity(world.tilesets.len());
 
 		for tileset in world.tilesets {
 			tilesets.push(tileset.to_nonserializable(archive.clone()));
 		}
 
-		let tileset_collection = TileSetCollection::new(tilesets);
+		let tileset_collection = TilesetCollection::new(tilesets);
 
 		main_window.set_tilesets(tileset_collection);
 
@@ -690,5 +677,5 @@ impl Funcs {
 
 		main_window.set_layers(ModelRc::from(Rc::new(VecModel::from(layers))));
 		main_window.set_selected_tileset_index(0);
-	}
+	}*/
 }

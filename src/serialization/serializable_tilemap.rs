@@ -8,6 +8,8 @@ pub struct SerializableTilemap {
 	pub layers: Vec<SerializableLayer>,
 	pub x: i32,
 	pub y: i32,
+	pub width: i32,
+	pub height: i32,
 }
 
 impl SerializableTilemap {
@@ -17,7 +19,9 @@ impl SerializableTilemap {
 			name: self.name.clone(), 
 			layers: self.layers.iter().map(|x| x.as_nonserializable()).collect(), 
 			x: self.x, 
-			y: self.y 
+			y: self.y,
+			width: self.width as usize,
+			height: self.height as usize
 		}
 	}
 }
