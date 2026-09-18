@@ -1,4 +1,4 @@
-use iced::{Element, Length, Point, Rectangle, Renderer, Theme, Vector, advanced::image::Handle, mouse, widget::{canvas, image::FilterMethod}};
+use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::image::Handle, mouse, widget::{canvas, image::FilterMethod}};
 
 use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
 
@@ -6,6 +6,7 @@ use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
 pub struct TilemapCanvas<'a> {
 	world: &'a TilemapWorld,
 	offset: Vector,
+	scale: f32
 }
 
 impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
@@ -20,15 +21,13 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 		_cursor: mouse::Cursor
 	) -> Vec<canvas::Geometry> {
 		let mut frame = canvas::Frame::new(renderer, bounds.size());
-
-		let center = frame.center() + self.offset;
-		let center = Vector::new(center.x, center.y);
+		frame.scale(self.scale);
 
 		for map in &self.world.tilemaps {
-			frame.translate(Vector::new(map.x as f32, map.y as f32) + center);
+			frame.translate(Vector::new(map.x as f32, map.y as f32) + self.offset);
 
 			for layer in &map.layers {
-				Self::draw_layer(layer, &mut frame, &bounds);
+				Self::draw_layer(layer, &mut frame);
 			}
 		}
 
@@ -37,14 +36,13 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 }
 
 impl TilemapCanvas<'_> {
-	pub fn view<'a, Message: 'a>(world: &'a TilemapWorld, offset: Vector) -> Element<'a, Message> {
+	pub fn view<'a, Message: 'a>(world: &'a TilemapWorld, offset: Vector, scale: f32) -> Element<'a, Message> {
 
-		canvas(TilemapCanvas { world, offset }).width(Length::Fill).height(Length::Fill).into()
+		canvas(TilemapCanvas { world, offset, scale }).width(Length::Fill).height(Length::Fill).into()
 	}
 
 	fn draw_layer(layer: &TilemapLayer,
-					frame: &mut canvas::Frame,
-					bounds: &Rectangle) {
+					frame: &mut canvas::Frame,) {
 		match layer {
 			TilemapLayer::TileLayer(tile_layer) => {
 
@@ -55,7 +53,7 @@ impl TilemapCanvas<'_> {
 					let layer = canvas::Image::new(Handle::from_rgba(image.width(), image.height(), bytes))
 													.filter_method(FilterMethod::Nearest);
 
-					frame.draw_image(*bounds, layer);
+					frame.draw_image(Rectangle::new(Point::ORIGIN, Size::new(image.width() as f32, image.height() as f32)), layer);
 				}
 			}
 			_ => {}

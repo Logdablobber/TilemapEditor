@@ -8,6 +8,7 @@ use iced::widget::{Container, Float, MouseArea, Responsive, Scrollable, containe
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
+use crate::mouse_state::MouseState;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tilemap::tilemap::TilemapWorld;
 use crate::utils::globals;
@@ -21,6 +22,7 @@ mod primatives;
 mod states;
 mod widgets;
 mod tilemap;
+mod mouse_state;
 
 fn main() -> iced::Result {
 	iced::application(Editor::default, Editor::update, Editor::view)
@@ -29,20 +31,32 @@ fn main() -> iced::Result {
 		.run()
 }
 
-struct Editor {
-	world: TilemapWorld,
-	zoom_scale: f32,
-	mouse_pos: Point,
-	world_offset: Vector,
+struct SelectionState {
+	selected_map: usize,
+
 }
 
-impl Default for Editor {
+struct State {
+	world: TilemapWorld,
+	zoom_scale: f32,
+	mouse: MouseState,
+	world_offset: Vector,
+	nav_enabled: bool // if you can move around using left mouse. If this this false, middle click to drag will still be enabled
+}
+
+#[derive(Default)]
+struct Editor {
+	state: State
+}
+
+impl Default for State {
 	fn default() -> Self {
 		Self {
 			world: Default::default(),
 			zoom_scale: 1.0_f32,
-			mouse_pos: Default::default(),
-			world_offset: Default::default()
+			mouse: Default::default(),
+			world_offset: Default::default(),
+			nav_enabled: true,
 		}
 	}
 }
@@ -73,7 +87,7 @@ enum Message {
 	KeyEvent(keyboard::Event),
 	ScrollEvent(mouse::ScrollDelta),
 	MoveEvent(Point),
-	LeftPress
+	MouseEvent(mouse::Event)
 }
 
 impl Editor {
@@ -84,8 +98,7 @@ impl Editor {
 					KeyReleased { key, modified_key: _, physical_key: _, location: _, modifiers: _ } => {
 						if let keyboard::Key::Character(c) = key {
 							if c == "p" && let Some(world) = load() {
-								self.world = world;
-								self.world.build_maps();
+								self.load_world(world);
 							}
 						}
 					},
@@ -99,46 +112,105 @@ impl Editor {
 						return;
 					}
 
+					let old_scale = self.state.zoom_scale;
+
+					let scale_delta = 1.0 / (1.0 + y * -globals::SCROLL_SPEED);
+					self.state.zoom_scale = clamp_f32(globals::MIN_ZOOM, globals::MAX_ZOOM, scale_delta * self.state.zoom_scale);
+
+					let zoom_scale_inverse = 1.0 / self.state.zoom_scale;
+
+					let offset_scale = (old_scale - self.state.zoom_scale) * zoom_scale_inverse;
+					self.state.world_offset += self.state.mouse.pos * offset_scale;
+
+					self.state.mouse.pos *= old_scale * zoom_scale_inverse;
 					
-					// replace self.world_offset with the distance between the mouse cursor and the origin of the zoom
-					let previous_offset = Vector::new(self.mouse_pos.x / self.zoom_scale, self.mouse_pos.y / self.zoom_scale);
-
-					println!("{} {}", self.mouse_pos.x, self.mouse_pos.y);
-
-					let scale_delta = 1.0 / (1.0 + y * globals::SCROLL_SPEED);
-					self.zoom_scale = clamp_f32(globals::MIN_ZOOM, globals::MAX_ZOOM, scale_delta * self.zoom_scale);
-
-					let new_offset = Vector::new(self.mouse_pos.x / self.zoom_scale, self.mouse_pos.y / self.zoom_scale);
-
-					self.world_offset += new_offset - previous_offset;
 				}
 			},
 			Message::MoveEvent(pos) => {
-				self.mouse_pos = pos;
+				self.process_movement(pos);
+			},
+			Message::MouseEvent(event) => {
+				self.process_mouse(event);
 			}
 			_ => {}
 		}
 
     }
 
-    fn view(&self) -> Responsive<'_, Message> {
+    fn view(&self) -> MouseArea<'_, Message> {
 
-
-		responsive(
-			Self::get_elements
-		)
-		
-    }
-
-	fn get_elements(_size: Size) -> Float {
-		float(mouse_area(
-			TilemapCanvas::view(&self.world, self.world_offset)
+		mouse_area(
+			TilemapCanvas::view(&self.state.world, self.state.world_offset, self.state.zoom_scale)
 	
 		)
 			.on_scroll(Message::ScrollEvent)
-			.on_press(Message::LeftPress)
-			.on_move(Message::MoveEvent))
-			.scale(self.zoom_scale)
+			.on_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Left)))
+			.on_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Left)))
+			.on_right_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Right)))
+			.on_right_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Right)))
+			.on_middle_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Middle)))
+			.on_middle_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Middle)))
+			.on_move(Message::MoveEvent)
+    }
+
+	fn load_world(&mut self, world: TilemapWorld) {
+		self.state.world = world;
+		self.state.world.build_maps();
+
+		self.state.zoom_scale = 1.0;
+		self.state.world_offset = Vector::ZERO;
+	}
+
+	fn process_mouse(&mut self, event: mouse::Event) {
+		match event {
+			mouse::Event::ButtonPressed(button) => {
+				match button {
+					mouse::Button::Left => {
+						self.state.mouse.left_down = true;
+					},
+					mouse::Button::Right => {
+						self.state.mouse.right_down = true;
+					},
+					mouse::Button::Middle => {
+						self.state.mouse.middle_down = true;
+					},
+					_ => {
+						println!("Mouse button not implemented");
+					}
+				}
+			},
+			mouse::Event::ButtonReleased(button) => {
+				match button {
+					mouse::Button::Left => {
+						self.state.mouse.left_down = false;
+					},
+					mouse::Button::Right => {
+						self.state.mouse.right_down = false;
+					},
+					mouse::Button::Middle => {
+						self.state.mouse.middle_down = false;
+					},
+					_ => {
+						println!("Mouse button not implemented");
+					}
+				}
+			},
+			_ => {
+				println!("Mouse event not implemented");
+			}
+		}
+	}
+
+	fn process_movement(&mut self, pos: Point) {
+		let new_pos = Vector::new(pos.x / self.state.zoom_scale, pos.y / self.state.zoom_scale);
+
+		if (self.state.nav_enabled && self.state.mouse.left_down) || self.state.mouse.middle_down {
+			let delta = new_pos - self.state.mouse.pos;
+
+			self.state.world_offset += delta;
+		}
+
+		self.state.mouse.pos = new_pos;
 	}
 }
 
