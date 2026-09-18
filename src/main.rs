@@ -1,9 +1,10 @@
+use std::cell::RefCell;
 use std::rc::Rc;
 
-use iced::advanced::mouse;
+use iced::advanced::{Widget, mouse};
 use iced::alignment::{Horizontal, Vertical};
 use iced::keyboard::Event::KeyReleased;
-use iced::{Length, Point, Rectangle, Size, Subscription, Vector, keyboard};
+use iced::{Length, Point, Rectangle, Renderer, Size, Subscription, Theme, Vector, keyboard};
 use iced::widget::{Container, Float, MouseArea, Responsive, Scrollable, container, float, mouse_area, responsive};
 use rfd::FileDialog;
 
@@ -13,6 +14,7 @@ use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tilemap::tilemap::TilemapWorld;
 use crate::utils::globals;
 use crate::utils::math::clamp_f32;
+use crate::widgets::nav_area::{NavArea, nav_area};
 use crate::widgets::tilemap_canvas::TilemapCanvas;
 
 mod tilesets;
@@ -37,7 +39,7 @@ struct SelectionState {
 }
 
 struct State {
-	world: TilemapWorld,
+	world: RefCell<TilemapWorld>,
 	zoom_scale: f32,
 	mouse: MouseState,
 	world_offset: Vector,
@@ -83,7 +85,7 @@ fn key_subscription(_editor: &Editor) -> Subscription<Message> {
 }
 
 #[derive(Debug, Clone)]
-enum Message {
+pub enum Message {
 	KeyEvent(keyboard::Event),
 	ScrollEvent(mouse::ScrollDelta),
 	MoveEvent(Point),
@@ -122,6 +124,7 @@ impl Editor {
 					let offset_scale = (old_scale - self.state.zoom_scale) * zoom_scale_inverse;
 					self.state.world_offset += self.state.mouse.pos * offset_scale;
 
+					
 					self.state.mouse.pos *= old_scale * zoom_scale_inverse;
 					
 				}
@@ -137,9 +140,9 @@ impl Editor {
 
     }
 
-    fn view(&self) -> MouseArea<'_, Message> {
+    fn view(&self) -> Container<'_, Message, Theme, Renderer> {
 
-		mouse_area(
+		/*mouse_area(
 			TilemapCanvas::view(&self.state.world, self.state.world_offset, self.state.zoom_scale)
 	
 		)
@@ -150,12 +153,16 @@ impl Editor {
 			.on_right_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Right)))
 			.on_middle_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Middle)))
 			.on_middle_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Middle)))
-			.on_move(Message::MoveEvent)
+			.on_move(Message::MoveEvent)*/
+
+		let tilemap_canvas = TilemapCanvas::view(self.state.world.clone(), self.state.world_offset, self.state.zoom_scale);
+
+		container(nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>))
     }
 
 	fn load_world(&mut self, world: TilemapWorld) {
-		self.state.world = world;
-		self.state.world.build_maps();
+		self.state.world = RefCell::new(world);
+		self.state.world.borrow_mut().build_maps();
 
 		self.state.zoom_scale = 1.0;
 		self.state.world_offset = Vector::ZERO;

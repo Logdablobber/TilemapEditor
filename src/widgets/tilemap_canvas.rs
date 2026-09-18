@@ -1,15 +1,17 @@
-use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::image::Handle, mouse, widget::{canvas, image::FilterMethod}};
+use std::cell::RefCell;
+
+use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::image::Handle, mouse, widget::{Canvas, canvas, image::FilterMethod}};
 
 use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
 
-#[derive(Debug)]
-pub struct TilemapCanvas<'a> {
-	world: &'a TilemapWorld,
+#[derive(Debug, Default)]
+pub struct TilemapCanvas {
+	world: RefCell<TilemapWorld>,
 	offset: Vector,
 	scale: f32
 }
 
-impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
+impl<'a, Message> canvas::Program<Message> for TilemapCanvas {
 	type State = ();
 
 	fn draw(
@@ -23,7 +25,7 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 		let mut frame = canvas::Frame::new(renderer, bounds.size());
 		frame.scale(self.scale);
 
-		for map in &self.world.tilemaps {
+		for map in &self.world.borrow().tilemaps {
 			frame.translate(Vector::new(map.x as f32, map.y as f32) + self.offset);
 
 			for layer in &map.layers {
@@ -35,10 +37,10 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 	}
 }
 
-impl TilemapCanvas<'_> {
-	pub fn view<'a, Message: 'a>(world: &'a TilemapWorld, offset: Vector, scale: f32) -> Element<'a, Message> {
+impl TilemapCanvas {
+	pub fn view<'a, Message: 'a>(world: RefCell<TilemapWorld>, offset: Vector, scale: f32) -> Canvas<TilemapCanvas, Message> {
 
-		canvas(TilemapCanvas { world, offset, scale }).width(Length::Fill).height(Length::Fill).into()
+		canvas(TilemapCanvas { world, offset, scale }).width(Length::Fill).height(Length::Fill)
 	}
 
 	fn draw_layer(layer: &TilemapLayer,
