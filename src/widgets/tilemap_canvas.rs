@@ -1,4 +1,4 @@
-use iced::{Element, Point, Rectangle, Renderer, Theme, Vector, advanced::image::Handle, mouse, widget::{canvas, image::FilterMethod}};
+use iced::{Element, Length, Point, Rectangle, Renderer, Theme, Vector, advanced::image::Handle, mouse, widget::{canvas, image::FilterMethod}};
 
 use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
 
@@ -21,8 +21,11 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 	) -> Vec<canvas::Geometry> {
 		let mut frame = canvas::Frame::new(renderer, bounds.size());
 
+		let center = frame.center() + self.offset;
+		let center = Vector::new(center.x, center.y);
+
 		for map in &self.world.tilemaps {
-			frame.translate(Vector::new(map.x as f32, map.y as f32) + self.offset);
+			frame.translate(Vector::new(map.x as f32, map.y as f32) + center);
 
 			for layer in &map.layers {
 				Self::draw_layer(layer, &mut frame, &bounds);
@@ -36,7 +39,7 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas<'a> {
 impl TilemapCanvas<'_> {
 	pub fn view<'a, Message: 'a>(world: &'a TilemapWorld, offset: Vector) -> Element<'a, Message> {
 
-		canvas(TilemapCanvas { world, offset }).into()
+		canvas(TilemapCanvas { world, offset }).width(Length::Fill).height(Length::Fill).into()
 	}
 
 	fn draw_layer(layer: &TilemapLayer,

@@ -1,9 +1,10 @@
 use std::rc::Rc;
 
 use iced::advanced::mouse;
+use iced::alignment::{Horizontal, Vertical};
 use iced::keyboard::Event::KeyReleased;
-use iced::{Point, Rectangle, Subscription, Vector, keyboard};
-use iced::widget::{MouseArea, float, mouse_area};
+use iced::{Length, Point, Rectangle, Size, Subscription, Vector, keyboard};
+use iced::widget::{Container, Float, MouseArea, Responsive, Scrollable, container, float, mouse_area, responsive};
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
@@ -98,15 +99,18 @@ impl Editor {
 						return;
 					}
 
+					
 					// replace self.world_offset with the distance between the mouse cursor and the origin of the zoom
-					let previous_offset = self.world_offset / self.zoom_scale;
+					let previous_offset = Vector::new(self.mouse_pos.x / self.zoom_scale, self.mouse_pos.y / self.zoom_scale);
+
+					println!("{} {}", self.mouse_pos.x, self.mouse_pos.y);
 
 					let scale_delta = 1.0 / (1.0 + y * globals::SCROLL_SPEED);
 					self.zoom_scale = clamp_f32(globals::MIN_ZOOM, globals::MAX_ZOOM, scale_delta * self.zoom_scale);
 
-					let new_offset = self.world_offset / self.zoom_scale;
+					let new_offset = Vector::new(self.mouse_pos.x / self.zoom_scale, self.mouse_pos.y / self.zoom_scale);
 
-
+					self.world_offset += new_offset - previous_offset;
 				}
 			},
 			Message::MoveEvent(pos) => {
@@ -117,16 +121,25 @@ impl Editor {
 
     }
 
-    fn view(&self) -> MouseArea<'_, Message> {
+    fn view(&self) -> Responsive<'_, Message> {
 
-		mouse_area(float(
+
+		responsive(
+			Self::get_elements
+		)
+		
+    }
+
+	fn get_elements(_size: Size) -> Float {
+		float(mouse_area(
 			TilemapCanvas::view(&self.world, self.world_offset)
 	
-		).scale(self.zoom_scale))
+		)
 			.on_scroll(Message::ScrollEvent)
 			.on_press(Message::LeftPress)
-			.on_move(Message::MoveEvent)
-    }
+			.on_move(Message::MoveEvent))
+			.scale(self.zoom_scale)
+	}
 }
 
 
