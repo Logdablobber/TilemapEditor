@@ -64,7 +64,7 @@ impl Default for Editor {
 			sidebar_width: 300.0,
 			sidebar_padding: 10.0,
 			sidebar_position: 0.0,
-			selection_state: TileSelection { selected_tiles: vec![0], selection_width: 1, selection_height: 1 }
+			selection_state: TileSelection { selected_tiles: vec![62], selection_width: 1, selection_height: 1 }
 		}
 	}
 }

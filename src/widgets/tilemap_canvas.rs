@@ -99,7 +99,7 @@ impl<'a> canvas::Program<Message> for TilemapCanvas {
 							if position.x < 0.0 || position.y < 0.0 {
 								state.selection.mouse_tile_x = None;
 								state.selection.mouse_tile_y = None;
-								return None;
+								return Some(canvas::Action::request_redraw())
 							}
 
 							let position = Vector::new(position.x as usize / map.tile_width, position.y as usize / map.tile_width);
@@ -108,7 +108,7 @@ impl<'a> canvas::Program<Message> for TilemapCanvas {
 								position.y >= map.height {
 								state.selection.mouse_tile_x = None;
 								state.selection.mouse_tile_y = None;	
-								return None;
+								return Some(canvas::Action::request_redraw())
 							}
 
 							if let Some(previous_x) = state.selection.mouse_tile_x &&
