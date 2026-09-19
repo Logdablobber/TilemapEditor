@@ -34,9 +34,8 @@ impl SerializableTileLayer {
 	pub fn as_nonserializable(&self) -> TilemapTileLayer {
 		TilemapTileLayer { 
 			name: self.name.clone(), 
-			id: self.id,
+			id: self.id as u32,
 			data: self.data.iter().map(|x| x.clone() as u32).collect(), 
-			image: None
 		}
 	}
 }

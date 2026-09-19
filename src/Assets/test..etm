@@ -18,6 +18,9 @@
       "name": "test",
 	  "width": 10,
 	  "height": 10,
+	  "tile_height": 16,
+	  "tile_width": 16,
+	  "id": 0,
       "layers": [
         {
           "SerializableTileLayer": {

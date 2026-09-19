@@ -4,18 +4,19 @@ use std::rc::Rc;
 use iced::advanced::{Widget, mouse};
 use iced::alignment::{Horizontal, Vertical};
 use iced::keyboard::Event::KeyReleased;
-use iced::{Length, Point, Rectangle, Renderer, Size, Subscription, Theme, Vector, keyboard};
-use iced::widget::{Container, Float, MouseArea, Responsive, Scrollable, container, float, mouse_area, responsive};
+use iced::{Background, Element, Length, Padding, Point, Rectangle, Renderer, Size, Subscription, Theme, Vector, keyboard};
+use iced::widget::{Space, column, container, float, scrollable, space, stack, text, themer};
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
 use crate::mouse_state::MouseState;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
+use crate::tile_selection::TileSelection;
 use crate::tilemap::tilemap::TilemapWorld;
 use crate::utils::globals;
 use crate::utils::math::clamp_f32;
 use crate::widgets::nav_area::{NavArea, nav_area};
-use crate::widgets::tilemap_canvas::TilemapCanvas;
+use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas, TilemapState};
 
 mod tilesets;
 mod utils;
@@ -25,6 +26,7 @@ mod states;
 mod widgets;
 mod tilemap;
 mod mouse_state;
+mod tile_selection;
 
 fn main() -> iced::Result {
 	iced::application(Editor::default, Editor::update, Editor::view)
@@ -33,24 +35,36 @@ fn main() -> iced::Result {
 		.run()
 }
 
-struct SelectionState {
-	selected_map: usize,
-
-}
-
 struct State {
-	world: RefCell<TilemapWorld>,
+	world: Rc<RefCell<TilemapWorld>>,
 }
 
-#[derive(Default)]
 struct Editor {
-	state: State
+	state: State,
+	theme: Theme,
+	sidebar_width: f32,
+	sidebar_padding: f32,
+	sidebar_position: f32,
+	selection_state: TileSelection,
 }
 
 impl Default for State {
 	fn default() -> Self {
 		Self {
-			world: Default::default()
+			world: Default::default(),
+		}
+	}
+}
+
+impl Default for Editor {
+	fn default() -> Self {
+		Self {
+			state: Default::default(),
+			theme: Theme::Dark,
+			sidebar_width: 300.0,
+			sidebar_padding: 10.0,
+			sidebar_position: 0.0,
+			selection_state: TileSelection { selected_tiles: vec![0], selection_width: 1, selection_height: 1 }
 		}
 	}
 }
@@ -81,7 +95,8 @@ pub enum Message {
 	KeyEvent(keyboard::Event),
 	ScrollEvent(mouse::ScrollDelta),
 	MoveEvent(Point),
-	MouseEvent(mouse::Event)
+	MouseEvent(mouse::Event),
+	SetTile(MapSelectionState)
 }
 
 impl Editor {
@@ -99,22 +114,65 @@ impl Editor {
 					_ => {}
 				}
 			},
+			Message::SetTile(state) => {
+				if let Some(selected_map) = state.selected_map &&
+					let Some(selected_layer) = state.selected_layer &&
+					let Some(mouse_x) = state.mouse_tile_x &&
+					let Some(mouse_y) = state.mouse_tile_y {
+					
+					self.state.world.borrow_mut().set_tiles(selected_map, selected_layer, mouse_x as u32, mouse_y as u32, &self.selection_state);
+				}
+			}
 			_ => {}
 		}
     }
 
-    fn view(&self) -> Container<'_, Message, Theme, Renderer> {
+    fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
-		let tilemap_canvas = TilemapCanvas::view(self.state.world.clone());
+		let tilemap_canvas = TilemapCanvas::view(self.state.world.clone(), self.selection_state.clone());
 
-		container(nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>))
+		let world_display = container(
+			nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+			.additional_offset(Vector::new(self.sidebar_position + self.sidebar_width + self.sidebar_padding * 2.0, 0.0))
+		).into();
+
+		let translation_fn: Box<dyn Fn(Rectangle, Rectangle) -> Vector> = Box::new(|bounds, viewport| self.translate_sidebar(bounds, viewport));
+
+		let side_bar = float(
+			column![
+				Space::new().height(Length::Fixed(self.sidebar_padding)),
+
+				container(
+						scrollable(column!["Hi", "Hi"])
+				).style(container::rounded_box)
+				.padding(Padding::new(10.0))
+				.height(Length::Fill)
+				.width(Length::Fixed(self.sidebar_width)),
+
+				Space::new().height(Length::Fixed(self.sidebar_padding)),
+			]
+		).translate(translation_fn).into();
+
+		themer(Some(self.theme.clone()),
+			stack(vec![
+			world_display,
+			side_bar
+		])).background(get_background).into()
     }
 
 	fn load_world(&mut self, world: TilemapWorld) {
-		self.state.world = RefCell::new(world);
-		self.state.world.borrow_mut().build_maps();
+		self.state.world = Rc::new(RefCell::new(world));
+	}
+
+	fn translate_sidebar(&self, _border: Rectangle, _viewport: Rectangle) -> Vector {
+		return Vector::new(self.sidebar_position + self.sidebar_padding, 0.0);
 	}
 }
+
+fn get_background(theme: &Theme) -> Background {
+	return Background::Color(theme.palette().background);
+}
+
 
 
 

@@ -1,22 +1,23 @@
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
 
-use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::image::Handle, mouse, widget::{Canvas, canvas, image::FilterMethod}};
+use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::image::Handle, futures::future::Map, mouse, widget::{Canvas, canvas, image::FilterMethod}};
 
-use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
+use crate::{Message, tile_selection::TileSelection, tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection} ;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct TilemapCanvas {
-	world: RefCell<TilemapWorld>,
+	world: Rc<RefCell<TilemapWorld>>,
+	selection: TileSelection
 }
 
-impl<'a, Message> canvas::Program<Message> for TilemapCanvas {
-	type State = ();
+impl<'a> canvas::Program<Message> for TilemapCanvas {
+	type State = TilemapState;
 
 	fn draw(
 		&self,
-		_state: &(),
+		state: &Self::State,
 		renderer: &Renderer,
-		_theme: &Theme,
+		theme: &Theme,
 		bounds: Rectangle,
 		_cursor: mouse::Cursor
 	) -> Vec<canvas::Geometry> {
@@ -25,38 +26,202 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas {
 		for map in &self.world.borrow().tilemaps {
 			frame.translate(Vector::new(map.x as f32, map.y as f32));
 
+			let selected;
+			
+			if let Some(selected_map) = state.selection.selected_map && selected_map == map.id &&
+				state.selection.mouse_tile_x.is_some() {
+				selected = true
+			} else { selected = false; }
+
+			frame.fill_rectangle(Point::ORIGIN, Size::new((map.width * map.tile_width) as f32, (map.height * map.tile_height) as f32), theme.extended_palette().background.weak.color);
+
 			for layer in &map.layers {
-				Self::draw_layer(layer, &mut frame);
+
+				self.draw_layer(state,
+								&self.world.borrow().tilesets, 
+								layer, 
+								map.width, 
+								map.height, 
+								map.tile_width as f32, 
+								map.tile_height as f32, 
+								selected,
+								&mut frame);
 			}
 		}
 
 		vec![frame.into_geometry()]
 	}
+
+	fn update(
+		&self,
+		state: &mut Self::State,
+		event: &iced::Event,
+		_bounds: Rectangle,
+		_cursor: iced::advanced::mouse::Cursor,
+	) -> Option<canvas::Action<Message>>
+	{
+		match event {
+			iced::Event::Mouse(mouse_event) => {
+				match mouse_event {
+					iced::mouse::Event::ButtonPressed(button) => {
+						match button {
+							iced::mouse::Button::Left => {
+								state.left_down = true;
+								return Some(canvas::Action::publish(Message::SetTile(state.selection.clone())));
+							},
+							_ => {}
+						}
+					},
+					iced::mouse::Event::ButtonReleased(button) => {
+						match button {
+							iced::mouse::Button::Left => {
+								state.left_down = false;
+								return None;
+							},
+							_ => {}
+						}
+					}
+					iced::mouse::Event::CursorMoved { position } => {
+						if let Some(selected_map) = state.selection.selected_map {
+							let world = self.world.borrow();
+
+							let map = world.get_map(selected_map);
+
+							if map.is_none() {
+								return None;
+							}
+
+
+							let map = map.unwrap();
+
+							let position = *position - Point::new(map.x as f32, map.y as f32);
+
+							if position.x < 0.0 || position.y < 0.0 {
+								state.selection.mouse_tile_x = None;
+								state.selection.mouse_tile_y = None;
+								return None;
+							}
+
+							let position = Vector::new(position.x as usize / map.tile_width, position.y as usize / map.tile_width);
+
+							if position.x >= map.width ||
+								position.y >= map.height {
+								state.selection.mouse_tile_x = None;
+								state.selection.mouse_tile_y = None;	
+								return None;
+							}
+
+							if let Some(previous_x) = state.selection.mouse_tile_x &&
+								let Some(previous_y) = state.selection.mouse_tile_y &&
+								position.x == previous_x &&
+								position.y == previous_y {
+
+								return None;
+							}
+
+							state.selection.mouse_tile_x = Some(position.x);
+							state.selection.mouse_tile_y = Some(position.y);
+
+							if state.left_down {
+								return Some(canvas::Action::publish(Message::SetTile(state.selection.clone())));
+							}
+
+							return Some(canvas::Action::request_redraw())
+						}
+					},
+					_ => {}
+				}
+			},
+			_ => {}
+		}
+
+		None
+	}
 }
 
-impl TilemapCanvas {
-	pub fn view<'a, Message: 'a>(world: RefCell<TilemapWorld>) -> Canvas<TilemapCanvas, Message> {
+impl<'a> TilemapCanvas {
+	pub fn view(world: Rc<RefCell<TilemapWorld>>, selection: TileSelection) -> Canvas<TilemapCanvas, Message> {
 
-		canvas(TilemapCanvas { world }).width(Length::Fill).height(Length::Fill)
+		canvas(TilemapCanvas { 
+			world: world, 
+			selection: selection }).width(Length::Fill).height(Length::Fill)
 	}
 
-	fn draw_layer(layer: &TilemapLayer,
+	fn draw_layer(&self,
+					state: &TilemapState,
+					tilesets: &TilesetCollection,
+					layer: &TilemapLayer,
+					width: usize,
+					height: usize,
+					tile_width: f32,
+					tile_height: f32,
+					selected_map: bool,
 					frame: &mut canvas::Frame,) {
+
 		match layer {
 			TilemapLayer::TileLayer(tile_layer) => {
 
-				if let Some(image) = &tile_layer.image {
+				let selected_layer = selected_map && state.selection.selected_layer.unwrap() == tile_layer.id;
 
-					let bytes = image.data().to_vec(); // I don't like having to clone it here...
+				let tile_size = Size::new(tile_width, tile_height);
 
-					let layer = canvas::Image::new(Handle::from_rgba(image.width(), image.height(), bytes))
-													.filter_method(FilterMethod::Nearest);
+				for y in 0..height {
+					for x in 0..width {
 
-					frame.draw_image(Rectangle::new(Point::ORIGIN, Size::new(image.width() as f32, image.height() as f32)), layer);
+						let tile_id;
+
+						if selected_layer && 
+							let Some(mouse_x) = state.selection.mouse_tile_x &&
+							let Some(mouse_y) = state.selection.mouse_tile_y &&
+							x >= mouse_x && y >= mouse_y &&
+							x < mouse_x + self.selection.selection_width &&
+							y < mouse_y + self.selection.selection_height {
+
+							
+							tile_id = self.selection.selected_tiles[(y - mouse_y) * self.selection.selection_width + (x - mouse_x)];
+						} else {
+							tile_id = tile_layer.data[y * width + x];
+						}
+
+						let tile = tilesets.get_tile(tile_id).unwrap();
+
+						let tile_image = canvas::Image::new(Handle::from_rgba(tile.width(), tile.height(), tile.take()))
+														.filter_method(FilterMethod::Nearest);
+
+						let pos = Point::new(x as f32 * tile_width, y as f32 * tile_height);
+
+						frame.draw_image(Rectangle::new(pos, tile_size), tile_image);
+
+					}
 				}
 			}
 			_ => {}
 		}
 		
+	}
+}
+
+#[derive(Default)]
+pub struct TilemapState {
+	pub left_down: bool,
+	pub selection: MapSelectionState,
+}
+
+#[derive(Debug, Clone)]
+pub struct MapSelectionState {
+	pub mouse_tile_x: Option<usize>,
+	pub mouse_tile_y: Option<usize>,
+	pub selected_map: Option<u32>,
+	pub selected_layer: Option<u32>,
+}
+
+impl Default for MapSelectionState {
+	fn default() -> Self {
+		Self {
+			mouse_tile_x: None,
+			mouse_tile_y: None,
+			selected_map: Some(0),
+			selected_layer: Some(0)
+		}
 	}
 }

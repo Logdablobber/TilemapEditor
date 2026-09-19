@@ -5,6 +5,7 @@ use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32}}
 pub struct NavArea {
 	min_offset: Option<Vector>,
 	max_offset: Option<Vector>,
+	add_offset: Option<Vector>,
 	child: Box<dyn Widget<Message, Theme, iced::Renderer>>,
 }
 
@@ -13,23 +14,28 @@ impl<'a> NavArea {
 		Self {
 			min_offset: None,
 			max_offset: None,
+			add_offset: None,
 			child: child
 		}
 	}
 
-	pub fn min_offset(&mut self, offset: Vector) -> &mut Self {
+	pub fn min_offset(mut self, offset: Vector) -> Self {
 		self.min_offset = Some(offset);
 
 		self
 	}
 
-	pub fn max_offset(&mut self, offset: Vector) -> &mut Self {
+	pub fn max_offset(mut self, offset: Vector) -> Self {
 		self.max_offset = Some(offset);
 
 		self
 	}
 
-	
+	pub fn additional_offset(mut self, offset: Vector) -> Self {
+		self.add_offset = Some(offset);
+
+		self
+	}
 }
 
 pub fn nav_area<'a>(child: Box<dyn Widget<Message, Theme, iced::Renderer>>) -> NavArea {
@@ -63,7 +69,16 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 	) -> iced::advanced::layout::Node {
 
 		let state = tree.state.downcast_ref::<NavState>();
-		let offset = Point::new(state.offset.x, state.offset.y);
+
+		let offset;
+
+		if let Some(additional_offset) = self.add_offset {
+			offset = Point::new(state.offset.x, state.offset.y) + additional_offset;
+		}
+		else {
+			offset = Point::new(state.offset.x, state.offset.y);
+		}
+
 		let zoom = state.zoom;
 
         let node = self.child.as_mut().layout(tree, renderer, limits);
@@ -85,7 +100,20 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 	) {
 		let state = tree.state.downcast_ref::<NavState>();
 
-		let transformation = Transformation::scale(state.zoom) * Transformation::translate(
+		let base_translation;
+		if let Some(additonal_offset) = self.add_offset {
+			base_translation = Transformation::translate(
+			additonal_offset.x, 
+			additonal_offset.y);
+		}
+		else {
+			base_translation = Transformation::default();
+		}
+
+		let transformation = 
+				base_translation *
+				Transformation::scale(state.zoom) *
+				Transformation::translate(
 				state.offset.x, 
 				state.offset.y
 				);
@@ -168,7 +196,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 						}
 					},
 					iced::mouse::Event::CursorMoved { position } => {
-						let new_pos = Vector::new(position.x / state.zoom, position.y / state.zoom);
+						let pos_offset = self.add_offset.unwrap_or_default();
+
+						let new_pos = (Vector::new(position.x, position.y) - pos_offset) / state.zoom;
 
 						if (state.left_drag_enabled && state.mouse.left_down) || state.mouse.middle_down {
 							let delta = new_pos - state.mouse.pos;
@@ -179,6 +209,12 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 						}
 
 						state.mouse.pos = new_pos;
+
+						// run the child even with the adjusted position
+						let event = iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: Point::new(new_pos.x - state.offset.x, new_pos.y - state.offset.y) });
+
+						self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
+						return;
 					}
 					_ => {}
 				}
