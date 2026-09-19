@@ -1,6 +1,6 @@
 use iced::Vector;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct MouseState {
 	pub pos: Vector,
 	pub left_down: bool,

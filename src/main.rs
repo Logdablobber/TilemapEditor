@@ -40,10 +40,6 @@ struct SelectionState {
 
 struct State {
 	world: RefCell<TilemapWorld>,
-	zoom_scale: f32,
-	mouse: MouseState,
-	world_offset: Vector,
-	nav_enabled: bool // if you can move around using left mouse. If this this false, middle click to drag will still be enabled
 }
 
 #[derive(Default)]
@@ -54,11 +50,7 @@ struct Editor {
 impl Default for State {
 	fn default() -> Self {
 		Self {
-			world: Default::default(),
-			zoom_scale: 1.0_f32,
-			mouse: Default::default(),
-			world_offset: Default::default(),
-			nav_enabled: true,
+			world: Default::default()
 		}
 	}
 }
@@ -107,55 +99,13 @@ impl Editor {
 					_ => {}
 				}
 			},
-			Message::ScrollEvent(delta) => {
-				if let mouse::ScrollDelta::Lines { x: _, y} = delta {
-
-					if y == 0.0 {
-						return;
-					}
-
-					let old_scale = self.state.zoom_scale;
-
-					let scale_delta = 1.0 / (1.0 + y * -globals::SCROLL_SPEED);
-					self.state.zoom_scale = clamp_f32(globals::MIN_ZOOM, globals::MAX_ZOOM, scale_delta * self.state.zoom_scale);
-
-					let zoom_scale_inverse = 1.0 / self.state.zoom_scale;
-
-					let offset_scale = (old_scale - self.state.zoom_scale) * zoom_scale_inverse;
-					self.state.world_offset += self.state.mouse.pos * offset_scale;
-
-					
-					self.state.mouse.pos *= old_scale * zoom_scale_inverse;
-					
-				}
-			},
-			Message::MoveEvent(pos) => {
-				self.process_movement(pos);
-			},
-			Message::MouseEvent(event) => {
-				self.process_mouse(event);
-			}
 			_ => {}
 		}
-
     }
 
     fn view(&self) -> Container<'_, Message, Theme, Renderer> {
 
-		/*mouse_area(
-			TilemapCanvas::view(&self.state.world, self.state.world_offset, self.state.zoom_scale)
-	
-		)
-			.on_scroll(Message::ScrollEvent)
-			.on_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Left)))
-			.on_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Left)))
-			.on_right_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Right)))
-			.on_right_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Right)))
-			.on_middle_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Middle)))
-			.on_middle_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Middle)))
-			.on_move(Message::MoveEvent)*/
-
-		let tilemap_canvas = TilemapCanvas::view(self.state.world.clone(), self.state.world_offset, self.state.zoom_scale);
+		let tilemap_canvas = TilemapCanvas::view(self.state.world.clone());
 
 		container(nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>))
     }
@@ -163,61 +113,6 @@ impl Editor {
 	fn load_world(&mut self, world: TilemapWorld) {
 		self.state.world = RefCell::new(world);
 		self.state.world.borrow_mut().build_maps();
-
-		self.state.zoom_scale = 1.0;
-		self.state.world_offset = Vector::ZERO;
-	}
-
-	fn process_mouse(&mut self, event: mouse::Event) {
-		match event {
-			mouse::Event::ButtonPressed(button) => {
-				match button {
-					mouse::Button::Left => {
-						self.state.mouse.left_down = true;
-					},
-					mouse::Button::Right => {
-						self.state.mouse.right_down = true;
-					},
-					mouse::Button::Middle => {
-						self.state.mouse.middle_down = true;
-					},
-					_ => {
-						println!("Mouse button not implemented");
-					}
-				}
-			},
-			mouse::Event::ButtonReleased(button) => {
-				match button {
-					mouse::Button::Left => {
-						self.state.mouse.left_down = false;
-					},
-					mouse::Button::Right => {
-						self.state.mouse.right_down = false;
-					},
-					mouse::Button::Middle => {
-						self.state.mouse.middle_down = false;
-					},
-					_ => {
-						println!("Mouse button not implemented");
-					}
-				}
-			},
-			_ => {
-				println!("Mouse event not implemented");
-			}
-		}
-	}
-
-	fn process_movement(&mut self, pos: Point) {
-		let new_pos = Vector::new(pos.x / self.state.zoom_scale, pos.y / self.state.zoom_scale);
-
-		if (self.state.nav_enabled && self.state.mouse.left_down) || self.state.mouse.middle_down {
-			let delta = new_pos - self.state.mouse.pos;
-
-			self.state.world_offset += delta;
-		}
-
-		self.state.mouse.pos = new_pos;
 	}
 }
 

@@ -7,8 +7,6 @@ use crate::tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld} ;
 #[derive(Debug, Default)]
 pub struct TilemapCanvas {
 	world: RefCell<TilemapWorld>,
-	offset: Vector,
-	scale: f32
 }
 
 impl<'a, Message> canvas::Program<Message> for TilemapCanvas {
@@ -23,10 +21,9 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas {
 		_cursor: mouse::Cursor
 	) -> Vec<canvas::Geometry> {
 		let mut frame = canvas::Frame::new(renderer, bounds.size());
-		frame.scale(self.scale);
 
 		for map in &self.world.borrow().tilemaps {
-			frame.translate(Vector::new(map.x as f32, map.y as f32) + self.offset);
+			frame.translate(Vector::new(map.x as f32, map.y as f32));
 
 			for layer in &map.layers {
 				Self::draw_layer(layer, &mut frame);
@@ -38,9 +35,9 @@ impl<'a, Message> canvas::Program<Message> for TilemapCanvas {
 }
 
 impl TilemapCanvas {
-	pub fn view<'a, Message: 'a>(world: RefCell<TilemapWorld>, offset: Vector, scale: f32) -> Canvas<TilemapCanvas, Message> {
+	pub fn view<'a, Message: 'a>(world: RefCell<TilemapWorld>) -> Canvas<TilemapCanvas, Message> {
 
-		canvas(TilemapCanvas { world, offset, scale }).width(Length::Fill).height(Length::Fill)
+		canvas(TilemapCanvas { world }).width(Length::Fill).height(Length::Fill)
 	}
 
 	fn draw_layer(layer: &TilemapLayer,
