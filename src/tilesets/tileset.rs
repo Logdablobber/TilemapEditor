@@ -4,9 +4,22 @@ use tiny_skia::Pixmap;
 
 use crate::{utils::image_loader::ImageLoader};
 
+static mut NEXT_ID: u32 = 0;
+
+fn bump_id() -> u32 {
+	unsafe {
+		let res = NEXT_ID;
+
+		NEXT_ID += 1;
+
+		return res;
+	}
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Tileset {
 	pub text: String,
+	pub id: u32,
 	pub cols: u32,
 	pub rows: u32,
 	pub source: Option<Pixmap>,
@@ -25,6 +38,7 @@ impl Tileset {
 
 		Self {
 			text: source.into(),
+			id: bump_id(),
 			cols: cols,
 			rows: rows,
 			source: Some(image),
@@ -42,6 +56,7 @@ impl Tileset {
 
 		Self {
 			text: "N/A".into(),
+			id: bump_id(), 
 			cols: cols,
 			rows: rows,
 			source: Some(source),
@@ -50,6 +65,16 @@ impl Tileset {
 			tile_width: tile_width,
 			first_guid: 1 // this will get set in TileSetCollection
 		}
+	}
+
+	pub fn get_tile(&self, index: u32) -> Result<Pixmap, &'static str> {
+	
+		let x = (index % self.cols) * self.tile_width;
+		let y = (index / self.cols) * self.tile_height;
+
+		let rect = tiny_skia::IntRect::from_xywh(x as i32, y as i32, self.tile_width, self.tile_height).unwrap();
+
+		self.source.as_ref().unwrap().clone_rect(rect).ok_or("Failed to clip rect")
 	}
 
 	pub fn count(&self) -> usize {

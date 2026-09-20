@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 bitvec = "1.1.1"
 iced = { version = "0.14.0", features = ["advanced", "canvas", "image", "lazy"] }
+iced_anim = "0.3.1"
 include_assets = "1.0.0"
 rand = "0.10.2"
 rfd = "0.17.2"

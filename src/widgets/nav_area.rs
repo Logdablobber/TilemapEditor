@@ -1,4 +1,5 @@
-use iced::{Element, Point, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout::{self}, widget::tree}};
+use bitvec::view;
+use iced::{Element, Point, Rectangle, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout::{self}, widget::tree}};
 
 use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32}};
 
@@ -6,6 +7,7 @@ pub struct NavArea {
 	min_offset: Option<Vector>,
 	max_offset: Option<Vector>,
 	add_offset: Option<Vector>,
+	logical_offset: Option<Vector>,
 	child: Box<dyn Widget<Message, Theme, iced::Renderer>>,
 }
 
@@ -15,6 +17,7 @@ impl<'a> NavArea {
 			min_offset: None,
 			max_offset: None,
 			add_offset: None,
+			logical_offset: None,
 			child: child
 		}
 	}
@@ -33,6 +36,12 @@ impl<'a> NavArea {
 
 	pub fn additional_offset(mut self, offset: Vector) -> Self {
 		self.add_offset = Some(offset);
+
+		self
+	}
+
+	pub fn logical_offset(mut self, offset: Vector) -> Self {
+		self.logical_offset = Some(offset);
 
 		self
 	}
@@ -139,12 +148,18 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 		viewport: &iced::Rectangle,
 	)
 	{
+		let bounds = layout.bounds();
+
 		let state = tree.state.downcast_mut::<NavState>();
 
 		match event {
 			iced::Event::Mouse(mouse_event) => {
 				match mouse_event {
 					iced::mouse::Event::ButtonPressed(button) => {
+						if state.mouse.pos.is_none() {
+							return;
+						}
+
 						match button {
 							iced::mouse::Button::Left => {
 								state.mouse.left_down = true
@@ -174,9 +189,11 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 					}
 					iced::mouse::Event::WheelScrolled { delta } => {
 						if let iced::mouse::ScrollDelta::Lines { x: _, y } = delta{
-							if *y == 0.0 {
+							if *y == 0.0 || state.mouse.pos.is_none() {
 								return;
 							}
+
+							let mouse_pos = state.mouse.pos.unwrap();
 
 							let old_scale = state.zoom;
 
@@ -186,40 +203,70 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 							let zoom_scale_inverse = 1.0 / state.zoom;
 
 							let offset_scale = (old_scale - state.zoom) * zoom_scale_inverse;
-							state.offset += state.mouse.pos * offset_scale;
+							state.offset += mouse_pos * offset_scale;
 							state.clamp_offset();
 
 							// Note: this may cause unintended behavior when world_offset gets clamped
-							state.mouse.pos *= old_scale * zoom_scale_inverse;
+							state.mouse.pos = Some(mouse_pos * old_scale * zoom_scale_inverse);
 
 							shell.request_redraw();
 						}
 					},
 					iced::mouse::Event::CursorMoved { position } => {
-						let pos_offset = self.add_offset.unwrap_or_default();
+						if position.x < bounds.x || position.y < bounds.y ||
+							position.x >= bounds.x + bounds.width || 
+							position.y >= bounds.y + bounds.height {
 
-						let new_pos = (Vector::new(position.x, position.y) - pos_offset) / state.zoom;
+							state.mouse.pos = None;
 
-						if (state.left_drag_enabled && state.mouse.left_down) || state.mouse.middle_down {
-							let delta = new_pos - state.mouse.pos;
+							let event = iced::Event::Mouse(iced::mouse::Event::CursorLeft);
+
+							self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
+							return;
+						}
+
+						let pos_offset = self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
+
+						let new_pos = (Vector::new(position.x, position.y) - pos_offset) / state.zoom - Vector::new(bounds.x, bounds.y);
+
+						if let Some(previous_pos) = state.mouse.pos 
+							&& ((state.left_drag_enabled && state.mouse.left_down) || state.mouse.middle_down) {
+
+							let delta = new_pos - previous_pos;
 
 							state.offset += delta;
 							state.clamp_offset();
 							shell.request_redraw();
 						}
 
-						state.mouse.pos = new_pos;
+						// mouse is re-entering the bounds
+						if state.mouse.pos.is_none() {
+							let event = iced::Event::Mouse(iced::mouse::Event::CursorEntered);
+
+							self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
+						}
+
+						state.mouse.pos = Some(new_pos);
+
+						let offset_pos = new_pos - state.offset;
 
 						// run the child even with the adjusted position
 						let event = iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: Point::new(new_pos.x - state.offset.x, new_pos.y - state.offset.y) });
 
 						self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
 						return;
-					}
+					},
+					iced::mouse::Event::CursorLeft => {
+						state.mouse.pos = None;
+					},
 					_ => {}
 				}
 			},
 			_ => {}
+		}
+
+		if state.mouse.pos == None {
+			return; // if the mouse isn't inside the borders, don't pass it on
 		}
 
 		self.child.as_mut().update(&mut tree.children[0], event, layout.child(0), cursor, renderer, clipboard, shell, viewport);

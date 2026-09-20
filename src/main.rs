@@ -1,22 +1,34 @@
 use std::cell::RefCell;
+use std::cmp::{max, min};
 use std::rc::Rc;
+use std::time::Duration;
 
+use bitvec::order::Lsb0;
 use iced::advanced::{Widget, mouse};
 use iced::alignment::{Horizontal, Vertical};
 use iced::keyboard::Event::KeyReleased;
+use iced::wgpu::wgc::binding_model::CreateBindGroupError::MissingTextureUsage;
 use iced::{Background, Element, Length, Padding, Point, Rectangle, Renderer, Size, Subscription, Theme, Vector, keyboard};
 use iced::widget::{Space, column, container, float, scrollable, space, stack, text, themer};
+use iced_anim::animation::animation;
+use iced_anim::transition::Curve;
+use iced_anim::{Animated, AnimationBuilder, Easing};
 use rfd::FileDialog;
 
+use bitvec::bitvec;
+
 use include_assets::{NamedArchive, include_dir};
+use crate::Message::SetActiveTileset;
 use crate::mouse_state::MouseState;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
-use crate::tile_selection::TileSelection;
+use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap::TilemapWorld;
 use crate::utils::globals;
 use crate::utils::math::clamp_f32;
 use crate::widgets::nav_area::{NavArea, nav_area};
+use crate::widgets::panel::panel;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas, TilemapState};
+use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
 
 mod tilesets;
 mod utils;
@@ -35,36 +47,28 @@ fn main() -> iced::Result {
 		.run()
 }
 
-struct State {
-	world: Rc<RefCell<TilemapWorld>>,
-}
-
 struct Editor {
-	state: State,
+	world: Rc<RefCell<TilemapWorld>>,
 	theme: Theme,
 	sidebar_width: f32,
 	sidebar_padding: f32,
+	sidebar_open: bool,
 	sidebar_position: f32,
 	selection_state: TileSelection,
-}
-
-impl Default for State {
-	fn default() -> Self {
-		Self {
-			world: Default::default(),
-		}
-	}
+	tileset_selection: TilesetSelection
 }
 
 impl Default for Editor {
 	fn default() -> Self {
 		Self {
-			state: Default::default(),
+			world: Default::default(),
 			theme: Theme::Dark,
 			sidebar_width: 300.0,
 			sidebar_padding: 10.0,
+			sidebar_open: true,
 			sidebar_position: 0.0,
-			selection_state: TileSelection { selected_tiles: vec![62], selection_width: 1, selection_height: 1 }
+			selection_state: TileSelection { selected_tiles: vec![TileSelectionPoint {x: 0, y: 0, tile_id: 62}], },
+			tileset_selection: TilesetSelection { selected_tileset: 1, selected_tiles: vec![], tile_borders: vec![] }
 		}
 	}
 }
@@ -96,7 +100,13 @@ pub enum Message {
 	ScrollEvent(mouse::ScrollDelta),
 	MoveEvent(Point),
 	MouseEvent(mouse::Event),
-	SetTile(MapSelectionState)
+	SetTile(MapSelectionState),
+	ToggleSidebar,
+	ClearTilesetSelection,
+	SetTilesetSelection(Point<usize>, bool),
+	SetTilesetRect(Point<usize>, Point<usize>, bool),
+	SetActiveTileset(u32),
+	UpdateSelection,
 }
 
 impl Editor {
@@ -109,6 +119,9 @@ impl Editor {
 							if c == "p" && let Some(world) = load() {
 								self.load_world(world);
 							}
+							else if c == "l" {
+								self.update(Message::ToggleSidebar);
+							}
 						}
 					},
 					_ => {}
@@ -120,52 +133,182 @@ impl Editor {
 					let Some(mouse_x) = state.mouse_tile_x &&
 					let Some(mouse_y) = state.mouse_tile_y {
 					
-					self.state.world.borrow_mut().set_tiles(selected_map, selected_layer, mouse_x as u32, mouse_y as u32, &self.selection_state);
+					self.world.borrow_mut().set_tiles(selected_map, selected_layer, mouse_x, mouse_y, &self.selection_state);
 				}
-			}
+			},
+			Message::ToggleSidebar => {
+				self.toggle_sidebar();
+			},
+			Message::ClearTilesetSelection => {
+				for row in &mut self.tileset_selection.selected_tiles {
+					for i in 0..row.len() {
+						row.set(i, false);
+					}
+				}
+
+				self.update(Message::UpdateSelection);
+			},
+			Message::SetTilesetSelection(selection, value) => {
+				let rows = self.tileset_selection.selected_tiles.len();
+				if rows == 0 {
+					self.update(Message::SetActiveTileset(self.tileset_selection.selected_tileset));
+					return;
+				}
+				let cols = self.tileset_selection.selected_tiles[0].len();
+
+				if selection.x >= cols || selection.y >= rows {
+					return;
+				}
+
+				println!("Did selection! {} {}", selection.x, selection.y);
+				self.tileset_selection.selected_tiles[selection.y].set(selection.x, value);
+
+				self.update(Message::UpdateSelection);
+			},
+			Message::SetTilesetRect(start, end, value) => {
+				let rows = self.tileset_selection.selected_tiles.len();
+				if rows == 0 {
+					return;
+				}
+				let cols = self.tileset_selection.selected_tiles[0].len();
+
+				let start_x = max(min(start.x, end.x), 0);
+				let start_y = max(min(start.y, end.y), 0);
+				let end_x = min(max(start.x, end.x) + 1, cols);
+				let end_y = min(max(start.y, end.y) + 1, rows);
+
+				for y in start_y..end_y {
+					for x in start_x..end_x {
+						self.tileset_selection.selected_tiles[y].set(x, value);
+					}
+ 				}
+
+				self.update(Message::UpdateSelection);
+			},
+			Message::SetActiveTileset(id) => {
+				let tileset;
+
+				let world = self.world.clone();
+				let world = world.borrow();
+
+				tileset = world.tilesets.get_tileset_by_id(id);
+
+				if tileset.is_none() {
+					println!("Tileset with id {} does not exist", id);
+					return;				
+				}
+
+				let tileset = tileset.unwrap();
+
+				self.tileset_selection.selected_tileset = id;
+				
+				let rows = tileset.rows as usize;
+				let cols = tileset.cols as usize;
+
+				self.tileset_selection.selected_tiles = Vec::with_capacity(rows);
+
+				for _ in 0..rows {
+					let row = bitvec![u8, Lsb0; 0; cols];
+
+					self.tileset_selection.selected_tiles.push(row);
+				}
+
+				self.update(Message::UpdateSelection);
+			},
+			Message::UpdateSelection => {
+				TilesetCanvas::update_selection_borders(&mut self.tileset_selection);
+
+				let world = self.world.borrow();
+				let tileset = world.tilesets.get_tileset_by_id(self.tileset_selection.selected_tileset);
+
+				if tileset.is_none() {
+					return;
+				}
+				let tileset = tileset.unwrap();
+
+				let cols = tileset.cols as usize;
+				let rows = tileset.rows as usize;
+
+				let mut left = usize::MAX;
+				let mut top = usize::MAX;
+				let mut selection = vec![];
+
+				for y in 0..rows {
+					for x in 0..cols {
+						if !self.tileset_selection.selected_tiles[y][x] {
+							continue;
+						}
+
+						if x < left {
+							left = x;
+						}
+
+						if y < top {
+							top = y;
+						}
+
+						let tile_id = (tileset.first_guid + y * cols + x) as u32;
+
+						selection.push(TileSelectionPoint::new(x, y, tile_id));
+					}
+				}
+
+				self.selection_state.selected_tiles = selection;
+			},
 			_ => {}
 		}
     }
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
-		let tilemap_canvas = TilemapCanvas::view(self.state.world.clone(), self.selection_state.clone());
+		AnimationBuilder::new(self.sidebar_position, |sidebar_pos| {
 
-		let world_display = container(
-			nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-			.additional_offset(Vector::new(self.sidebar_position + self.sidebar_width + self.sidebar_padding * 2.0, 0.0))
-		).into();
-
-		let translation_fn: Box<dyn Fn(Rectangle, Rectangle) -> Vector> = Box::new(|bounds, viewport| self.translate_sidebar(bounds, viewport));
-
-		let side_bar = float(
-			column![
-				Space::new().height(Length::Fixed(self.sidebar_padding)),
-
+			let tilemap_canvas = TilemapCanvas::view(self.world.clone(), self.selection_state.clone());
+		
+			let world_display = 
 				container(
-						scrollable(column!["Hi", "Hi"])
-				).style(container::rounded_box)
-				.padding(Padding::new(10.0))
-				.height(Length::Fill)
-				.width(Length::Fixed(self.sidebar_width)),
+				nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+				.additional_offset(Vector::new(sidebar_pos + self.sidebar_width + self.sidebar_padding * 2.0, 0.0))
+			);
 
-				Space::new().height(Length::Fixed(self.sidebar_padding)),
-			]
-		).translate(translation_fn).into();
+			let tileset_canvas = TilesetCanvas::view(self.world.clone(), self.tileset_selection.clone());
 
-		themer(Some(self.theme.clone()),
-			stack(vec![
-			world_display,
-			side_bar
-		])).background(get_background).into()
+			let side_bar = 
+				panel(
+					column![
+						container(
+							nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+							.logical_offset(Vector::new(self.sidebar_padding, 0.0))
+						).width(Length::Fill).height(Length::Fill).clip(true)
+					].into(), 
+					Padding::new(10.0), self.sidebar_width,
+					self.sidebar_padding,
+					Vector::new(sidebar_pos + self.sidebar_padding, 0.0));
+
+			themer(Some(self.theme.clone()),
+				stack(vec![
+				world_display.into(),
+				side_bar
+			])).background(get_background).into()
+		
+		}).animates_layout(true)
+		.animation(Easing::EASE_IN_OUT.with_duration(Duration::from_millis(700))).into()
+		
     }
 
-	fn load_world(&mut self, world: TilemapWorld) {
-		self.state.world = Rc::new(RefCell::new(world));
+	fn toggle_sidebar(&mut self) {
+		self.sidebar_open = !self.sidebar_open;
+
+		if self.sidebar_open {
+			self.sidebar_position = 0.0;
+		}
+		else {
+			self.sidebar_position = -self.sidebar_width - self.sidebar_padding;
+		}
 	}
 
-	fn translate_sidebar(&self, _border: Rectangle, _viewport: Rectangle) -> Vector {
-		return Vector::new(self.sidebar_position + self.sidebar_padding, 0.0);
+	fn load_world(&mut self, world: TilemapWorld) {
+		self.world = Rc::new(RefCell::new(world));
 	}
 }
 

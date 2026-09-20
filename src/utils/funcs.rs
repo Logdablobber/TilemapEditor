@@ -2,16 +2,13 @@ use std::cell::{RefCell, RefMut};
 use std::collections::HashMap;
 use tiny_skia::Pixmap;
 
-use crate::primatives::point::Point;
 use crate::tilemap::selection_point::SelectionPoint;
-use crate::tilesets::tile_collection::TileCollection;
 use crate::tilesets::tileset_collection::TilesetCollection;
-use crate::utils::renderer::Renderer;
 
 pub struct Funcs {}
 
-impl Funcs {
-	/*pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
+/*impl Funcs {
+	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
 
 		let functions = window.global::<Functions>();	
 
@@ -430,7 +427,7 @@ impl Funcs {
 
 			layer.data.set_row_data(index as usize, item.set_id);
 		}			
-	}*/
+	}
 
 	// This will need to get updated when adding animated tiles
 	// Maybe render them seperately?
@@ -538,7 +535,7 @@ impl Funcs {
 
 	// this uses the greedy meshing bitwise algorithm to get the borders 
 	// the result will have 2 additional rows and columns as the outside edges
-	/*fn get_all_selection_borders(selection: ModelRc<ModelRc<bool>>) -> ModelRc<LineData> {
+	fn get_all_selection_borders(selection: ModelRc<ModelRc<bool>>) -> ModelRc<LineData> {
 		let mut selection_data = Self::model_to_border_vecs(selection);
 
 		let mut borders = Self::get_selection_borders(&mut selection_data[0], false); // this one should be horizontal
@@ -653,9 +650,9 @@ impl Funcs {
 		vertical.push(bitvec![u8, Lsb0; 0; height]);
 	
 		return [horizontal, vertical];
-	}*/
+	}
 	
-	/*fn load_world(archive: Rc<NamedArchive>, main_window: MainWindow, world: SerializableWorld) {
+	fn load_world(archive: Rc<NamedArchive>, main_window: MainWindow, world: SerializableWorld) {
 		let mut tilesets: Vec<TileSet> = Vec::with_capacity(world.tilesets.len());
 
 		for tileset in world.tilesets {
@@ -677,5 +674,5 @@ impl Funcs {
 
 		main_window.set_layers(ModelRc::from(Rc::new(VecModel::from(layers))));
 		main_window.set_selected_tileset_index(0);
-	}*/
-}
+	}
+}*/

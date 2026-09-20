@@ -168,22 +168,29 @@ impl<'a> TilemapCanvas {
 				for y in 0..height {
 					for x in 0..width {
 
-						let tile_id;
+						let mut tile_id = None;
 
 						if selected_layer && 
 							let Some(mouse_x) = state.selection.mouse_tile_x &&
 							let Some(mouse_y) = state.selection.mouse_tile_y &&
-							x >= mouse_x && y >= mouse_y &&
-							x < mouse_x + self.selection.selection_width &&
-							y < mouse_y + self.selection.selection_height {
+							x >= mouse_x && y >= mouse_y {
 
-							
-							tile_id = self.selection.selected_tiles[(y - mouse_y) * self.selection.selection_width + (x - mouse_x)];
-						} else {
-							tile_id = tile_layer.data[y * width + x];
+							let x1 = x - mouse_x;
+							let y1 = y - mouse_y;
+
+							for tile in &self.selection.selected_tiles {
+								if x1 == tile.x && y1 == tile.y {
+									tile_id = Some(tile.tile_id);
+									break;
+								}
+							}
+						} 
+						
+						if tile_id == None {
+							tile_id = Some(tile_layer.data[y * width + x]);
 						}
 
-						let tile = tilesets.get_tile(tile_id).unwrap();
+						let tile = tilesets.get_tile(tile_id.unwrap()).unwrap();
 
 						let tile_image = canvas::Image::new(Handle::from_rgba(tile.width(), tile.height(), tile.take()))
 														.filter_method(FilterMethod::Nearest);

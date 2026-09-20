@@ -1,4 +1,4 @@
-use tiny_skia::{Pixmap, PixmapRef};
+use tiny_skia::Pixmap;
 
 use crate::tilesets::tileset::Tileset;
 
@@ -59,6 +59,11 @@ impl TilesetCollection {
 		return Ok(&self.tilesets[index as usize]);
 	}
 
+	pub fn get_tileset_by_id(&self, id: u32) -> Option<&Tileset> {
+	
+		self.tilesets.iter().find(|x| x.id == id)
+	}
+
 	// TODO: add support for flags
 	pub fn get_tile(&self, index: u32) -> Result<Pixmap, &'static str> {
 		let tileset_data = self.get_index_first_guid(index);
@@ -75,14 +80,7 @@ impl TilesetCollection {
 
 		let tileset = &self.tilesets[i as usize];
 
-		let index = index - first_guid;
-
-		let x = (index % tileset.cols) * tileset.tile_width;
-		let y = (index / tileset.cols) * tileset.tile_height;
-
-		let rect = tiny_skia::IntRect::from_xywh(x as i32, y as i32, tileset.tile_width, tileset.tile_height).unwrap();
-
-		tileset.source.as_ref().unwrap().clone_rect(rect).ok_or("Failed to clip rect")
+		return tileset.get_tile(index - first_guid)
 	}
 
 	pub fn get_width(&self) -> u32 {

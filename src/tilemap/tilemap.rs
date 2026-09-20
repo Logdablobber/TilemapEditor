@@ -69,7 +69,7 @@ impl TilemapWorld {
 		}
 	}
 
-	pub fn set_tiles(&mut self, map_id: u32, layer_id: u32, x: u32, y: u32, tiles: &TileSelection) {
+	pub fn set_tiles(&mut self, map_id: u32, layer_id: u32, x: usize, y: usize, tiles: &TileSelection) {
 	
 		let map = self.get_map_mut(map_id);
 
@@ -79,6 +79,7 @@ impl TilemapWorld {
 
 		let map = map.unwrap();
 		let width = map.width;
+		let height = map.height;
 
 		let layer = map.get_layer_mut(layer_id);
 		
@@ -89,16 +90,18 @@ impl TilemapWorld {
 		let layer = layer.unwrap();
 
 		if let TilemapLayer::TileLayer(tile_layer) = layer {
-		
-			for i in 0..tiles.selection_height {
-				for j in 0..tiles.selection_height {
-					let layer_index = ((y as usize) + i) * width + (x as usize) + j;
-					let tile_index = i * tiles.selection_width + j;
+			for tile in &tiles.selected_tiles {
+				let x1 = tile.x + x;
+				let y1 = tile.y + y;
 
-					tile_layer.set_tile(layer_index, tiles.selected_tiles[tile_index]);
+				if x1 >= width || y1 >= height {
+					continue;
 				}
-			} 
-			
+
+				let index = y1 * width + x1;
+				
+				tile_layer.set_tile(index, tile.tile_id);
+			}
 		}
 	}
 }
