@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::image::Handle, futures::future::Map, mouse, widget::{Canvas, canvas, image::FilterMethod}};
+use iced::{Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{Canvas, canvas, image::FilterMethod}};
 
 use crate::{Message, tile_selection::TileSelection, tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection} ;
 
@@ -10,7 +10,194 @@ pub struct TilemapCanvas {
 	selection: TileSelection
 }
 
-impl<'a> canvas::Program<Message> for TilemapCanvas {
+impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
+	fn size(&self) -> Size<Length> {
+		return Size::new(Length::Fill, Length::Fill)
+	}
+
+	fn tag(&self) -> iced::advanced::widget::tree::Tag {
+		struct Marker;
+		return widget::tree::Tag::of::<Marker>();
+	}
+
+	fn state(&self) -> widget::tree::State {
+		widget::tree::State::new(TilemapState::default())
+	}
+
+	fn layout(
+		&mut self,
+		_tree: &mut iced::advanced::widget::Tree,
+		_renderer: &iced::Renderer,
+		limits: &iced::advanced::layout::Limits,
+	) -> iced::advanced::layout::Node {
+		
+		let world = self.world.borrow();
+
+		let size = world.get_size();
+
+		return layout::atomic(limits, Length::Fixed(size.width), Length::Fixed(size.height));
+	}
+
+	fn draw(
+		&self,
+		tree: &iced::advanced::widget::Tree,
+		renderer: &mut iced::Renderer,
+		theme: &Theme,
+		_style: &iced::advanced::renderer::Style,
+		layout: iced::advanced::Layout<'_>,
+		_cursor: iced::advanced::mouse::Cursor,
+		viewport: &Rectangle,
+	) {
+		let state = tree.state.downcast_ref::<TilemapState>();
+		let bounds = layout.bounds();
+
+		let viewport = *viewport - Vector::new(bounds.x, bounds.y);
+
+		renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+
+			renderer.with_layer(viewport, |renderer| {
+				for map in &self.world.borrow().tilemaps {
+				
+					let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+					frame.translate(Vector::new(map.x as f32, map.y as f32));
+
+					let selected;
+					
+					if let Some(selected_map) = state.selection.selected_map && selected_map == map.id &&
+						state.selection.mouse_tile_x.is_some() {
+						selected = true
+					} else { selected = false; }
+
+					frame.fill_rectangle(Point::ORIGIN, Size::new((map.width * map.tile_width) as f32, (map.height * map.tile_height) as f32), theme.extended_palette().background.weak.color);
+
+					renderer.draw_geometry(frame.into_geometry());
+
+					for layer in &map.layers {
+
+						renderer.with_layer(viewport, |renderer| {
+
+							let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+							self.draw_layer(state,
+											&self.world.borrow().tilesets, 
+											layer, 
+											map.width, 
+											map.height, 
+											map.tile_width as f32, 
+											map.tile_height as f32, 
+											selected,
+											&mut frame);
+
+							renderer.draw_geometry(frame.into_geometry());
+						});
+					}
+				}
+			});
+		});
+	}
+
+	fn update(
+		&mut self,
+		tree: &mut widget::Tree,
+		event: &iced::Event,
+		_layout: layout::Layout<'_>,
+		_cursor: iced::advanced::mouse::Cursor,
+		_renderer: &iced::Renderer,
+		_clipboard: &mut dyn iced::advanced::Clipboard,
+		shell: &mut iced::advanced::Shell<'_, Message>,
+		_viewport: &Rectangle,
+	)
+	{
+		let state = tree.state.downcast_mut::<TilemapState>();
+
+		match event {
+			iced::Event::Mouse(mouse_event) => {
+				match mouse_event {
+					iced::mouse::Event::ButtonPressed(button) => {
+						match button {
+							iced::mouse::Button::Left => {
+								state.left_down = true;
+								shell.publish(Message::SetTile(state.selection.clone()));
+								return;
+							},
+							_ => {}
+						}
+					},
+					iced::mouse::Event::ButtonReleased(button) => {
+						match button {
+							iced::mouse::Button::Left => {
+								state.left_down = false;
+								return;
+							},
+							_ => {}
+						}
+					}
+					iced::mouse::Event::CursorMoved { position } => {
+						if let Some(selected_map) = state.selection.selected_map {
+							let world = self.world.borrow();
+
+							let map = world.get_map(selected_map);
+
+							if map.is_none() {
+								return;
+							}
+
+							let map = map.unwrap();
+
+							let position = *position - Point::new(map.x as f32, map.y as f32);
+
+							if position.x < 0.0 || position.y < 0.0 {
+								state.selection.mouse_tile_x = None;
+								state.selection.mouse_tile_y = None;
+								shell.request_redraw();
+								return;
+							}
+
+							let position = Vector::new(position.x as usize / map.tile_width, position.y as usize / map.tile_width);
+
+							if position.x >= map.width ||
+								position.y >= map.height {
+								state.selection.mouse_tile_x = None;
+								state.selection.mouse_tile_y = None;	
+								shell.request_redraw();
+								return;
+							}
+
+							if let Some(previous_x) = state.selection.mouse_tile_x &&
+								let Some(previous_y) = state.selection.mouse_tile_y &&
+								position.x == previous_x &&
+								position.y == previous_y {
+								return;
+							}
+
+							state.selection.mouse_tile_x = Some(position.x);
+							state.selection.mouse_tile_y = Some(position.y);
+
+							if state.left_down {
+								shell.publish(Message::SetTile(state.selection.clone()));
+								return;
+							}
+
+							shell.request_redraw();
+							return;
+						}
+					},
+					mouse::Event::CursorLeft => {
+					
+						state.selection.mouse_tile_x = None;
+						state.selection.mouse_tile_y = None;
+						shell.request_redraw();
+					},
+					_ => {}
+				}
+			},
+			_ => {}
+		}
+	}
+}
+
+/*impl<'a> canvas::Program<Message> for TilemapCanvas {
 	type State = TilemapState;
 
 	fn draw(
@@ -137,14 +324,14 @@ impl<'a> canvas::Program<Message> for TilemapCanvas {
 
 		None
 	}
-}
+}*/
 
 impl<'a> TilemapCanvas {
-	pub fn view(world: Rc<RefCell<TilemapWorld>>, selection: TileSelection) -> Canvas<TilemapCanvas, Message> {
+	pub fn view(world: Rc<RefCell<TilemapWorld>>, selection: TileSelection) -> TilemapCanvas {
 
-		canvas(TilemapCanvas { 
+		TilemapCanvas { 
 			world: world, 
-			selection: selection }).width(Length::Fill).height(Length::Fill)
+			selection: selection }
 	}
 
 	fn draw_layer(&self,

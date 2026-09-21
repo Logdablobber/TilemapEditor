@@ -152,6 +152,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 
 		let state = tree.state.downcast_mut::<NavState>();
 
+		let bounds = bounds + (self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default()) / state.zoom;
+
 		match event {
 			iced::Event::Mouse(mouse_event) => {
 				match mouse_event {
@@ -213,21 +215,23 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 						}
 					},
 					iced::mouse::Event::CursorMoved { position } => {
-						if position.x < bounds.x || position.y < bounds.y ||
+
+						if position.x  < bounds.x || position.y < bounds.y ||
 							position.x >= bounds.x + bounds.width || 
 							position.y >= bounds.y + bounds.height {
 
+							if state.mouse.pos.is_some() {
+
+								let event = iced::Event::Mouse(iced::mouse::Event::CursorLeft);
+
+								self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
+							}
+
 							state.mouse.pos = None;
-
-							let event = iced::Event::Mouse(iced::mouse::Event::CursorLeft);
-
-							self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
 							return;
 						}
 
-						let pos_offset = self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
-
-						let new_pos = (Vector::new(position.x, position.y) - pos_offset) / state.zoom - Vector::new(bounds.x, bounds.y);
+						let new_pos = Vector::new(position.x, position.y) / state.zoom - Vector::new(bounds.x, bounds.y);
 
 						if let Some(previous_pos) = state.mouse.pos 
 							&& ((state.left_drag_enabled && state.mouse.left_down) || state.mouse.middle_down) {
@@ -247,8 +251,6 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 						}
 
 						state.mouse.pos = Some(new_pos);
-
-						let offset_pos = new_pos - state.offset;
 
 						// run the child even with the adjusted position
 						let event = iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: Point::new(new_pos.x - state.offset.x, new_pos.y - state.offset.y) });

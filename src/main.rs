@@ -102,8 +102,9 @@ pub enum Message {
 	MouseEvent(mouse::Event),
 	SetTile(MapSelectionState),
 	ToggleSidebar,
-	ClearTilesetSelection,
+	ClearTilesetSelection(bool),
 	SetTilesetSelection(Point<usize>, bool),
+	ToggleTilesetSelection(Point<usize>),
 	SetTilesetRect(Point<usize>, Point<usize>, bool),
 	SetActiveTileset(u32),
 	UpdateSelection,
@@ -139,20 +140,34 @@ impl Editor {
 			Message::ToggleSidebar => {
 				self.toggle_sidebar();
 			},
-			Message::ClearTilesetSelection => {
+			Message::ClearTilesetSelection(suppress_update) => {
 				for row in &mut self.tileset_selection.selected_tiles {
 					for i in 0..row.len() {
 						row.set(i, false);
 					}
 				}
+				
+				if suppress_update {
+					return;
+				}
 
 				self.update(Message::UpdateSelection);
 			},
 			Message::SetTilesetSelection(selection, value) => {
-				let rows = self.tileset_selection.selected_tiles.len();
+
+				self.update(Message::ClearTilesetSelection(true));
+
+				let mut rows = self.tileset_selection.selected_tiles.len();
 				if rows == 0 {
+					// if the map is empty, try reinitalizing it
 					self.update(Message::SetActiveTileset(self.tileset_selection.selected_tileset));
-					return;
+
+					rows = self.tileset_selection.selected_tiles.len();
+
+					// if it's still empty, then fuck off
+					if rows == 0 {
+						return;
+					}
 				}
 				let cols = self.tileset_selection.selected_tiles[0].len();
 
@@ -160,16 +175,50 @@ impl Editor {
 					return;
 				}
 
-				println!("Did selection! {} {}", selection.x, selection.y);
 				self.tileset_selection.selected_tiles[selection.y].set(selection.x, value);
 
 				self.update(Message::UpdateSelection);
 			},
-			Message::SetTilesetRect(start, end, value) => {
-				let rows = self.tileset_selection.selected_tiles.len();
+			Message::ToggleTilesetSelection(selection) => {
+
+				let mut rows = self.tileset_selection.selected_tiles.len();
 				if rows == 0 {
+					// if the map is empty, try reinitalizing it
+					self.update(Message::SetActiveTileset(self.tileset_selection.selected_tileset));
+
+					rows = self.tileset_selection.selected_tiles.len();
+
+					// if it's still empty, then fuck off
+					if rows == 0 {
+						return;
+					}
+				}
+				let cols = self.tileset_selection.selected_tiles[0].len();
+
+				if selection.x >= cols || selection.y >= rows {
 					return;
 				}
+
+				let value = self.tileset_selection.selected_tiles[selection.y][selection.x];
+				self.tileset_selection.selected_tiles[selection.y].set(selection.x, !value);
+
+				self.update(Message::UpdateSelection);
+			},
+			Message::SetTilesetRect(start, end, value) => {
+
+				let mut rows = self.tileset_selection.selected_tiles.len();
+				if rows == 0 {
+					// if the map is empty, try reinitalizing it
+					self.update(Message::SetActiveTileset(self.tileset_selection.selected_tileset));
+
+					rows = self.tileset_selection.selected_tiles.len();
+
+					// if it's still empty, then fuck off
+					if rows == 0 {
+						return;
+					}
+				}
+
 				let cols = self.tileset_selection.selected_tiles[0].len();
 
 				let start_x = max(min(start.x, end.x), 0);
@@ -252,6 +301,14 @@ impl Editor {
 						selection.push(TileSelectionPoint::new(x, y, tile_id));
 					}
 				}
+
+				selection = selection.iter().map(|pt| {
+					TileSelectionPoint {
+						x: pt.x - left,
+						y: pt.y - top,
+						tile_id: pt.tile_id
+					}
+				}).collect();
 
 				self.selection_state.selected_tiles = selection;
 			},

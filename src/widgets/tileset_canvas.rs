@@ -1,10 +1,10 @@
-use std::{cell::RefCell, ops::{BitAndAssign, BitOr, Not}, rc::Rc};
+use std::{cell::RefCell, cmp::{max, min}, ops::{BitAndAssign, BitOr, Not}, rc::Rc};
 
 
 use bitvec::{bitvec, order::Lsb0, vec::BitVec};
-use iced::{Event, Length, Point, Rectangle, Size, Theme, advanced::Renderer, keyboard::{self, Key, Modifiers, key::Named::Control}, mouse, widget::{Canvas, canvas, image::{FilterMethod, Handle}}};
+use iced::{Event, Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer, Widget, graphics::geometry::Renderer as _, layout, widget}, keyboard, mouse, widget::{Canvas, canvas, image::{FilterMethod, Handle}}};
 
-use crate::{Message, primatives::line::Line, tilemap::tilemap::TilemapWorld, tilesets::tileset_collection::TilesetCollection};
+use crate::{Message, primatives::line::Line, tilemap::tilemap::TilemapWorld};
 
 pub struct TilesetCanvas {
 	world: Rc<RefCell<TilemapWorld>>,
@@ -13,8 +13,6 @@ pub struct TilesetCanvas {
 
 pub struct TilesetState {
 	selected_tileset: u32,
-	selected_tiles: Vec<BitVec<u8>>,
-	tile_borders: Vec<Line>,
 	left_down: bool,
 	control_down: bool,
 	mouse_tile_x: Option<u32>,
@@ -35,8 +33,6 @@ impl Default for TilesetState {
 	fn default() -> Self {
 		Self {
 			selected_tileset: 1,
-			selected_tiles: Default::default(),
-			tile_borders: Default::default(),
 			left_down: Default::default(),
 			control_down: Default::default(),
 			mouse_tile_x: Default::default(),
@@ -47,66 +43,145 @@ impl Default for TilesetState {
 	}
 }
 
-impl<'a> canvas::Program<Message> for TilesetCanvas {
-	type State = TilesetState;
+impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
+
+	fn tag(&self) -> iced::advanced::widget::tree::Tag {
+		struct Marker;
+		return widget::tree::Tag::of::<Marker>();
+	}
+
+	fn state(&self) -> widget::tree::State {
+		return widget::tree::State::new(TilesetState::default());
+	}
+
+	fn size(&self) -> Size<Length> {
+		return Size::new(Length::Fill, Length::Fill);
+	}
+
+	fn layout(
+		&mut self,
+		_tree: &mut iced::advanced::widget::Tree,
+		_renderer: &iced::Renderer,
+		limits: &iced::advanced::layout::Limits,
+	) -> iced::advanced::layout::Node {
+		
+		let world = self.world.borrow();
+
+		let tileset = world.tilesets.get_tileset_by_id(self.selection.selected_tileset);
+
+		if tileset.is_none() {
+			return layout::Node::default();
+		}
+
+		let tileset = tileset.unwrap();
+
+		let width = (tileset.cols * tileset.tile_width) as f32;
+		let height = (tileset.rows * tileset.tile_height) as f32;
+
+		let size = Size::new(width, height);
+
+		return layout::atomic(limits, Length::Fixed(size.width), Length::Fixed(size.height));
+	}
 
 	fn draw(
 		&self,
-		state: &Self::State,
-		renderer: &iced::Renderer,
+		tree: &iced::advanced::widget::Tree,
+		renderer: &mut iced::Renderer,
 		theme: &Theme,
-		bounds: iced::Rectangle,
+		_style: &iced::advanced::renderer::Style,
+		layout: iced::advanced::Layout<'_>,
 		_cursor: iced::advanced::mouse::Cursor,
-	) -> Vec<canvas::Geometry<iced::Renderer>> {
+		viewport: &Rectangle,
+	) {
+		let state = tree.state.downcast_ref::<TilesetState>();
+		let bounds = layout.bounds();
 
 		let world = self.world.borrow();
 		
 		let tileset = world.tilesets.get_tileset_by_id(state.selected_tileset);
 
 		if tileset.is_none() {
-			return vec![];
+			return;
 		}
 
 		let tileset = tileset.unwrap();
 
-		let mut frame = canvas::Frame::new(renderer, bounds.size());
-
 		let tile_size = Size::new(tileset.tile_width as f32, tileset.tile_height as f32);
 
-		for y in 0..tileset.rows {
-			for x in 0..tileset.cols {
-			
-				let index = y * tileset.cols + x;
+		let viewport = *viewport - Vector::new(bounds.x, bounds.y);
 
-				let tile = tileset.get_tile(index).unwrap();
+		renderer.with_translation(Vector::new(bounds.x, bounds.y), 
+			|renderer| {
+			renderer.with_layer(viewport, |renderer| {
 
-				let tile_image = canvas::Image::new(Handle::from_rgba(tile.width(), tile.height(), tile.take()))
-											.filter_method(FilterMethod::Nearest);
+				let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-				let pos = iced::Point::new(x as f32 * tile_size.width, y as f32 * tile_size.height);
+				for y in 0..tileset.rows {
+					for x in 0..tileset.cols {
+					
+						let index = y * tileset.cols + x;
 
-				frame.draw_image(Rectangle::new(pos, tile_size), tile_image);
-			}
-		}
+						let tile = tileset.get_tile(index).unwrap();
 
-		for line in &self.selection.tile_borders {
-			let path = canvas::Path::line(Point::new((line.start.x - 1.0) * tile_size.width, (line.start.y - 1.0) * tile_size.height), 
-												Point::new((line.end.x - 1.0) * tile_size.width, (line.end.y - 1.0) * tile_size.height));
+						let tile_image = canvas::Image::new(Handle::from_rgba(tile.width(), tile.height(), tile.take()))
+													.filter_method(FilterMethod::Nearest);
 
-			frame.stroke(&path, canvas::Stroke::default().with_color(theme.palette().primary).with_width(1.0));
-		}
+						let pos = iced::Point::new(x as f32 * tile_size.width, y as f32 * tile_size.height);
 
-		vec![frame.into_geometry()]
+						frame.draw_image(Rectangle::new(pos, tile_size), tile_image);
+					}
+				}
+
+				renderer.draw_geometry(frame.into_geometry());
+			});
+
+			renderer.with_layer(viewport, |renderer| {
+
+				let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+				for line in &self.selection.tile_borders {
+					let path = canvas::Path::line(Point::new((line.start.x - 1.0) * tile_size.width, (line.start.y - 1.0) * tile_size.height), 
+														Point::new((line.end.x - 1.0) * tile_size.width, (line.end.y - 1.0) * tile_size.height));
+
+					frame.stroke(&path, canvas::Stroke::default().with_color(theme.palette().primary).with_width(1.5));
+				}
+
+				if let Some(pressed_x) = state.pressed_tile_x &&
+					let Some(pressed_y) = state.pressed_tile_y &&
+					let Some(mouse_x) = state.mouse_tile_x &&
+					let Some(mouse_y) = state.mouse_tile_y &&
+					(mouse_x != pressed_x || mouse_y != pressed_y) {
+					
+					let start_x = max(min(mouse_x, pressed_x), 0);
+					let start_y = max(min(mouse_y, pressed_y), 0);
+					let width = min(mouse_x.abs_diff(pressed_x) + 1, tileset.cols - start_x) as f32;
+					let height = min(mouse_y.abs_diff(pressed_y) + 1, tileset.rows - start_y) as f32;
+
+					frame.stroke_rectangle(Point::new(start_x as f32 * tile_size.width, start_y as f32 * tile_size.height), 
+											Size::new(width * tile_size.width, height * tile_size.height), 
+											canvas::Stroke::default().with_color(theme.palette().primary).with_width(1.0));
+				}
+
+
+				renderer.draw_geometry(frame.into_geometry());
+			});
+		});
 	}
 
 	fn update(
-		&self,
-		state: &mut Self::State,
-		event: &iced::Event,
-		_bounds: Rectangle,
+		&mut self,
+		tree: &mut widget::Tree,
+		event: &Event,
+		_layout: layout::Layout<'_>,
 		_cursor: iced::advanced::mouse::Cursor,
-	) -> Option<canvas::Action<Message>>
+		_renderer: &iced::Renderer,
+		_clipboard: &mut dyn iced::advanced::Clipboard,
+		shell: &mut iced::advanced::Shell<'_, Message>,
+		_viewport: &Rectangle,
+	)
 	{
+		let state = tree.state.downcast_mut::<TilesetState>();
+
 		match event {
 			Event::Mouse(mouse_event) => {
 				match mouse_event {
@@ -129,14 +204,30 @@ impl<'a> canvas::Program<Message> for TilesetCanvas {
 									let Some(pressed_y) = state.pressed_tile_y && 
 									let Some(mouse_x) = state.mouse_tile_x &&
 									let Some(mouse_y) = state.mouse_tile_y {
+
+									state.pressed_tile_x = None;
+									state.pressed_tile_y = None;
 									
 									if pressed_x == mouse_x && pressed_y == mouse_y {
-										println!("Set selection! {} {}", mouse_x, mouse_y);
-										return Some(canvas::Action::publish(Message::SetTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize), true)));
+										if state.control_down {
+											shell.publish(Message::ToggleTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize)));
+											return;
+										}
+										shell.publish(Message::SetTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize), true));	
+										return;
 									}
+
+									if !state.control_down {
+										// suppress update
+										shell.publish(Message::ClearTilesetSelection(true));
+									}
+
+									shell.publish(Message::SetTilesetRect(Point::new(pressed_x as usize, pressed_y as usize), Point::new(mouse_x as usize, mouse_y as usize), true));
+									return;
 								}
 
-								return None;
+								state.pressed_tile_x = None;
+								state.pressed_tile_y = None;
 							},
 							_ => {}
 						}
@@ -150,7 +241,7 @@ impl<'a> canvas::Program<Message> for TilesetCanvas {
 							state.mouse_tile_y = None;
 							state.pressed_tile_x = None;
 							state.pressed_tile_y = None;
-							return None;
+							return;
 						}
 
 						let tileset = tileset.unwrap();
@@ -162,17 +253,17 @@ impl<'a> canvas::Program<Message> for TilesetCanvas {
 							let Some(tile_y) = state.mouse_tile_y &&
 							mouse_x == tile_x &&
 							mouse_y == tile_y {
-							return None;
+							return;
 						}
 
 						state.mouse_tile_x = Some(mouse_x);
 						state.mouse_tile_y = Some(mouse_y);
 
 						if !state.left_down {
-							return None;
+							return;
 						}
 
-						return Some(canvas::Action::request_redraw());
+						shell.request_redraw();
 					}
 					_ => {}
 				}
@@ -187,17 +278,14 @@ impl<'a> canvas::Program<Message> for TilesetCanvas {
 			}
 			_ => {}
 		}
-
-		None
 	}
-
 }
 
 impl<'a> TilesetCanvas {
 
-	pub fn view(world: Rc<RefCell<TilemapWorld>>, selection: TilesetSelection) -> Canvas<TilesetCanvas, Message> {
+	pub fn view(world: Rc<RefCell<TilemapWorld>>, selection: TilesetSelection) -> TilesetCanvas {
 	
-		canvas(TilesetCanvas {world, selection}).width(Length::Fill).height(Length::Fill)
+		TilesetCanvas {world, selection}
 	}
 
 	// looking back on this older code, I'm not sure why I commented it
