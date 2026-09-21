@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use iced::{Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{Canvas, canvas, image::FilterMethod}};
+use iced::{Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend}, image::Handle, layout, widget}, mouse, widget::{Canvas, canvas, image::FilterMethod}};
 
 use crate::{Message, tile_selection::TileSelection, tilemap::tilemap::{Tilemap, TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection} ;
 
@@ -28,14 +28,12 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 		&mut self,
 		_tree: &mut iced::advanced::widget::Tree,
 		_renderer: &iced::Renderer,
-		limits: &iced::advanced::layout::Limits,
+		_limits: &iced::advanced::layout::Limits,
 	) -> iced::advanced::layout::Node {
 		
 		let world = self.world.borrow();
 
-		let size = world.get_size();
-
-		return layout::atomic(limits, Length::Fixed(size.width), Length::Fixed(size.height));
+		return layout::Node::new(world.get_size());
 	}
 
 	fn draw(
@@ -145,7 +143,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 							let map = map.unwrap();
 
-							let position = *position - Point::new(map.x as f32, map.y as f32);
+							let position = *position - Vector::new(map.x as f32, map.y as f32);
 
 							if position.x < 0.0 || position.y < 0.0 {
 								state.selection.mouse_tile_x = None;

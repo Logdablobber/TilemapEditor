@@ -64,6 +64,14 @@ impl TilesetCollection {
 		self.tilesets.iter().find(|x| x.id == id)
 	}
 
+	pub fn get_tileset_name_by_id(&self, id: u32) -> Option<String> {
+		self.tilesets.iter().find(|x| x.id == id).map(|x| x.text.clone())
+	}	
+
+	pub fn get_tileset_by_name(&self, name: String) -> Option<&Tileset> {
+		self.tilesets.iter().find(|x| x.text == name)
+	}
+
 	// TODO: add support for flags
 	pub fn get_tile(&self, index: u32) -> Result<Pixmap, &'static str> {
 		let tileset_data = self.get_index_first_guid(index);
@@ -81,6 +89,15 @@ impl TilesetCollection {
 		let tileset = &self.tilesets[i as usize];
 
 		return tileset.get_tile(index - first_guid)
+	}
+
+	pub fn get_tilesets(&self) -> Vec<&Tileset> {
+	
+		return self.tilesets.iter().collect();
+	}
+
+	pub fn get_tileset_names(&self) -> Vec<String> {
+		return self.tilesets.iter().map(|x| x.text.clone()).collect();
 	}
 
 	pub fn get_width(&self) -> u32 {

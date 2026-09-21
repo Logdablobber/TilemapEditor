@@ -1,4 +1,4 @@
-use iced::{Element, Length, Padding, Rectangle, Vector, mouse, widget::{Space, column, container, float, mouse_area}};
+use iced::{Element, Length, Padding, Rectangle, Vector, mouse, widget::{Space, column, container, float, mouse_area, row}};
 
 use crate::Message;
 
@@ -6,15 +6,15 @@ pub fn panel<'a> (child: Element<'a, Message, iced::theme::Theme, iced::Renderer
 											padding: Padding,
 											width: f32,
 											vertical_padding: f32,
-											offset: Vector) -> Element<'a, Message, iced::theme::Theme, iced::Renderer>  {
-	
-	let translation_fn = Box::new(move |_: Rectangle, _: Rectangle| offset);
+											horizontal_offset: f32) -> Element<'a, Message, iced::theme::Theme, iced::Renderer>  {
 
-	float(
+
+	row![
+		Space::new().width(horizontal_offset),
 		column![
 			Space::new().height(vertical_padding),
 
-			mouse_area(container(child).width(Length::Fixed(width)).height(Length::Fill).style(container::rounded_box).padding(padding))
+			mouse_area(container(child).width(Length::Fixed(width)).height(Length::Fill).style(container::rounded_box).padding(padding).clip(true))
 				.on_scroll(Message::ScrollEvent)
 				.on_press(Message::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Left)))
 				.on_release(Message::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Left)))
@@ -28,6 +28,5 @@ pub fn panel<'a> (child: Element<'a, Message, iced::theme::Theme, iced::Renderer
 
 			Space::new().height(vertical_padding)
 		]
-
-	).translate(translation_fn).into()
+	].into()
 }

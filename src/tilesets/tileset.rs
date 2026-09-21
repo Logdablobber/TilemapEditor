@@ -16,7 +16,7 @@ fn bump_id() -> u32 {
 	}
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Tileset {
 	pub text: String,
 	pub id: u32,
@@ -79,5 +79,11 @@ impl Tileset {
 
 	pub fn count(&self) -> usize {
 		(self.cols * self.rows) as usize
+	}
+}
+
+impl std::fmt::Display for Tileset {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str(&self.text)
 	}
 }

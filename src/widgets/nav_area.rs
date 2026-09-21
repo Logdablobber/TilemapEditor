@@ -1,5 +1,5 @@
 use bitvec::view;
-use iced::{Element, Point, Rectangle, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout::{self}, widget::tree}};
+use iced::{Element, Point, Rectangle, Size, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout::{self}, widget::tree}, widget::text::base};
 
 use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32}};
 
@@ -77,24 +77,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 		limits: &iced::advanced::layout::Limits,
 	) -> iced::advanced::layout::Node {
 
-		let state = tree.state.downcast_ref::<NavState>();
-
-		let offset;
-
-		if let Some(additional_offset) = self.add_offset {
-			offset = Point::new(state.offset.x, state.offset.y) + additional_offset;
-		}
-		else {
-			offset = Point::new(state.offset.x, state.offset.y);
-		}
-
-		let zoom = state.zoom;
-
         let node = self.child.as_mut().layout(tree, renderer, limits);
 
-		let size = node.size() * zoom;
-
-		layout::Node::with_children(size, vec![layout::Node::new(size).move_to(offset)])
+		layout::Node::with_children(limits.max(), vec![node])
 	}
 
 	fn draw(
@@ -109,29 +94,26 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 	) {
 		let state = tree.state.downcast_ref::<NavState>();
 
-		let base_translation;
-		if let Some(additonal_offset) = self.add_offset {
-			base_translation = Transformation::translate(
-			additonal_offset.x, 
-			additonal_offset.y);
-		}
-		else {
-			base_translation = Transformation::default();
-		}
+		let offset = self.add_offset.unwrap_or_default();
+
+		let base_translation = Transformation::translate(offset.x, offset.y);
 
 		let transformation = 
-				base_translation *
-				Transformation::scale(state.zoom) *
-				Transformation::translate(
-				state.offset.x, 
-				state.offset.y
-				);
+				base_translation
+				* Transformation::scale(state.zoom)
+				* Transformation::translate(state.offset.x, state.offset.y);
 
 		let inverse = transformation.inverse();
 
-		renderer.with_layer(*viewport, |renderer| {
+		let child_bounds = layout.children().next().unwrap().bounds();
+		let child_pos = Point::new(child_bounds.x / state.zoom, child_bounds.y / state.zoom);
+
+		let child_node = layout::Node::new(child_bounds.size()).move_to(child_pos);
+		let child_layout = layout::Layout::new(&child_node);
+
+		renderer.with_layer(*viewport, |renderer|{
 			renderer.with_transformation(transformation, |renderer| {
-				self.child.draw(&tree.children[0], renderer, theme, style, layout, cursor * inverse, &(*viewport * inverse));
+				self.child.draw(&tree.children[0], renderer, theme, style, child_layout, cursor * inverse, &(*viewport * inverse));
 			});
 		});
 	}
@@ -146,13 +128,16 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 		clipboard: &mut dyn iced::advanced::Clipboard,
 		shell: &mut iced::advanced::Shell<'_, Message>,
 		viewport: &iced::Rectangle,
-	)
-	{
+	){
 		let bounds = layout.bounds();
 
 		let state = tree.state.downcast_mut::<NavState>();
 
-		let bounds = bounds + (self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default()) / state.zoom;
+		if bounds.x != 0.0 {
+			//println!("{} {} {} {}", bounds.x, bounds.y, bounds.width, bounds.height);
+		}
+
+		let bounds = bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
 
 		match event {
 			iced::Event::Mouse(mouse_event) => {
@@ -209,14 +194,17 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 							state.clamp_offset();
 
 							// Note: this may cause unintended behavior when world_offset gets clamped
-							state.mouse.pos = Some(mouse_pos * old_scale * zoom_scale_inverse);
+							let unscaled_mouse_pos = cursor.position_in(*viewport).unwrap() - Vector::new(bounds.x, bounds.y);
+
+							state.mouse.pos = Some(Vector::new(unscaled_mouse_pos.x, unscaled_mouse_pos.y) * zoom_scale_inverse);
 
 							shell.request_redraw();
 						}
 					},
 					iced::mouse::Event::CursorMoved { position } => {
 
-						if position.x  < bounds.x || position.y < bounds.y ||
+
+						if position.x < bounds.x || position.y < bounds.y ||
 							position.x >= bounds.x + bounds.width || 
 							position.y >= bounds.y + bounds.height {
 
@@ -231,7 +219,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 							return;
 						}
 
-						let new_pos = Vector::new(position.x, position.y) / state.zoom - Vector::new(bounds.x, bounds.y);
+						let new_pos = (Vector::new(position.x, position.y) - Vector::new(bounds.x, bounds.y)) / state.zoom;
 
 						if let Some(previous_pos) = state.mouse.pos 
 							&& ((state.left_drag_enabled && state.mouse.left_down) || state.mouse.middle_down) {

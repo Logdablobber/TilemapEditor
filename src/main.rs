@@ -23,12 +23,14 @@ use crate::mouse_state::MouseState;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap::TilemapWorld;
+use crate::tilesets::tileset::Tileset;
 use crate::utils::globals;
 use crate::utils::math::clamp_f32;
 use crate::widgets::nav_area::{NavArea, nav_area};
 use crate::widgets::panel::panel;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas, TilemapState};
 use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
+use crate::widgets::tileset_selector;
 
 mod tilesets;
 mod utils;
@@ -53,7 +55,6 @@ struct Editor {
 	sidebar_width: f32,
 	sidebar_padding: f32,
 	sidebar_open: bool,
-	sidebar_position: f32,
 	selection_state: TileSelection,
 	tileset_selection: TilesetSelection
 }
@@ -64,9 +65,8 @@ impl Default for Editor {
 			world: Default::default(),
 			theme: Theme::Dark,
 			sidebar_width: 300.0,
-			sidebar_padding: 10.0,
+			sidebar_padding: 0.0,
 			sidebar_open: true,
-			sidebar_position: 0.0,
 			selection_state: TileSelection { selected_tiles: vec![TileSelectionPoint {x: 0, y: 0, tile_id: 62}], },
 			tileset_selection: TilesetSelection { selected_tileset: 1, selected_tiles: vec![], tile_borders: vec![] }
 		}
@@ -107,6 +107,7 @@ pub enum Message {
 	ToggleTilesetSelection(Point<usize>),
 	SetTilesetRect(Point<usize>, Point<usize>, bool),
 	SetActiveTileset(u32),
+	SetActiveTilesetName(String),
 	UpdateSelection,
 }
 
@@ -235,12 +236,10 @@ impl Editor {
 				self.update(Message::UpdateSelection);
 			},
 			Message::SetActiveTileset(id) => {
-				let tileset;
-
 				let world = self.world.clone();
 				let world = world.borrow();
 
-				tileset = world.tilesets.get_tileset_by_id(id);
+				let tileset = world.tilesets.get_tileset_by_id(id);
 
 				if tileset.is_none() {
 					println!("Tileset with id {} does not exist", id);
@@ -263,6 +262,16 @@ impl Editor {
 				}
 
 				self.update(Message::UpdateSelection);
+			},
+			Message::SetActiveTilesetName(name) => {
+				let world = self.world.clone();
+				let world = world.borrow();
+
+				let tileset = world.tilesets.get_tileset_by_name(name);
+
+				if let Some(tileset) = tileset {
+					self.update(Message::SetActiveTileset(tileset.id));
+				}
 			},
 			Message::UpdateSelection => {
 				TilesetCanvas::update_selection_borders(&mut self.tileset_selection);
@@ -318,50 +327,47 @@ impl Editor {
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
-		AnimationBuilder::new(self.sidebar_position, |sidebar_pos| {
+		let tilemap_canvas = TilemapCanvas::view(self.world.clone(), self.selection_state.clone());
+	
+		let world_display = 
+			container(
+			nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+			.additional_offset(Vector::new(self.sidebar_width + self.sidebar_padding * 2.0, 0.0))
+		);
 
-			let tilemap_canvas = TilemapCanvas::view(self.world.clone(), self.selection_state.clone());
-		
-			let world_display = 
-				container(
-				nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-				.additional_offset(Vector::new(sidebar_pos + self.sidebar_width + self.sidebar_padding * 2.0, 0.0))
-			);
+		let tileset_canvas = TilesetCanvas::view(self.world.clone(), self.tileset_selection.clone());
 
-			let tileset_canvas = TilesetCanvas::view(self.world.clone(), self.tileset_selection.clone());
+		let side_bar = 
+			panel(
+				column![
+					
+					tileset_selector::view(self.world.clone(), &self.tileset_selection),
 
-			let side_bar = 
-				panel(
-					column![
-						container(
-							nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-							.logical_offset(Vector::new(self.sidebar_padding, 0.0))
-						).width(Length::Fill).height(Length::Fill).clip(true)
-					].into(), 
-					Padding::new(10.0), self.sidebar_width,
-					self.sidebar_padding,
-					Vector::new(sidebar_pos + self.sidebar_padding, 0.0));
+					Space::new().height(10.0),
 
-			themer(Some(self.theme.clone()),
-				stack(vec![
-				world_display.into(),
-				side_bar
-			])).background(get_background).into()
-		
-		}).animates_layout(true)
-		.animation(Easing::EASE_IN_OUT.with_duration(Duration::from_millis(700))).into()
+					container(
+						nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+						.logical_offset(Vector::new(self.sidebar_padding, 0.0))
+						//.max_offset(Vector::ZERO)
+					).width(Length::Fill).height(Length::Fill).clip(true)
+				].into(), 
+				Padding::new(10.0), self.sidebar_width,
+				self.sidebar_padding,
+				self.sidebar_padding);
+
+		let mut content = vec![world_display.into()];
+
+		if self.sidebar_open {
+			content.push(side_bar.into());
+		}
+
+		themer(Some(self.theme.clone()),
+			stack(content)).background(get_background).into()
 		
     }
 
 	fn toggle_sidebar(&mut self) {
 		self.sidebar_open = !self.sidebar_open;
-
-		if self.sidebar_open {
-			self.sidebar_position = 0.0;
-		}
-		else {
-			self.sidebar_position = -self.sidebar_width - self.sidebar_padding;
-		}
 	}
 
 	fn load_world(&mut self, world: TilemapWorld) {

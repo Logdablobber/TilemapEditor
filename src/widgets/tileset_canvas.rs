@@ -12,7 +12,6 @@ pub struct TilesetCanvas {
 }
 
 pub struct TilesetState {
-	selected_tileset: u32,
 	left_down: bool,
 	control_down: bool,
 	mouse_tile_x: Option<u32>,
@@ -32,7 +31,6 @@ impl Default for TilesetState {
 
 	fn default() -> Self {
 		Self {
-			selected_tileset: 1,
 			left_down: Default::default(),
 			control_down: Default::default(),
 			mouse_tile_x: Default::default(),
@@ -62,9 +60,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 		&mut self,
 		_tree: &mut iced::advanced::widget::Tree,
 		_renderer: &iced::Renderer,
-		limits: &iced::advanced::layout::Limits,
+		_limits: &iced::advanced::layout::Limits,
 	) -> iced::advanced::layout::Node {
-		
+
 		let world = self.world.borrow();
 
 		let tileset = world.tilesets.get_tileset_by_id(self.selection.selected_tileset);
@@ -80,7 +78,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 
 		let size = Size::new(width, height);
 
-		return layout::atomic(limits, Length::Fixed(size.width), Length::Fixed(size.height));
+		return layout::Node::new(size);
 	}
 
 	fn draw(
@@ -98,7 +96,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 
 		let world = self.world.borrow();
 		
-		let tileset = world.tilesets.get_tileset_by_id(state.selected_tileset);
+		let tileset = world.tilesets.get_tileset_by_id(self.selection.selected_tileset);
 
 		if tileset.is_none() {
 			return;
@@ -234,7 +232,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 					},
 					mouse::Event::CursorMoved { position } => {
 						let world = self.world.borrow();
-						let tileset = world.tilesets.get_tileset_by_id(state.selected_tileset);
+						let tileset = world.tilesets.get_tileset_by_id(self.selection.selected_tileset);
 
 						if tileset.is_none() || position.x < 0.0 || position.y < 0.0 {
 							state.mouse_tile_x = None;
