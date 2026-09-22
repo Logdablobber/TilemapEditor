@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use crate::states::map_state::MapState;
 
+#[allow(dead_code)]
 pub struct StateManager {
 	states: VecDeque<MapState>,
 	redo_cache: VecDeque<MapState>,
@@ -9,6 +10,7 @@ pub struct StateManager {
 }
 
 impl StateManager {
+	#[allow(dead_code)]
 	pub fn new(max_capacity: usize) -> Self {
 		Self {
 			states: VecDeque::new(),

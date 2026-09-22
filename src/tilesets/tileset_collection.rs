@@ -47,6 +47,7 @@ impl TilesetCollection {
 		return None;
 	}
 
+	#[allow(dead_code)]
 	pub fn get_tileset(&self, index: i32) -> Result<&Tileset, &'static str> {
 		if index >= (self.tilesets.len() as i32) {
 			return Err("Index out of range");
@@ -91,20 +92,7 @@ impl TilesetCollection {
 		return tileset.get_tile(index - first_guid)
 	}
 
-	pub fn get_tilesets(&self) -> Vec<&Tileset> {
-	
-		return self.tilesets.iter().collect();
-	}
-
 	pub fn get_tileset_names(&self) -> Vec<String> {
 		return self.tilesets.iter().map(|x| x.text.clone()).collect();
-	}
-
-	pub fn get_width(&self) -> u32 {
-		return self.tilesets[0].tile_width;
-	}
-
-	pub fn get_height(&self) -> u32 {
-		return self.tilesets[0].tile_height;
 	}
 }

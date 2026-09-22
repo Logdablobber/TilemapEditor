@@ -1,5 +1,6 @@
 use crate::tilemap::tilemap::Tilemap;
 
+#[allow(dead_code)]
 pub struct MapState {
 	layers: Tilemap
 }

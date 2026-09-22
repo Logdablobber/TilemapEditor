@@ -1,4 +1,3 @@
-use iced::Point;
 
 #[derive(Default, Debug, Clone)]
 pub struct TileSelection {

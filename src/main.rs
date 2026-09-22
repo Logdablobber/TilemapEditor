@@ -1,12 +1,11 @@
 use std::cell::RefCell;
 use std::cmp::{max, min};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
 
 use bitvec::order::Lsb0;
 use iced::advanced::{Widget, mouse};
 use iced::keyboard::Event::KeyReleased;
-use iced::{Background, Element, Length, Padding, Point, Rectangle, Renderer, Size, Subscription, Theme, Vector, keyboard};
+use iced::{Background, Element, Length, Padding, Point, Renderer, Subscription, Theme, Vector, keyboard};
 use iced::widget::{Space, column, container, stack, themer};
 use rfd::FileDialog;
 
@@ -17,9 +16,9 @@ use crate::TileEvent::SetRandom;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap::TilemapWorld;
-use crate::widgets::nav_area::{NavArea, nav_area};
+use crate::widgets::nav_area::nav_area;
 use crate::widgets::panel::panel;
-use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas, TilemapState};
+use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
 use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
 use crate::widgets::{layer_selector, tileset_selector};
 

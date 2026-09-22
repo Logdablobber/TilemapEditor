@@ -1,6 +1,6 @@
-use std::{cell::RefCell, rc::Rc, sync::{Arc, Mutex}};
+use std::{cell::RefCell, rc::Rc};
 
-use iced::{Color, Element, Length, Renderer, Theme, widget::{Space, checkbox, column, container, mouse_area, row, text, text_input}};
+use iced::{Element, Length, Renderer, Theme, widget::{Space, checkbox, column, container, mouse_area, row, text}};
 
 use crate::{Message, TileEvent, tilemap::tilemap::TilemapWorld, widgets::tilemap_canvas::MapSelectionState};
 

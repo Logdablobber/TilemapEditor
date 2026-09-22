@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::{max, min}, ops::{BitAndAssign, BitOr, Not}, rc::R
 
 
 use bitvec::{bitvec, order::Lsb0, vec::BitVec};
-use iced::{Event, Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer, Widget, graphics::geometry::Renderer as _, layout, widget}, keyboard, mouse, widget::{Canvas, canvas, image::{FilterMethod, Handle}}};
+use iced::{Event, Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer, Widget, graphics::geometry::Renderer as _, layout, widget}, keyboard, mouse, widget::{canvas, image::{FilterMethod, Handle}}};
 
 use crate::{Message, TilesetEvent, primatives::line::Line, tilemap::tilemap::TilemapWorld};
 

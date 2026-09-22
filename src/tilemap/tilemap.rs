@@ -1,7 +1,6 @@
 use iced::Size;
-use tiny_skia::Pixmap;
 
-use crate::{tile_selection::TileSelection, tilesets::tileset_collection::TilesetCollection, utils::funcs::Funcs};
+use crate::{tile_selection::TileSelection, tilesets::tileset_collection::TilesetCollection};
 
 // TODO: Get rid of serializable classes?
 #[derive(Debug, Default, Clone)]
@@ -195,6 +194,7 @@ impl TilemapLayer {
 		}
 	}
 
+	#[allow(dead_code)]
 	pub fn get_visible(&self) -> bool {
 		if let TilemapLayer::TileLayer(tile_layer) = &self {
 		

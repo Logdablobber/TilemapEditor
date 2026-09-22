@@ -1,10 +1,5 @@
-use std::cell::{RefCell, RefMut};
-use std::collections::HashMap;
-use tiny_skia::Pixmap;
 
-use crate::tilesets::tileset_collection::TilesetCollection;
 
-pub struct Funcs {}
 
 /*impl Funcs {
 	pub fn init(window: Rc<MainWindow>, archive: Rc<NamedArchive>) {
