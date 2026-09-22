@@ -4,7 +4,7 @@ use std::{cell::RefCell, cmp::{max, min}, ops::{BitAndAssign, BitOr, Not}, rc::R
 use bitvec::{bitvec, order::Lsb0, vec::BitVec};
 use iced::{Event, Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer, Widget, graphics::geometry::Renderer as _, layout, widget}, keyboard, mouse, widget::{Canvas, canvas, image::{FilterMethod, Handle}}};
 
-use crate::{Message, primatives::line::Line, tilemap::tilemap::TilemapWorld};
+use crate::{Message, TilesetEvent, primatives::line::Line, tilemap::tilemap::TilemapWorld};
 
 pub struct TilesetCanvas {
 	world: Rc<RefCell<TilemapWorld>>,
@@ -20,7 +20,7 @@ pub struct TilesetState {
 	pressed_tile_y: Option<u32>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct TilesetSelection {
 	pub selected_tileset: u32,
 	pub selected_tiles: Vec<BitVec<u8>>,
@@ -208,19 +208,19 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 									
 									if pressed_x == mouse_x && pressed_y == mouse_y {
 										if state.control_down {
-											shell.publish(Message::ToggleTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize)));
+											shell.publish(Message::Tileset(TilesetEvent::ToggleTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize))));
 											return;
 										}
-										shell.publish(Message::SetTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize), true));	
+										shell.publish(Message::Tileset(TilesetEvent::SetTilesetSelection(Point::new(mouse_x as usize, mouse_y as usize), true)));	
 										return;
 									}
 
 									if !state.control_down {
 										// suppress update
-										shell.publish(Message::ClearTilesetSelection(true));
+										shell.publish(Message::Tileset(TilesetEvent::ClearTilesetSelection(true)));
 									}
 
-									shell.publish(Message::SetTilesetRect(Point::new(pressed_x as usize, pressed_y as usize), Point::new(mouse_x as usize, mouse_y as usize), true));
+									shell.publish(Message::Tileset(TilesetEvent::SetTilesetRect(Point::new(pressed_x as usize, pressed_y as usize), Point::new(mouse_x as usize, mouse_y as usize), true)));
 									return;
 								}
 

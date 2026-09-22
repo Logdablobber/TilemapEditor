@@ -1,5 +1,4 @@
-use bitvec::view;
-use iced::{Element, Point, Rectangle, Size, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout::{self}, widget::tree}, widget::text::base};
+use iced::{Element, Point, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout, widget::tree}};
 
 use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32}};
 

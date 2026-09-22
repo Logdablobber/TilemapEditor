@@ -14,7 +14,7 @@ impl SerializableLayer {
 			SerializableLayer::SerializableTileLayer(tile_layer) => {
 				TilemapLayer::TileLayer(tile_layer.as_nonserializable())
 			},
-			SerializableLayer::SerializableObjectLayer(object_layer) => {
+			SerializableLayer::SerializableObjectLayer(_object_layer) => {
 				println!("Object layers aren't supported yet!");
 
 				TilemapLayer::None
@@ -27,6 +27,8 @@ impl SerializableLayer {
 pub struct SerializableTileLayer {
 	pub name: String,
 	pub id: i32,
+	pub enabled: bool,
+	pub visible: bool,
 	pub data: Vec<i32>,
 }
 
@@ -35,6 +37,8 @@ impl SerializableTileLayer {
 		TilemapTileLayer { 
 			name: self.name.clone(), 
 			id: self.id as u32,
+			enabled: self.enabled,
+			visible: self.visible,
 			data: self.data.iter().map(|x| x.clone() as u32).collect(), 
 		}
 	}

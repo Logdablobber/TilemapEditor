@@ -44,7 +44,7 @@ impl TilemapWorld {
 		self.tilemaps.iter_mut().find(|x| x.id == id)
 	}
 
-	pub fn set_tile(&mut self, map_id: u32, layer_id: u32, x: u32, y: u32, tile_id: u32) {
+	pub fn set_tile(&mut self, map_id: u32, layer_id: u32, x: usize, y: usize, tile_id: u32) {
 	
 		let map = self.get_map_mut(map_id);
 
@@ -65,7 +65,7 @@ impl TilemapWorld {
 
 		if let TilemapLayer::TileLayer(tile_layer) = layer {
 		
-			tile_layer.set_tile((y as usize) * width + (x as usize), tile_id);
+			tile_layer.set_tile(y * width + x, tile_id);
 		}
 	}
 
@@ -108,6 +108,7 @@ impl TilemapWorld {
 
 #[derive(Debug, Default, Clone)]
 pub struct Tilemap {
+	#[allow(dead_code)]
 	pub name: String,
 	pub id: u32,
 	pub layers: Vec<TilemapLayer>,
@@ -143,10 +144,6 @@ impl Tilemap {
 			return false;
 		})
 	}
-
-	pub fn get_width(&self) -> usize {
-		return self.width;
-	}
 }
 
 #[derive(Debug, Default, Clone)]
@@ -156,10 +153,65 @@ pub enum TilemapLayer {
 	TileLayer(TilemapTileLayer)
 }
 
+impl TilemapLayer {
+	pub fn get_name(&self) -> String {
+		if let TilemapLayer::TileLayer(tile_layer) = &self {
+		
+			return tile_layer.name.clone();
+		}
+
+		return "".to_string();
+	}
+
+	pub fn set_name(&mut self, name: String) {
+		if let TilemapLayer::TileLayer(tile_layer) = &mut *self {
+		
+			tile_layer.set_name(name);
+		}
+	}
+
+	pub fn get_id(&self) -> u32 {
+		if let TilemapLayer::TileLayer(tile_layer) = &self {
+		
+			return tile_layer.id;
+		}
+
+		return 0;
+	}
+
+	pub fn get_enabled(&self) -> bool {
+		if let TilemapLayer::TileLayer(tile_layer) = &self {
+		
+			return tile_layer.enabled;
+		}
+
+		return false;
+	}
+
+	pub fn set_enabled(&mut self, value: bool) {
+		if let TilemapLayer::TileLayer(tile_layer) = &mut *self {
+		
+			tile_layer.enabled = value;
+		}
+	}
+
+	pub fn get_visible(&self) -> bool {
+		if let TilemapLayer::TileLayer(tile_layer) = &self {
+		
+			return tile_layer.visible;
+		}
+
+		return false;
+	}
+}
+
 #[derive(Debug, Clone)]
 pub struct TilemapTileLayer {
 	pub name: String,
 	pub id: u32,
+	pub enabled: bool,
+	#[allow(dead_code)]
+	pub visible: bool,
 	pub data: Vec<u32>,
 }
 
@@ -167,5 +219,9 @@ impl TilemapTileLayer {
 	pub fn set_tile(&mut self, index: usize, tile_id: u32) {
 	
 		self.data[index] = tile_id;
+	}
+
+	pub fn set_name(&mut self, name: String) {
+		self.name = name;
 	}
 }

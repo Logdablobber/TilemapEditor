@@ -4,6 +4,8 @@ use iced::Point;
 pub struct TileSelection {
 	
 	pub selected_tiles: Vec<TileSelectionPoint>,
+	pub random_enabled: bool,
+	pub random_index: usize,
 }
 
 #[derive(Default, Debug, Clone)]
