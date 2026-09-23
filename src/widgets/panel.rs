@@ -6,7 +6,8 @@ pub fn panel<'a> (child: Element<'a, Message, iced::theme::Theme, iced::Renderer
 											padding: Padding,
 											width: f32,
 											vertical_padding: f32,
-											horizontal_offset: f32) -> Element<'a, Message, iced::theme::Theme, iced::Renderer>  {
+											horizontal_offset: f32,
+											height: Length) -> Element<'a, Message, iced::theme::Theme, iced::Renderer>  {
 
 
 	row![
@@ -14,7 +15,7 @@ pub fn panel<'a> (child: Element<'a, Message, iced::theme::Theme, iced::Renderer
 		column![
 			Space::new().height(vertical_padding),
 
-			mouse_area(container(child).width(Length::Fixed(width)).height(Length::Fill).style(container::rounded_box).padding(padding).clip(true))
+			mouse_area(container(child).width(Length::Fixed(width)).height(height).style(container::rounded_box).padding(padding).clip(true))
 				.on_scroll(|delta| Message::Input(InputEvent::ScrollEvent(delta)))
 				.on_press(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Left))))
 				.on_release(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Left))))

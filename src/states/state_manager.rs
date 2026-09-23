@@ -1,27 +1,29 @@
 use std::collections::VecDeque;
 
-use crate::states::map_state::MapState;
+use crate::{states::map_state::MapState, tilemap::tilemap::TilemapWorld};
 
-#[allow(dead_code)]
 pub struct StateManager {
 	states: VecDeque<MapState>,
 	redo_cache: VecDeque<MapState>,
 	max_capacity: usize,
+	undo_enabled: bool,
+	redo_enabled: bool,
 }
 
 impl StateManager {
-	#[allow(dead_code)]
 	pub fn new(max_capacity: usize) -> Self {
 		Self {
 			states: VecDeque::new(),
 			redo_cache: VecDeque::new(),
-			max_capacity: max_capacity
+			max_capacity: max_capacity,
+			undo_enabled: false,
+			redo_enabled: false,
 		}
 	}
 
-	/*pub fn save_state(&mut self, window: MainWindow) {
+	pub fn save_state(&mut self, world: &TilemapWorld) {
 	
-		let state = MapState::save(&window);
+		let state = MapState::save(&world);
 
 		self.states.push_back(state);
 
@@ -31,12 +33,12 @@ impl StateManager {
 
 		self.check_capacity();
 
-		self.update_undo(&window);
+		self.update_undo();
 
 		println!("Saved State!");
 	}
 
-	pub fn revert_state(&mut self, window: MainWindow) {
+	pub fn revert_state(&mut self, world: &mut TilemapWorld) {
 		if self.states.len() < 2 {
 			println!("No state to revert");
 			return;
@@ -44,15 +46,15 @@ impl StateManager {
 
 		self.redo_cache.push_front(self.states.pop_back().unwrap());
 
-		self.states.back().unwrap().load(&window);
+		self.states.back().unwrap().load(world);
 
-		self.update_undo(&window);
-		window.set_redo_enabled(true);
+		self.update_undo();
+		self.redo_enabled = true;
 
 		println!("Reverted State!");
 	}
 
-	pub fn redo_state(&mut self, window: MainWindow) {
+	pub fn redo_state(&mut self, world: &mut TilemapWorld) {
 		if self.redo_cache.is_empty() {
 			println!("No state to redo");
 			return;
@@ -60,14 +62,14 @@ impl StateManager {
 
 		let state = self.redo_cache.pop_front().unwrap();
 
-		state.load(&window);
+		state.load(world);
 
 		self.states.push_back(state);
 
 		self.check_capacity();	
 
-		self.update_redo(&window);
-		window.set_undo_enabled(true);
+		self.update_redo();
+		self.undo_enabled = true;
 
 		println!("State redo completed!");	
 	}
@@ -83,11 +85,11 @@ impl StateManager {
 		}
 	}
 
-	fn update_undo(&self, window: &MainWindow) {
-		window.set_undo_enabled(self.states.len() > 1);
+	fn update_undo(&mut self) {
+		self.undo_enabled = self.states.len() > 1;
 	}
 
-	fn update_redo(&self, window: &MainWindow) {
-		window.set_redo_enabled(self.redo_cache.len() > 0);
-	}*/
+	fn update_redo(&mut self) {
+		self.redo_enabled = self.redo_cache.len() > 0;
+	}
 }

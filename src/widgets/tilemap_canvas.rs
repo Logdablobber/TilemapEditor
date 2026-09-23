@@ -1,8 +1,8 @@
 use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
-use iced::{Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{canvas::{self, Stroke}, image::FilterMethod}};
+use iced::{Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{canvas::{self, Path, Stroke}, image::FilterMethod}};
 
-use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::tilemap::{TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent}} ;
+use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::tilemap::{TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
@@ -56,85 +56,111 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 			renderer.with_layer(viewport, |renderer| {
 				for map in &self.world.borrow().tilemaps {
-				
-					let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-					frame.translate(Vector::new(map.x as f32, map.y as f32));
+					renderer.with_translation(Vector::new(map.x as f32, map.y as f32), |renderer| {
 
-					let selected;
+						let tile_width = map.tile_width as f32;
+						let tile_height = map.tile_height as f32;
 					
-					if let Some(selected_map) = self.map_selection.selected_map && selected_map == map.id {
-						selected = true
-					} else { selected = false; }
+						let selected;
+						
+						if let Some(selected_map) = self.map_selection.selected_map && selected_map == map.id {
+							selected = true
+						} else { selected = false; }
 
-					frame.fill_rectangle(Point::ORIGIN, Size::new((map.width * map.tile_width) as f32, (map.height * map.tile_height) as f32), theme.extended_palette().background.weak.color);
+						let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-					renderer.draw_geometry(frame.into_geometry());
+						// draw layer backdrop
+						frame.fill_rectangle(Point::ORIGIN, Size::new((map.width * map.tile_width) as f32, (map.height * map.tile_height) as f32), theme.extended_palette().background.weaker.color);
 
-					for layer in &map.layers {
+						let map_height = tile_height * map.height as f32;
+						let map_width = tile_width * map.width as f32;
 
-						renderer.with_layer(viewport, |renderer| {
+						for x in 0..=map.width {
+							let x1 = x as f32 * tile_width;
 
-							let mut frame = canvas::Frame::new(renderer, bounds.size());
+							let line = Path::line(Point::new(x1, 0.0), 
+														Point::new(x1, map_height));
 
-							self.draw_layer(state,
-											&self.world.borrow().tilesets, 
-											layer, 
-											map.width, 
-											map.height, 
-											map.tile_width as f32, 
-											map.tile_height as f32, 
-											selected,
-											&mut frame);
+							frame.stroke(&line, Stroke::default().with_color(theme.extended_palette().background.weak.color).with_width(0.75));
+						}
 
-							renderer.draw_geometry(frame.into_geometry());
-						});
-					}
+						for y in 0..=map.height {
+							let y1 = y as f32 * tile_height;
 
-					// temp selection rect
-					if self.tile_selection.selection_enabled &&
-						!state.dragging_selection &&
-						let Some(pressed_x) = state.pressed_tile_x &&
-						let Some(pressed_y) = state.pressed_tile_y &&
-						let Some(mouse_x) = state.mouse_tile_x &&
-						let Some(mouse_y) = state.mouse_tile_y &&
-						(mouse_x != pressed_x || mouse_y != pressed_y) {
+							let line = Path::line(Point::new(0.0, y1), 
+														Point::new(map_width, y1));
 
-						renderer.with_layer(viewport, |renderer| {
+							frame.stroke(&line, Stroke::default().with_color(theme.extended_palette().background.weak.color).with_width(0.75));
+						}
 
-							let mut frame = canvas::Frame::new(renderer, bounds.size());
+						renderer.draw_geometry(frame.into_geometry());
 
-							let start_x = max(min(pressed_x, mouse_x), 0);
-							let start_y = max(min(pressed_y, mouse_y), 0);
-							let size_x = min(mouse_x.abs_diff(pressed_x) + 1, map.width - start_x);
-							let size_y = min(mouse_y.abs_diff(pressed_y) + 1, map.height - start_y);
+						for layer in &map.layers {
 
-							frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
-													Size::new((size_x * map.tile_width) as f32, (size_y * map.tile_height) as f32), 
-													Stroke::default().with_color(theme.palette().primary).with_width(0.75));
+							renderer.with_layer(viewport, |renderer| {
 
-							renderer.draw_geometry(frame.into_geometry());
-						});
-					}
+								let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-					// temp selection rect
-					if 	let Some(start_x) = self.tile_selection.selection_start_x &&
-						let Some(start_y) = self.tile_selection.selection_start_y &&
-						let Some(width) = self.tile_selection.selection_width &&
-						let Some(height) = self.tile_selection.selection_height
-					{
+								self.draw_layer(state,
+												&self.world.borrow().tilesets, 
+												layer, 
+												map.width, 
+												map.height, 
+												tile_width, 
+												tile_height, 
+												selected,
+												&mut frame);
 
-						renderer.with_layer(viewport, |renderer| {
+								renderer.draw_geometry(frame.into_geometry());
+							});
+						}
 
-							let mut frame = canvas::Frame::new(renderer, bounds.size());
+						// temp selection rect
+						if self.tile_selection.selection_enabled &&
+							!state.dragging_selection &&
+							let Some(pressed_x) = state.pressed_tile_x &&
+							let Some(pressed_y) = state.pressed_tile_y &&
+							let Some(mouse_x) = state.mouse_tile_x &&
+							let Some(mouse_y) = state.mouse_tile_y &&
+							(mouse_x != pressed_x || mouse_y != pressed_y) {
 
-							frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
-													Size::new((width * map.tile_width) as f32, (height * map.tile_height) as f32), 
-													Stroke::default().with_color(theme.palette().primary).with_width(1.5));
+							renderer.with_layer(viewport, |renderer| {
 
-							renderer.draw_geometry(frame.into_geometry());
-						});
-					}
+								let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+								let start_x = max(min(pressed_x, mouse_x), 0);
+								let start_y = max(min(pressed_y, mouse_y), 0);
+								let size_x = min(mouse_x.abs_diff(pressed_x) + 1, map.width - start_x);
+								let size_y = min(mouse_y.abs_diff(pressed_y) + 1, map.height - start_y);
+
+								frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
+														Size::new((size_x * map.tile_width) as f32, (size_y * map.tile_height) as f32), 
+														Stroke::default().with_color(theme.palette().primary).with_width(0.75));
+
+								renderer.draw_geometry(frame.into_geometry());
+							});
+						}
+
+						// temp selection rect
+						if 	let Some(start_x) = self.tile_selection.selection_start_x &&
+							let Some(start_y) = self.tile_selection.selection_start_y &&
+							let Some(width) = self.tile_selection.selection_width &&
+							let Some(height) = self.tile_selection.selection_height
+						{
+
+							renderer.with_layer(viewport, |renderer| {
+
+								let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+								frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
+														Size::new((width * map.tile_width) as f32, (height * map.tile_height) as f32), 
+														Stroke::default().with_color(theme.palette().primary).with_width(1.5));
+
+								renderer.draw_geometry(frame.into_geometry());
+							});
+						}
+					});
 				}
 			});
 		});
@@ -214,8 +240,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 									// drop selection
 									if state.dragging_selection {
 										shell.publish(Message::Tilemap(TilemapEvent::SetTile(self.tile_selection.selection_start_x.unwrap(), self.tile_selection.selection_start_y.unwrap())));
-										shell.publish(Message::Tileset(TilesetEvent::ResetSelection));
+										shell.publish(Message::Tileset(TilesetEvent::ResetTileSelection));
 										state.dragging_selection = false;
+
+										shell.publish(Message::State(StateEvent::SaveState));
 									}
 									// discard selection
 									else if let Some(pressed_x) = state.pressed_tile_x &&
@@ -236,6 +264,11 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 										}
 									}
 								}
+								else if state.mouse_tile_x.is_some() {
+								
+									// save the state when the player stops drawing
+									shell.publish(Message::State(StateEvent::SaveState));
+								}
 
 								state.pressed_tile_x = None;
 								state.pressed_tile_y = None;
@@ -244,6 +277,13 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 							},
 							iced::mouse::Button::Right => {
 								state.right_down = false;
+
+								if !self.tile_selection.selection_enabled &&
+									state.mouse_tile_x.is_some() {
+
+									// save the state when the player stops drawing
+									shell.publish(Message::State(StateEvent::SaveState));
+								}
 								return;
 							},
 							_ => {}

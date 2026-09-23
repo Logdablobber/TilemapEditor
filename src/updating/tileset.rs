@@ -15,7 +15,7 @@ pub enum TilesetEvent {
 	SetActiveTilesetName(String),
 	UpdateSelection,
 	RandomizeSelection,
-	ResetSelection,
+	ResetTileSelection,
 }
 
 impl Editor {
@@ -160,7 +160,7 @@ impl Editor {
 				TilesetCanvas::update_selection_borders(&mut self.tileset_selection);
 
 				if self.selection_state.selection_enabled {
-					self.update(Message::Tileset(TilesetEvent::ResetSelection));
+					self.update(Message::Tileset(TilesetEvent::ResetTileSelection));
 					return;
 				}
 
@@ -234,7 +234,7 @@ impl Editor {
 					self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
 				}
 			},
-			TilesetEvent::ResetSelection => {
+			TilesetEvent::ResetTileSelection => {
 				self.selection_state.selected_tiles = vec![];
 			},
 			TilesetEvent::RandomizeSelection => {

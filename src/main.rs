@@ -14,16 +14,18 @@ use bitvec::bitvec;
 use include_assets::{NamedArchive, include_dir};
 use crate::TilemapEvent::SetRandom;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
+use crate::states::state_manager::StateManager;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap::TilemapWorld;
 use crate::updating::input::InputEvent;
+use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::widgets::nav_area::nav_area;
 use crate::widgets::panel::panel;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
 use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
-use crate::widgets::{layer_selector, tileset_selector};
+use crate::widgets::{layer_selector, tileset_selector, toolbar};
 
 mod tilesets;
 mod utils;
@@ -52,6 +54,7 @@ struct Editor {
 	selection_state: TileSelection,
 	tileset_selection: TilesetSelection,
 	map_selection: MapSelectionState,
+	state_manager: StateManager,
 } 
 
 impl Default for Editor {
@@ -64,7 +67,8 @@ impl Default for Editor {
 			sidebar_open: true,
 			selection_state: Default::default(),
 			tileset_selection: Default::default(),
-			map_selection: Default::default()
+			map_selection: Default::default(),
+			state_manager: StateManager::new(100)
 		}
 	}
 }
@@ -95,6 +99,7 @@ pub enum Message {
 	Input(InputEvent),
 	Tileset(TilesetEvent),
 	Tilemap(TilemapEvent),
+	State(StateEvent),
 	None,
 }
 
@@ -114,6 +119,10 @@ impl Editor {
 			Message::Tileset(event) => {
 				self.update_tileset(event);
 			},
+
+			Message::State(event) => {
+				self.update_state(event);
+			}
 			_ => {}
 		}
     }
@@ -121,43 +130,55 @@ impl Editor {
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
 		let tilemap_canvas = TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone());
+
+		let content_offset = if self.sidebar_open {
+			self.sidebar_width + self.sidebar_padding * 2.0
+		} else {
+			self.sidebar_padding
+		};
 	
 		let world_display = 
 			container(
 			nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-			.additional_offset(Vector::new(self.sidebar_width + self.sidebar_padding * 2.0, 0.0))
+			.additional_offset(Vector::new(content_offset, 0.0))
 		);
 
 		let tileset_canvas = TilesetCanvas::view(self.world.clone(), self.tileset_selection.clone());
 
-		let side_bar = 
-			panel(
-				column![
-
-					Space::new().height(10.0),
-
-					layer_selector::view(self.world.clone(), self.map_selection.clone(), 20.0),
-
-					Space::new().height(10.0),
-					
-					tileset_selector::view(self.world.clone(), &self.tileset_selection),
-
-					Space::new().height(10.0),
-
-					container(
-						nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-						//.max_offset(Vector::ZERO)
-					).width(Length::Fill).height(Length::Fill).clip(true)
-				].into(), 
-				Padding::new(10.0), self.sidebar_width,
-				self.sidebar_padding,
-				self.sidebar_padding);
-
 		let mut content = vec![world_display.into()];
 
 		if self.sidebar_open {
+
+			let side_bar = 
+				panel(
+					column![
+
+						Space::new().height(10.0),
+
+						layer_selector::view(self.world.clone(), self.map_selection.clone(), 20.0),
+
+						Space::new().height(10.0),
+						
+						tileset_selector::view(self.world.clone(), &self.tileset_selection),
+
+						Space::new().height(10.0),
+
+						container(
+							nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+							//.max_offset(Vector::ZERO)
+						).width(Length::Fill).height(Length::Fill).clip(true)
+					].into(), 
+					Padding::new(10.0), self.sidebar_width,
+					self.sidebar_padding,
+					self.sidebar_padding,
+					Length::Fill);
+
 			content.push(side_bar.into());
 		}
+
+		let tool_bar = toolbar::view(&self.selection_state, content_offset, self.sidebar_padding);
+
+		content.push(tool_bar);
 
 		themer(Some(self.theme.clone()),
 			stack(content)).background(get_background).into()
@@ -170,6 +191,9 @@ impl Editor {
 
 	fn load_world(&mut self, world: TilemapWorld) {
 		self.world = Rc::new(RefCell::new(world));
+
+		self.state_manager = StateManager::new(100);
+		self.state_manager.save_state(&self.world.borrow());
 	}
 }
 

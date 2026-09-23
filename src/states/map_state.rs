@@ -1,27 +1,17 @@
-use crate::tilemap::tilemap::Tilemap;
+use crate::tilemap::tilemap::{Tilemap, TilemapWorld};
 
-#[allow(dead_code)]
 pub struct MapState {
-	layers: Tilemap
+	tilemaps: Vec<Tilemap>
 }
 
-/*
 impl MapState {
-	pub fn save(window: &MainWindow) -> Self {
-		let layers = window.get_layers();
-
-		let mut layers_copy: Vec<TileLayer> = Vec::with_capacity(layers.row_count());
-
-		for layer in layers.clone().iter() {
-			layers_copy.push(layer.duplicate());
-		}
-
+	pub fn save(world: &TilemapWorld) -> Self {
 		Self {
-			layers: ModelRc::from(Rc::new(VecModel::from(layers_copy))),
+			tilemaps: world.tilemaps.clone() 
 		}
 	}
 
-	pub fn load(&self, window: &MainWindow) {
-		window.set_layers(self.layers.clone());
+	pub fn load(&self, world: &mut TilemapWorld) {
+		world.tilemaps = self.tilemaps.clone();
 	}
-}*/
+}

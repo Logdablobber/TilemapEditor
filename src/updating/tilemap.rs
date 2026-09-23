@@ -1,12 +1,14 @@
 use std::cmp::max;
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap::{TilemapLayer::{self, TileLayer}, TilemapTileLayer}, updating::tileset::TilesetEvent, widgets::{tilemap_canvas::TilemapCanvas, tileset_canvas::TilesetCanvas}};
+use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap::TilemapLayer::TileLayer, updating::tileset::TilesetEvent, widgets::tilemap_canvas::TilemapCanvas};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
 	SetTile(usize, usize),
 	EraseTile(usize, usize),
+	ToggleRandom,
 	SetRandom(bool),
+	ToggleSelectionMode,
 	SetSelectionMode(bool),
 	SetActiveLayer(u32),
 	SetActiveLayerName(String),
@@ -24,7 +26,7 @@ impl Editor {
 				if let Some(selected_map) = self.map_selection.selected_map &&
 					let Some(selected_layer) = self.map_selection.selected_layer {
 					
-					if self.selection_state.random_enabled {
+					if self.selection_state.random_enabled && !self.selection_state.selection_enabled {
 						if self.selection_state.selected_tiles.len() == 0 {
 							return;
 						}
@@ -48,6 +50,9 @@ impl Editor {
 					self.world.borrow_mut().set_tile(selected_map, selected_layer, x, y, 0);
 				}
 			},
+			TilemapEvent::ToggleRandom => {
+				self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
+			},
 			TilemapEvent::SetRandom(value) => {
 				self.selection_state.random_enabled = value;
 
@@ -55,6 +60,9 @@ impl Editor {
 					self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
 				}
 			},
+			TilemapEvent::ToggleSelectionMode => {
+				self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
+			}
 			TilemapEvent::SetSelectionMode(value) => {
 				self.selection_state.selection_enabled = value;
 
