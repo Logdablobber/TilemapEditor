@@ -80,7 +80,7 @@ fn load() -> Option<TilemapWorld> {
 	let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
 
 	let file = FileDialog::new()
-											.add_filter("Tilemap", &[".etm"])
+											.add_filter("Tilemap", &["etm"])
 											.pick_file();
 
 	if let Some(load_file) = file {
