@@ -16,13 +16,18 @@
   "tilemaps": [
     {
       "name": "test",
+	  "width": 10,
+	  "height": 10,
+	  "tile_height": 16,
+	  "tile_width": 16,
+	  "id": 0,
       "layers": [
         {
           "SerializableTileLayer": {
             "name": "0",
             "id": 0,
-            "width": 10,
-            "height": 10,
+			"visible": true,
+			"enabled": true,
             "data": [
               0,
               0,
@@ -131,8 +136,8 @@
           "SerializableTileLayer": {
             "name": "1",
             "id": 1,
-            "width": 10,
-            "height": 10,
+			"visible": true,
+			"enabled": true,
             "data": [
               0,
               0,
@@ -241,8 +246,8 @@
           "SerializableTileLayer": {
             "name": "2",
             "id": 2,
-            "width": 10,
-            "height": 10,
+			"visible": true,
+			"enabled": true,
             "data": [
               0,
               0,

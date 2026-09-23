@@ -1,69 +1,98 @@
-use std::rc::Rc;
+use tiny_skia::Pixmap;
 
-use slint::{Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, ToSharedString, VecModel};
+use crate::tilesets::tileset::Tileset;
 
-use crate::{TileSet, TileSetCollection};
+#[derive(Debug, Default, Clone)]
+pub struct TilesetCollection {
+	tilesets: Vec<Tileset>,
+	empty_tileset: Tileset
+}
 
-impl TileSetCollection {
+impl TilesetCollection {
 
-	pub fn new(mut tilesets: Vec<TileSet>) -> Self {
+	pub fn new(mut tilesets: Vec<Tileset>) -> Self {
 		
-		let empty_buffer = SharedPixelBuffer::<Rgba8Pixel>::new(16, 16);
-		let empty_image = Image::from_rgba8(empty_buffer);
+		let empty_image = Pixmap::new(16, 16).unwrap();
 		
-		let mut index: i32 = 0;
+		let mut index: usize = 0;
 		for tileset in &mut tilesets {
-			tileset.FirstGUID = index;
+			tileset.first_guid = index;
 
-			index += tileset.count() as i32;
+			index += tileset.count();
 		}
-
-		let tilesets = ModelRc::from(Rc::new(VecModel::from(tilesets)));
 
 		Self {
 			tilesets: tilesets,
-			empty_image: empty_image.clone(),
-			empty_tileset: TileSet::from_image(empty_image, 16, 16),
+			empty_tileset: Tileset::from_image(empty_image, 16, 16),
 		}
 	}
 
 	// returns the index of the tileset containing the tile_id
 	// and the first guid of that tileset
-	pub fn get_index_first_guid(&self, tile_id: i32) -> Option<(i32, i32)> {
+	pub fn get_index_first_guid(&self, tile_id: u32) -> Option<(i32, u32)> {
 		if tile_id == 0 {
 			return Some((-1, 0));
 		}
 
-		for i in 0..self.tilesets.row_count() {
-			let tileset = self.tilesets.row_data(i).expect("Tileset doesn't exist...");
+		for i in 0..self.tilesets.len() {
+			let tileset = &self.tilesets[i];
 
-			if tileset.FirstGUID + (tileset.count() as i32) <= tile_id {
+			if tileset.first_guid + tileset.count() <= tile_id as usize {
 				continue;
 			}
 
-			return Some((i as i32, tileset.FirstGUID));
+			return Some((i as i32, tileset.first_guid as u32));
 		}
 
 		return None;
 	}
 
-	pub fn get_tileset(&self, index: i32) -> Result<TileSet, &'static str> {
-		if index >= (self.tilesets.row_count() as i32) {
+	#[allow(dead_code)]
+	pub fn get_tileset(&self, index: i32) -> Result<&Tileset, &'static str> {
+		if index >= (self.tilesets.len() as i32) {
 			return Err("Index out of range");
 		}
 
 		if index == -1 {
-			return Ok(self.empty_tileset.clone());
+			return Ok(&self.empty_tileset);
 		}
 
-		return Ok(self.tilesets.row_data(index as usize).expect("Tileset doesn't exist"));
+		return Ok(&self.tilesets[index as usize]);
 	}
 
-	pub fn get_width(&self) -> i32 {
-		return self.tilesets.row_data(0).unwrap().TileWidth;
+	pub fn get_tileset_by_id(&self, id: u32) -> Option<&Tileset> {
+	
+		self.tilesets.iter().find(|x| x.id == id)
 	}
 
-	pub fn get_height(&self) -> i32 {
-		return self.tilesets.row_data(0).unwrap().TileHeight;
+	pub fn get_tileset_name_by_id(&self, id: u32) -> Option<String> {
+		self.tilesets.iter().find(|x| x.id == id).map(|x| x.text.clone())
+	}	
+
+	pub fn get_tileset_by_name(&self, name: String) -> Option<&Tileset> {
+		self.tilesets.iter().find(|x| x.text == name)
+	}
+
+	// TODO: add support for flags
+	pub fn get_tile(&self, index: u32) -> Result<Pixmap, &'static str> {
+		let tileset_data = self.get_index_first_guid(index);
+
+		if tileset_data.is_none() {
+			return Err("index out of range");
+		}
+
+		let (i, first_guid) = tileset_data.unwrap();
+
+		if i == -1 {
+			return Ok(self.empty_tileset.source.as_ref().unwrap().clone());
+		}
+
+		let tileset = &self.tilesets[i as usize];
+
+		return tileset.get_tile(index - first_guid)
+	}
+
+	pub fn get_tileset_names(&self) -> Vec<String> {
+		return self.tilesets.iter().map(|x| x.text.clone()).collect();
 	}
 }

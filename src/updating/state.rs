@@ -1,0 +1,26 @@
+use crate::Editor;
+
+#[derive(Debug, Clone)]
+pub enum StateEvent {
+	Undo,
+	Redo,
+	SaveState
+}
+
+impl Editor {
+
+	pub fn update_state(&mut self, event: StateEvent) {
+	
+		match event {
+			StateEvent::Undo => {
+				self.state_manager.revert_state(&mut self.world.borrow_mut());
+			},
+			StateEvent::Redo => {
+				self.state_manager.redo_state(&mut self.world.borrow_mut());
+			},
+			StateEvent::SaveState => {
+				self.state_manager.save_state(&self.world.borrow());
+			}
+		}
+	}
+}

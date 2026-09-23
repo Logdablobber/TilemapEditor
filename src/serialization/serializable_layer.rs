@@ -1,38 +1,50 @@
-use std::rc::Rc;
 
 use serde::{ Serialize, Deserialize };
-use slint::{ModelRc, ToSharedString, VecModel};
+use crate::{serialization::serializable_object::SerializableObject, tilemap::tilemap::{TilemapLayer, TilemapTileLayer}};
 
-use crate::{TileLayer, serialization::serializable_object::SerializableObject};
-
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum SerializableLayer {
 	SerializableTileLayer(SerializableTileLayer),
 	SerializableObjectLayer(SerializableObjectLayer),
 }
 
-#[derive(Serialize, Deserialize)]
+impl SerializableLayer {
+	pub fn as_nonserializable(&self) -> TilemapLayer {
+		match self {
+			SerializableLayer::SerializableTileLayer(tile_layer) => {
+				TilemapLayer::TileLayer(tile_layer.as_nonserializable())
+			},
+			SerializableLayer::SerializableObjectLayer(_object_layer) => {
+				println!("Object layers aren't supported yet!");
+
+				TilemapLayer::None
+			}
+		}
+	}
+}	
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableTileLayer {
 	pub name: String,
 	pub id: i32,
-	pub width: i32,
-	pub height: i32,
+	pub enabled: bool,
+	pub visible: bool,
 	pub data: Vec<i32>,
 }
 
 impl SerializableTileLayer {
-	pub fn to_nonserializable(&self) -> TileLayer {
-		TileLayer {
-			name: self.name.to_shared_string(),
-			id: self.id,
-			height: self.height,
-			width: self.width,
-			data: ModelRc::from(Rc::new(VecModel::from(self.data.to_owned())))
+	pub fn as_nonserializable(&self) -> TilemapTileLayer {
+		TilemapTileLayer { 
+			name: self.name.clone(), 
+			id: self.id as u32,
+			enabled: self.enabled,
+			visible: self.visible,
+			data: self.data.iter().map(|x| x.clone() as u32).collect(), 
 		}
 	}
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableObjectLayer {
 	pub name: String,
 	pub id: i32,

@@ -16,10 +16,12 @@
   "tilemaps": [
     {
       "name": "test",
+	  "id": 0,
       "layers": [
         {
           "SerializableTileLayer": {
             "name": "0",
+			"id": 0,
             "width": 10,
             "height": 10,
             "data": [
@@ -129,6 +131,7 @@
         {
           "SerializableTileLayer": {
             "name": "1",
+			"id": 1,
             "width": 10,
             "height": 10,
             "data": [
@@ -238,6 +241,7 @@
         {
           "SerializableTileLayer": {
             "name": "2",
+			"id": 2,
             "width": 10,
             "height": 10,
             "data": [

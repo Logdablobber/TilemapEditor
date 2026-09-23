@@ -1,60 +1,210 @@
-use core::arch;
-use std::fs::File;
-use std::io::Write;
+use std::cell::RefCell;
+use std::cmp::{max, min};
 use std::rc::Rc;
 
-use raw_input::Key;
-use slint::{ComponentHandle, Image, ModelRc, ToSharedString, VecModel};
+use bitvec::order::Lsb0;
+use iced::advanced::{Widget, mouse};
+use iced::keyboard::Event::KeyReleased;
+use iced::{Background, Element, Length, Padding, Point, Renderer, Subscription, Theme, Vector, keyboard};
+use iced::widget::{Space, column, container, stack, themer};
+use rfd::FileDialog;
+
+use bitvec::bitvec;
 
 use include_assets::{NamedArchive, include_dir};
-
-use crate::serialization::serializable_layer::SerializableLayer::{self, SerializableObjectLayer, SerializableTileLayer};
-use crate::serialization::serializable_world::SerializableWorld;
+use crate::TilemapEvent::SetRandom;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
-use crate::utils::funcs::Funcs;
-use crate::utils::image_loader::ImageLoader;
-use crate::utils::input_manager::{self, InputManager, KeyEvent};
+use crate::states::state_manager::StateManager;
+use crate::tile_selection::{TileSelection, TileSelectionPoint};
+use crate::tilemap::tilemap::TilemapWorld;
+use crate::updating::input::InputEvent;
+use crate::updating::state::StateEvent;
+use crate::updating::tilemap::TilemapEvent;
+use crate::updating::tileset::TilesetEvent;
+use crate::widgets::nav_area::nav_area;
+use crate::widgets::panel::panel;
+use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
+use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
+use crate::widgets::{layer_selector, tileset_selector, toolbar};
 
 mod tilesets;
 mod utils;
 mod serialization;
 mod primatives;
 mod states;
+mod widgets;
+mod tilemap;
+mod mouse_state;
+mod tile_selection;
+mod updating;
 
-slint::include_modules!();
-
-fn p_pressed() {
-	println!("P Pressed");
+fn main() -> iced::Result {
+	iced::application(Editor::default, Editor::update, Editor::view)
+		.subscription(key_subscription)
+		.title("Entropy Editor")
+		.run()
 }
 
-fn main() -> Result<(), slint::PlatformError> {
+struct Editor {
+	world: Rc<RefCell<TilemapWorld>>,
+	theme: Theme,
+	sidebar_width: f32,
+	sidebar_padding: f32,
+	sidebar_open: bool,
+	selection_state: TileSelection,
+	tileset_selection: TilesetSelection,
+	map_selection: MapSelectionState,
+	state_manager: StateManager,
+} 
+
+impl Default for Editor {
+	fn default() -> Self {
+		Self {
+			world: Default::default(),
+			theme: Theme::Dark,
+			sidebar_width: 300.0,
+			sidebar_padding: 10.0,
+			sidebar_open: true,
+			selection_state: Default::default(),
+			tileset_selection: Default::default(),
+			map_selection: Default::default(),
+			state_manager: StateManager::new(100)
+		}
+	}
+}
+
+fn load() -> Option<TilemapWorld> {
+
 	let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
 
-    let main_window = Rc::new(MainWindow::new()?);
-	let mut input_manager = InputManager::new();
+	let file = FileDialog::new()
+											.add_filter("Tilemap", &[".etm"])
+											.pick_file();
 
-	input_manager.add_keybind(KeyEvent::Up(Key::KeyP), p_pressed);
+	if let Some(load_file) = file {
+		let world = TilemapSerializer::deserialize(load_file.to_str().unwrap()).unwrap();
 
-	Funcs::init(main_window.clone(), archive.clone());
+		return Some(world.as_nonserializable(archive));
+	}
 
-	create_tilemap(main_window.clone(), 10, 10, 3);
-	main_window.set_size(64.0);
-
-	let tileset = TileSet::new(archive.clone(), "Tileset.png", 16, 16);
-	let obj_tileset = TileSet::new(archive.clone(), "Objects.png", 16, 16);
-
-	let tileset_collection = TileSetCollection::new(vec![tileset, obj_tileset]);
-
-	main_window.set_selector_tileset(tileset_collection.get_tileset(0).expect(""));
-	main_window.set_tilesets(tileset_collection);
-
-	main_window.global::<Functions>().invoke_save_state(); // initial save state
-
-    main_window.run()
+	return None;
 }
 
-fn create_tilemap(main_window: Rc<MainWindow>, width: i32, height: i32, layers: i32) {
-	let mut layers_vec: Vec<TileLayer> = Vec::with_capacity(layers as usize);
+fn key_subscription(_editor: &Editor) -> Subscription<Message> {
+	keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
+}
+
+#[derive(Debug, Clone)]
+pub enum Message {
+	Input(InputEvent),
+	Tileset(TilesetEvent),
+	Tilemap(TilemapEvent),
+	State(StateEvent),
+	None,
+}
+
+impl Editor {
+	// these are split up by update type
+	// each update method is in the updating folder
+    fn update(&mut self, message: Message) {
+		match message {
+			Message::Input(event) => {
+				self.update_input(event);
+			},
+
+			Message::Tilemap(event) => {
+				self.update_tilemap(event);
+			},
+
+			Message::Tileset(event) => {
+				self.update_tileset(event);
+			},
+
+			Message::State(event) => {
+				self.update_state(event);
+			}
+			_ => {}
+		}
+    }
+
+    fn view(&self) -> Element<'_, Message, Theme, Renderer> {
+
+		let tilemap_canvas = TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone());
+
+		let content_offset = if self.sidebar_open {
+			self.sidebar_width + self.sidebar_padding * 2.0
+		} else {
+			self.sidebar_padding
+		};
+	
+		let world_display = 
+			container(
+			nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+			.additional_offset(Vector::new(content_offset, 0.0))
+		);
+
+		let tileset_canvas = TilesetCanvas::view(self.world.clone(), self.tileset_selection.clone());
+
+		let mut content = vec![world_display.into()];
+
+		if self.sidebar_open {
+
+			let side_bar = 
+				panel(
+					column![
+
+						Space::new().height(10.0),
+
+						layer_selector::view(self.world.clone(), self.map_selection.clone(), 20.0),
+
+						Space::new().height(10.0),
+						
+						tileset_selector::view(self.world.clone(), &self.tileset_selection),
+
+						Space::new().height(10.0),
+
+						container(
+							nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+							//.max_offset(Vector::ZERO)
+						).width(Length::Fill).height(Length::Fill).clip(true)
+					].into(), 
+					Padding::new(10.0), self.sidebar_width,
+					self.sidebar_padding,
+					self.sidebar_padding,
+					Length::Fill);
+
+			content.push(side_bar.into());
+		}
+
+		let tool_bar = toolbar::view(&self.selection_state, content_offset, self.sidebar_padding);
+
+		content.push(tool_bar);
+
+		themer(Some(self.theme.clone()),
+			stack(content)).background(get_background).into()
+		
+    }
+
+	fn toggle_sidebar(&mut self) {
+		self.sidebar_open = !self.sidebar_open;
+	}
+
+	fn load_world(&mut self, world: TilemapWorld) {
+		self.world = Rc::new(RefCell::new(world));
+
+		self.state_manager = StateManager::new(100);
+		self.state_manager.save_state(&self.world.borrow());
+	}
+}
+
+fn get_background(theme: &Theme) -> Background {
+	return Background::Color(theme.palette().background);
+}
+
+
+
+/*fn create_tilemap(width: i32, height: i32, layers: i32) {
+	let mut layers_vec: Vec<TilemapLayer> = Vec::with_capacity(layers as usize);
 
 	for i in 0..layers {
 		let layer = TileLayer { 
@@ -72,4 +222,4 @@ fn create_tilemap(main_window: Rc<MainWindow>, width: i32, height: i32, layers: 
 
 	main_window.set_layers(layer_models);
 	main_window.set_cols(width);
-}
+}*/
