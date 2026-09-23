@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Renderer, Theme, widget::{Space, checkbox, column, container, mouse_area, row, text}};
 
-use crate::{Message, TileEvent, tilemap::tilemap::TilemapWorld, widgets::tilemap_canvas::MapSelectionState};
+use crate::{Message, TilemapEvent, tilemap::tilemap::TilemapWorld, widgets::tilemap_canvas::MapSelectionState};
 
 pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, 
 					map_selection: MapSelectionState,
@@ -39,7 +39,7 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 			mouse_area(
 				container(
 					row![
-						checkbox::<Message, Theme, Renderer>(enabled).on_toggle(|value| Message::Tile(TileEvent::SetActiveLayerEnabled(value))),
+						checkbox::<Message, Theme, Renderer>(enabled).on_toggle(|value| Message::Tilemap(TilemapEvent::SetActiveLayerEnabled(value))),
 						text(name)
 					]
 				)
@@ -55,7 +55,7 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 				})
 				.width(Length::Fill)
 				.height(Length::Fixed(item_height))
-				).on_press(Message::Tile(TileEvent::SetActiveLayer(layer.get_id()))).into();
+				).on_press(Message::Tilemap(TilemapEvent::SetActiveLayer(layer.get_id()))).into();
 				// TODO: Fix this capturing events
 
 		items.push(item);

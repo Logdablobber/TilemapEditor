@@ -1,13 +1,13 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
-use iced::{Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{canvas, image::FilterMethod}};
+use iced::{Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{canvas::{self, Stroke}, image::FilterMethod}};
 
-use crate::{Message, TileEvent, tile_selection::TileSelection, tilemap::tilemap::{TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection} ;
+use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::tilemap::{TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
 	world: Rc<RefCell<TilemapWorld>>,
-	selection: TileSelection,
+	tile_selection: TileSelection,
 	map_selection: MapSelectionState,
 }
 
@@ -63,8 +63,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 					let selected;
 					
-					if let Some(selected_map) = self.map_selection.selected_map && selected_map == map.id &&
-						state.mouse_tile_x.is_some() {
+					if let Some(selected_map) = self.map_selection.selected_map && selected_map == map.id {
 						selected = true
 					} else { selected = false; }
 
@@ -87,6 +86,51 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 											map.tile_height as f32, 
 											selected,
 											&mut frame);
+
+							renderer.draw_geometry(frame.into_geometry());
+						});
+					}
+
+					// temp selection rect
+					if self.tile_selection.selection_enabled &&
+						!state.dragging_selection &&
+						let Some(pressed_x) = state.pressed_tile_x &&
+						let Some(pressed_y) = state.pressed_tile_y &&
+						let Some(mouse_x) = state.mouse_tile_x &&
+						let Some(mouse_y) = state.mouse_tile_y &&
+						(mouse_x != pressed_x || mouse_y != pressed_y) {
+
+						renderer.with_layer(viewport, |renderer| {
+
+							let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+							let start_x = max(min(pressed_x, mouse_x), 0);
+							let start_y = max(min(pressed_y, mouse_y), 0);
+							let size_x = min(mouse_x.abs_diff(pressed_x) + 1, map.width - start_x);
+							let size_y = min(mouse_y.abs_diff(pressed_y) + 1, map.height - start_y);
+
+							frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
+													Size::new((size_x * map.tile_width) as f32, (size_y * map.tile_height) as f32), 
+													Stroke::default().with_color(theme.palette().primary).with_width(0.75));
+
+							renderer.draw_geometry(frame.into_geometry());
+						});
+					}
+
+					// temp selection rect
+					if 	let Some(start_x) = self.tile_selection.selection_start_x &&
+						let Some(start_y) = self.tile_selection.selection_start_y &&
+						let Some(width) = self.tile_selection.selection_width &&
+						let Some(height) = self.tile_selection.selection_height
+					{
+
+						renderer.with_layer(viewport, |renderer| {
+
+							let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+							frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
+													Size::new((width * map.tile_width) as f32, (height * map.tile_height) as f32), 
+													Stroke::default().with_color(theme.palette().primary).with_width(1.5));
 
 							renderer.draw_geometry(frame.into_geometry());
 						});
@@ -117,20 +161,42 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						match button {
 							iced::mouse::Button::Left => {
 								state.left_down = true;
+
 								if let Some(mouse_x) = state.mouse_tile_x &&
 									let Some(mouse_y) = state.mouse_tile_y {
 
-									shell.publish(Message::Tile(TileEvent::SetTile(mouse_x, mouse_y)));
+									state.pressed_tile_x = state.mouse_tile_x;
+									state.pressed_tile_y = state.mouse_tile_y;
+
+									if self.tile_selection.selection_enabled &&
+										!state.dragging_selection &&
+										self.tile_selection.selection_start_x.is_some() &&
+										Self::is_in_selection(mouse_x, mouse_y, &self.tile_selection) {
+										
+										state.dragging_selection = true;
+										shell.publish(Message::Tilemap(TilemapEvent::PickupSelection));
+										return;
+									}
+
+									if !state.right_down && !self.tile_selection.selection_enabled {
+	
+										shell.publish(Message::Tilemap(TilemapEvent::SetTile(mouse_x, mouse_y)));
+									}
 								}
 								return;
 							},
 							iced::mouse::Button::Right => {
 								state.right_down = true;
 								if let Some(mouse_x) = state.mouse_tile_x &&
-									let Some(mouse_y) = state.mouse_tile_y {
+									let Some(mouse_y) = state.mouse_tile_y && 
+									!state.dragging_selection {
 
-									shell.publish(Message::Tile(TileEvent::EraseTile(mouse_x, mouse_y)));
+									shell.publish(Message::Tilemap(TilemapEvent::EraseTile(mouse_x, mouse_y)));
 								}
+
+								state.pressed_tile_x = None;
+								state.pressed_tile_y = None;
+								shell.request_redraw();
 								return;
 							},
 							_ => {}
@@ -140,6 +206,40 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						match button {
 							iced::mouse::Button::Left => {
 								state.left_down = false;
+
+								if self.tile_selection.selection_enabled &&
+									let Some(mouse_x) = state.mouse_tile_x &&
+									let Some(mouse_y) = state.mouse_tile_y
+								{
+									// drop selection
+									if state.dragging_selection {
+										shell.publish(Message::Tilemap(TilemapEvent::SetTile(self.tile_selection.selection_start_x.unwrap(), self.tile_selection.selection_start_y.unwrap())));
+										shell.publish(Message::Tileset(TilesetEvent::ResetSelection));
+										state.dragging_selection = false;
+									}
+									// discard selection
+									else if let Some(pressed_x) = state.pressed_tile_x &&
+											let Some(pressed_y) = state.pressed_tile_y {
+										if mouse_x == pressed_x && mouse_y == pressed_y {
+											shell.publish(Message::Tilemap(TilemapEvent::ResetDragSelection));
+										} 
+										// create selection
+										else if let Some(selected_map_id) = self.map_selection.selected_map &&
+												let Some(selected_map) = self.world.borrow().get_map(selected_map_id) {
+
+											let start_x = max(min(pressed_x, mouse_x), 0);
+											let start_y = max(min(mouse_y, pressed_y), 0);
+											let width = min(mouse_x.abs_diff(pressed_x) + 1, selected_map.width - start_x);
+											let height = min(mouse_y.abs_diff(pressed_y) + 1, selected_map.height - start_y);
+
+											shell.publish(Message::Tilemap(TilemapEvent::SetDragSelection(start_x, start_y, width, height)));
+										}
+									}
+								}
+
+								state.pressed_tile_x = None;
+								state.pressed_tile_y = None;
+								shell.request_redraw();
 								return;
 							},
 							iced::mouse::Button::Right => {
@@ -187,21 +287,35 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 								return;
 							}
 
-							if self.selection.random_enabled {
-								shell.publish(Message::Tile(TileEvent::RandomizeSelection));
+							if self.tile_selection.random_enabled && !self.tile_selection.selection_enabled {
+								shell.publish(Message::Tileset(TilesetEvent::RandomizeSelection));
 							}
+
+							if state.dragging_selection &&
+								state.left_down &&
+								let Some(previous_mouse_x) = state.mouse_tile_x &&
+								let Some(previous_mouse_y) = state.mouse_tile_y && 
+								Self::is_in_selection(previous_mouse_x, previous_mouse_y, &self.tile_selection) {
+
+								let dx = (position.x as i32) - (previous_mouse_x as i32);
+								let dy = (position.y as i32) - (previous_mouse_y as i32);
+
+								shell.publish(Message::Tilemap(MoveSelection(dx, dy)));
+							}	
 
 							state.mouse_tile_x = Some(position.x);
 							state.mouse_tile_y = Some(position.y);
 
-							if state.left_down {
-								shell.publish(Message::Tile(TileEvent::SetTile(position.x, position.y)));
-								return;
-							}
+							if !self.tile_selection.selection_enabled {
+								if state.left_down {
+									shell.publish(Message::Tilemap(TilemapEvent::SetTile(position.x, position.y)));
+									return;
+								}
 
-							if state.right_down {
-								shell.publish(Message::Tile(TileEvent::EraseTile(position.x, position.y)));
-								return;
+								if state.right_down {
+									shell.publish(Message::Tilemap(TilemapEvent::EraseTile(position.x, position.y)));
+									return;
+								}
 							}
 
 							shell.request_redraw();
@@ -227,7 +341,7 @@ impl<'a> TilemapCanvas {
 
 		TilemapCanvas { 
 			world: world, 
-			selection: selection,
+			tile_selection: selection,
 			map_selection: map_selection }
 	}
 
@@ -254,24 +368,49 @@ impl<'a> TilemapCanvas {
 
 						let mut tile_id = None;
 
-						if selected_layer && 
-							let Some(mouse_x) = state.mouse_tile_x &&
-							let Some(mouse_y) = state.mouse_tile_y &&
-							x >= mouse_x && y >= mouse_y {
+						if selected_layer
+						{
+							if self.tile_selection.selection_enabled {
+								if let Some(start_x) = self.tile_selection.selection_start_x &&
+									x >= start_x &&
+									let Some(start_y) = self.tile_selection.selection_start_y &&
+									y >= start_y &&
+									let Some(width) = self.tile_selection.selection_width &&
+									x < start_x + width &&
+									let Some(height) = self.tile_selection.selection_height &&
+									y < start_y + height {
 
-							if self.selection.random_enabled {
-								if x == mouse_x && y == mouse_y && self.selection.selected_tiles.len() != 0 {
-									tile_id = Some(self.selection.selected_tiles[self.selection.random_index].tile_id);
+									let x1 = x - start_x;
+									let y1 = y - start_y;
+
+									for tile in &self.tile_selection.selected_tiles {
+										if x1 == tile.x && y1 == tile.y {
+											tile_id = Some(tile.tile_id);
+											break;
+										}
+									}
 								}
 							}
-							else {
-								let x1 = x - mouse_x;
-								let y1 = y - mouse_y;
+							else if !state.right_down &&
+									let Some(mouse_x) = state.mouse_tile_x &&
+									let Some(mouse_y) = state.mouse_tile_y &&
+									x >= mouse_x && y >= mouse_y &&
+									Self::is_in_selection(x, y, &self.tile_selection){
 
-								for tile in &self.selection.selected_tiles {
-									if x1 == tile.x && y1 == tile.y {
-										tile_id = Some(tile.tile_id);
-										break;
+								if self.tile_selection.random_enabled {
+									if x == mouse_x && y == mouse_y && self.tile_selection.selected_tiles.len() != 0 {
+										tile_id = Some(self.tile_selection.selected_tiles[self.tile_selection.random_index].tile_id);
+									}
+								}
+								else {
+									let x1 = x - mouse_x;
+									let y1 = y - mouse_y;
+
+									for tile in &self.tile_selection.selected_tiles {
+										if x1 == tile.x && y1 == tile.y {
+											tile_id = Some(tile.tile_id);
+											break;
+										}
 									}
 								}
 							}
@@ -297,6 +436,20 @@ impl<'a> TilemapCanvas {
 		}
 		
 	}
+
+
+	pub fn is_in_selection(x: usize, y: usize, selection: &TileSelection) -> bool {
+	
+		if let Some(start_x) = selection.selection_start_x &&
+			let Some(start_y) = selection.selection_start_y &&
+			let Some(width) = selection.selection_width &&
+			let Some(height) = selection.selection_height {
+			
+			return x >= start_x && y >= start_y && x < start_x + width && y < start_y + height;	
+		}
+
+		return true;
+	}
 }
 
 #[derive(Default)]
@@ -305,7 +458,9 @@ pub struct TilemapState {
 	pub right_down: bool,
 	pub mouse_tile_x: Option<usize>,
 	pub mouse_tile_y: Option<usize>,
-	
+	pub pressed_tile_x: Option<usize>,
+	pub pressed_tile_y: Option<usize>,
+	pub dragging_selection: bool,
 }
 
 #[derive(Debug, Clone)]

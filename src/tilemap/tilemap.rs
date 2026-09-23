@@ -1,6 +1,6 @@
 use iced::Size;
 
-use crate::{tile_selection::TileSelection, tilesets::tileset_collection::TilesetCollection};
+use crate::{tile_selection::TileSelection, tilesets::tileset_collection::TilesetCollection, widgets::tilemap_canvas::TilemapCanvas};
 
 // TODO: Get rid of serializable classes?
 #[derive(Debug, Default, Clone)]
@@ -97,6 +97,8 @@ impl TilemapWorld {
 					continue;
 				}
 
+				if !TilemapCanvas::is_in_selection(x1, y1, tiles) { continue; }
+
 				let index = y1 * width + x1;
 				
 				tile_layer.set_tile(index, tile.tile_id);
@@ -176,6 +178,14 @@ impl TilemapLayer {
 		}
 
 		return 0;
+	}
+
+	pub fn is_tile_layer(&self) -> bool {
+		if let TilemapLayer::TileLayer(_) = &self {
+			return true;
+		}
+
+		return false;
 	}
 
 	pub fn get_enabled(&self) -> bool {
