@@ -1,6 +1,6 @@
 use iced::{Point, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap::TilemapLayer, updating::{state::StateEvent, tilemap::TilemapEvent}};
+use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap::TilemapLayer, updating::{dialog::DialogEvent, state::StateEvent, tilemap::TilemapEvent}};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -40,6 +40,9 @@ impl Editor {
 									"y" if modifiers.control() => {
 										self.update(Message::State(StateEvent::Redo));
 									},
+									"t" => {
+										self.update(Message::Dialog(DialogEvent::OpenTilesetDialog));
+									}
 									_ => {}
 								}
 							}

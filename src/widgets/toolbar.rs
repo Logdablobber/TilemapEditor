@@ -12,9 +12,9 @@ pub fn view<'a>(tile_selection: &TileSelection, horizontal_offset: f32, spacing:
 			.width(Length::Fill)
 			.style(move |theme: &Theme, _status| {
 				let palette = if selection_enabled {
-					theme.extended_palette().primary.base
-				} else {
 					theme.extended_palette().primary.weak
+				} else {
+					theme.extended_palette().primary.base
 				};
 
 				button::Style { 
@@ -32,9 +32,9 @@ pub fn view<'a>(tile_selection: &TileSelection, horizontal_offset: f32, spacing:
 			.width(Length::Fill)
 			.style(move |theme: &Theme, _status| {
 				let palette = if random_enabled {
-					theme.extended_palette().primary.base
-				} else {
 					theme.extended_palette().primary.weak
+				} else {
+					theme.extended_palette().primary.base
 				};
 
 				button::Style { 

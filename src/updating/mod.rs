@@ -2,3 +2,4 @@ pub mod input;
 pub mod tilemap;
 pub mod tileset;
 pub mod state;
+pub mod dialog;

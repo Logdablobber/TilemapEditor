@@ -5,7 +5,7 @@ use iced::{Element, Length, Renderer, Theme, widget::{Space, checkbox, column, c
 use crate::{Message, TilemapEvent, tilemap::tilemap::TilemapWorld, widgets::tilemap_canvas::MapSelectionState};
 
 pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, 
-					map_selection: MapSelectionState,
+					map_selection: &MapSelectionState,
 					item_height: f32) -> Element<'a, Message> {
 
 	let world = world.borrow();

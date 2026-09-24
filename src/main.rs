@@ -1,14 +1,16 @@
-#![windows_subsystem = "windows"]
+#![windows_subsystem = "console"]
 
 use std::cell::RefCell;
 use std::cmp::{max, min};
+use std::default;
 use std::rc::Rc;
 
 use bitvec::order::Lsb0;
 use iced::advanced::{Widget, mouse};
 use iced::keyboard::Event::KeyReleased;
-use iced::{Background, Element, Length, Padding, Point, Renderer, Subscription, Theme, Vector, keyboard};
-use iced::widget::{Space, column, container, stack, themer};
+use iced::window::{Settings, resize_events};
+use iced::{Background, Element, Length, Padding, Point, Renderer, Size, Subscription, Theme, Vector, keyboard};
+use iced::widget::{Space, column, container, float, stack, themer};
 use rfd::FileDialog;
 
 use bitvec::bitvec;
@@ -19,15 +21,17 @@ use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap::TilemapWorld;
+use crate::updating::dialog::DialogEvent;
 use crate::updating::input::InputEvent;
 use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
+use crate::widgets::dialog_panel::{self, DialogState};
 use crate::widgets::nav_area::nav_area;
 use crate::widgets::panel::panel;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
 use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
-use crate::widgets::{layer_selector, tileset_selector, toolbar};
+use crate::widgets::{layer_selector, sidebar, tileset_selector, toolbar};
 
 mod tilesets;
 mod utils;
@@ -41,9 +45,19 @@ mod tile_selection;
 mod updating;
 
 fn main() -> iced::Result {
+
+	let settings = Settings {
+		min_size: Some(Size::new(650.0, 480.0)),
+
+		..Default::default()
+	};
+
+	println!("Booting!");
+
 	iced::application(Editor::default, Editor::update, Editor::view)
 		.subscription(key_subscription)
 		.title("Entropy Editor")
+		.window(settings)
 		.run()
 }
 
@@ -57,7 +71,8 @@ struct Editor {
 	tileset_selection: TilesetSelection,
 	map_selection: MapSelectionState,
 	state_manager: StateManager,
-} 
+	current_dialog: DialogState
+}
 
 impl Default for Editor {
 	fn default() -> Self {
@@ -70,6 +85,7 @@ impl Default for Editor {
 			selection_state: Default::default(),
 			tileset_selection: Default::default(),
 			map_selection: Default::default(),
+			current_dialog: Default::default(),
 			state_manager: StateManager::new(100)
 		}
 	}
@@ -102,6 +118,7 @@ pub enum Message {
 	Tileset(TilesetEvent),
 	Tilemap(TilemapEvent),
 	State(StateEvent),
+	Dialog(DialogEvent),
 	None,
 }
 
@@ -124,6 +141,10 @@ impl Editor {
 
 			Message::State(event) => {
 				self.update_state(event);
+			},
+
+			Message::Dialog(event) => {
+				self.update_dialog(event);
 			}
 			_ => {}
 		}
@@ -145,35 +166,13 @@ impl Editor {
 			.additional_offset(Vector::new(content_offset, 0.0))
 		);
 
-		let tileset_canvas = TilesetCanvas::view(self.world.clone(), self.tileset_selection.clone());
-
 		let mut content = vec![world_display.into()];
 
 		if self.sidebar_open {
 
-			let side_bar = 
-				panel(
-					column![
-
-						Space::new().height(10.0),
-
-						layer_selector::view(self.world.clone(), self.map_selection.clone(), 20.0),
-
-						Space::new().height(10.0),
-						
-						tileset_selector::view(self.world.clone(), &self.tileset_selection),
-
-						Space::new().height(10.0),
-
-						container(
-							nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-							//.max_offset(Vector::ZERO)
-						).width(Length::Fill).height(Length::Fill).clip(true)
-					].into(), 
-					Padding::new(10.0), self.sidebar_width,
-					self.sidebar_padding,
-					self.sidebar_padding,
-					Length::Fill);
+			let side_bar = sidebar::view(self.world.clone(), &self.map_selection, &self.tileset_selection,
+															self.sidebar_width,
+															self.sidebar_padding);
 
 			content.push(side_bar.into());
 		}
@@ -181,6 +180,8 @@ impl Editor {
 		let tool_bar = toolbar::view(&self.selection_state, content_offset, self.sidebar_padding);
 
 		content.push(tool_bar);
+
+		content.push(dialog_panel::view(&self.current_dialog));
 
 		themer(Some(self.theme.clone()),
 			stack(content)).background(get_background).into()

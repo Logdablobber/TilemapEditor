@@ -5,3 +5,7 @@ pub mod tileset_canvas;
 pub mod tileset_selector;
 pub mod layer_selector;
 pub mod toolbar;
+pub mod sidebar;
+pub mod dialog_panel;
+pub mod dialogs;
+pub mod reorderable_list;
