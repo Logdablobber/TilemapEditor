@@ -1,6 +1,6 @@
 use std::cmp::{max, min};
 use bitvec::{bitvec, order::Lsb0};
-use iced::Point;
+use iced::{Point, Task};
 
 use crate::{Editor, Message, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
 
@@ -19,7 +19,7 @@ pub enum TilesetEvent {
 }
 
 impl Editor {
-	pub fn update_tileset(&mut self, event: TilesetEvent) {
+	pub fn update_tileset(&mut self, event: TilesetEvent) -> Task<Message> {
 		match event {
 			TilesetEvent::ToggleSidebar => {
 				self.toggle_sidebar();
@@ -32,74 +32,76 @@ impl Editor {
 				}
 				
 				if suppress_update {
-					return;
+					return Task::none();
 				}
 
-				self.update(Message::Tileset(TilesetEvent::UpdateSelection));
+				return self.update(Message::Tileset(TilesetEvent::UpdateSelection));
 			},
 			TilesetEvent::SetTilesetSelection(selection, value) => {
 
-				self.update(Message::Tileset(TilesetEvent::ClearTilesetSelection(true)));
+				let mut task = self.update(Message::Tileset(TilesetEvent::ClearTilesetSelection(true)));
 
 				let mut rows = self.tileset_selection.selected_tiles.len();
 				if rows == 0 {
 					// if the map is empty, try reinitalizing it
-					self.update(Message::Tileset(TilesetEvent::SetActiveTileset(self.tileset_selection.selected_tileset)));
+					task = task.chain(self.update(Message::Tileset(TilesetEvent::SetActiveTileset(self.tileset_selection.selected_tileset))));
 
 					rows = self.tileset_selection.selected_tiles.len();
 
 					// if it's still empty, then fuck off
 					if rows == 0 {
-						return;
+						return task;
 					}
 				}
 				let cols = self.tileset_selection.selected_tiles[0].len();
 
 				if selection.x >= cols || selection.y >= rows {
-					return;
+					return task;
 				}
 
 				self.tileset_selection.selected_tiles[selection.y].set(selection.x, value);
 
-				self.update(Message::Tileset(TilesetEvent::UpdateSelection));
+				return task.chain(self.update(Message::Tileset(TilesetEvent::UpdateSelection)));
 			},
 			TilesetEvent::ToggleTilesetSelection(selection) => {
+				let mut task = Task::none();
 
 				let mut rows = self.tileset_selection.selected_tiles.len();
 				if rows == 0 {
 					// if the map is empty, try reinitalizing it
-					self.update(Message::Tileset(TilesetEvent::SetActiveTileset(self.tileset_selection.selected_tileset)));
+					task = task.chain(self.update(Message::Tileset(TilesetEvent::SetActiveTileset(self.tileset_selection.selected_tileset))));
 
 					rows = self.tileset_selection.selected_tiles.len();
 
 					// if it's still empty, then fuck off
 					if rows == 0 {
-						return;
+						return task;
 					}
 				}
 				let cols = self.tileset_selection.selected_tiles[0].len();
 
 				if selection.x >= cols || selection.y >= rows {
-					return;
+					return task;
 				}
 
 				let value = self.tileset_selection.selected_tiles[selection.y][selection.x];
 				self.tileset_selection.selected_tiles[selection.y].set(selection.x, !value);
 
-				self.update(Message::Tileset(TilesetEvent::UpdateSelection));
+				return task.chain(self.update(Message::Tileset(TilesetEvent::UpdateSelection)));
 			},
 			TilesetEvent::SetTilesetRect(start, end, value) => {
+				let mut task = Task::none();
 
 				let mut rows = self.tileset_selection.selected_tiles.len();
 				if rows == 0 {
 					// if the map is empty, try reinitalizing it
-					self.update(Message::Tileset(TilesetEvent::SetActiveTileset(self.tileset_selection.selected_tileset)));
+					task = task.chain(self.update(Message::Tileset(TilesetEvent::SetActiveTileset(self.tileset_selection.selected_tileset))));
 
 					rows = self.tileset_selection.selected_tiles.len();
 
 					// if it's still empty, then fuck off
 					if rows == 0 {
-						return;
+						return task;
 					}
 				}
 
@@ -116,7 +118,7 @@ impl Editor {
 					}
 				}
 
-				self.update(Message::Tileset(TilesetEvent::UpdateSelection));
+				return task.chain(self.update(Message::Tileset(TilesetEvent::UpdateSelection)));
 			},
 			TilesetEvent::SetActiveTileset(id) => {
 				let world = self.world.clone();
@@ -126,7 +128,7 @@ impl Editor {
 
 				if tileset.is_none() {
 					println!("Tileset with id {} does not exist", id);
-					return;				
+					return Task::none();				
 				}
 
 				let tileset = tileset.unwrap();
@@ -144,7 +146,7 @@ impl Editor {
 					self.tileset_selection.selected_tiles.push(row);
 				}
 
-				self.update(Message::Tileset(TilesetEvent::UpdateSelection));
+				return self.update(Message::Tileset(TilesetEvent::UpdateSelection));
 			},
 			TilesetEvent::SetActiveTilesetName(name) => {
 				let world = self.world.clone();
@@ -153,15 +155,14 @@ impl Editor {
 				let tileset = world.tilesets.get_tileset_by_name(name);
 
 				if let Some(tileset) = tileset {
-					self.update(Message::Tileset(TilesetEvent::SetActiveTileset(tileset.id)));
+					return self.update(Message::Tileset(TilesetEvent::SetActiveTileset(tileset.id)));
 				}
 			},
 			TilesetEvent::UpdateSelection => {
 				TilesetCanvas::update_selection_borders(&mut self.tileset_selection);
 
 				if self.selection_state.selection_enabled {
-					self.update(Message::Tileset(TilesetEvent::ResetTileSelection));
-					return;
+					return self.update(Message::Tileset(TilesetEvent::ResetTileSelection));
 				}
 
 				let cols;
@@ -177,7 +178,7 @@ impl Editor {
 					let tileset = world.tilesets.get_tileset_by_id(self.tileset_selection.selected_tileset);
 
 					if tileset.is_none() {
-						return;
+						return Task::none();
 					}
 
 					let tileset = tileset.unwrap();
@@ -188,8 +189,10 @@ impl Editor {
 					tileset_id = tileset.id;
 				}
 
+				let mut task = Task::none();
+
 				if self.tileset_selection.selected_tiles.len() == 0 {
-					self.update(Message::Tileset(TilesetEvent::SetActiveTileset(tileset_id)));
+					task = task.chain(self.update(Message::Tileset(TilesetEvent::SetActiveTileset(tileset_id))));
 
 					if self.tileset_selection.selected_tiles.len() == 0 {
 						self.selection_state.selected_tiles = vec![];
@@ -231,8 +234,10 @@ impl Editor {
 				self.selection_state.selected_tiles = selection;
 
 				if self.selection_state.random_enabled {
-					self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
+					task = task.chain(self.update(Message::Tileset(TilesetEvent::RandomizeSelection)));
 				}
+
+				return task;
 			},
 			TilesetEvent::ResetTileSelection => {
 				self.selection_state.selected_tiles = vec![];
@@ -242,11 +247,13 @@ impl Editor {
 
 				if selection_count <= 1 {
 					self.selection_state.random_index = 0;
-					return;
+					return Task::none();
 				}
 
 				self.selection_state.random_index = rand::random_range(0..selection_count);
 			},
 		}
+
+		Task::none()
 	}
 }

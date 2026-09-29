@@ -1,4 +1,4 @@
-use iced::{Point, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
+use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
 use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap::TilemapLayer, updating::{dialog::DialogEvent, state::StateEvent, tilemap::TilemapEvent}};
 
@@ -11,7 +11,7 @@ pub enum InputEvent {
 }
 
 impl Editor {
-	pub fn update_input(&mut self, event: InputEvent) {
+	pub fn update_input(&mut self, event: InputEvent) -> Task<Message> {
 	
 		match event {
 			InputEvent::KeyEvent(event) => {
@@ -26,22 +26,22 @@ impl Editor {
 										}
 									},
 									"l" => {
-										self.update(Message::Tileset(TilesetEvent::ToggleSidebar));
+										return self.update(Message::Tileset(TilesetEvent::ToggleSidebar));
 									},
 									"r" => {
-										self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
+										return self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
 									},
 									"s" => {
-										self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
+										return self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
 									},
 									"z" if modifiers.control() => {
-										self.update(Message::State(StateEvent::Undo));
+										return self.update(Message::State(StateEvent::Undo));
 									},
 									"y" if modifiers.control() => {
-										self.update(Message::State(StateEvent::Redo));
+										return self.update(Message::State(StateEvent::Redo));
 									},
 									"t" => {
-										self.update(Message::Dialog(DialogEvent::OpenTilesetDialog));
+										return self.update(Message::Dialog(DialogEvent::OpenTilesetDialog));
 									}
 									_ => {}
 								}
@@ -66,7 +66,7 @@ impl Editor {
 												let map = world.get_map_mut(map_id);
 
 												if map.is_none() {
-													return;
+													return Task::none();
 												}
 
 												let map = map.unwrap();
@@ -88,7 +88,7 @@ impl Editor {
 												}
 											}
 
-											self.update(Message::State(StateEvent::SaveState));
+											return self.update(Message::State(StateEvent::SaveState))
 										}
 										
 									},
@@ -103,5 +103,7 @@ impl Editor {
 			},
 			_ => {}
 		}
-	}
+
+		Task::none()
+	}	
 }

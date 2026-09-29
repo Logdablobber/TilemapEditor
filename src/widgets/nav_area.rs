@@ -192,10 +192,16 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 							state.offset += mouse_pos * offset_scale;
 							state.clamp_offset();
 
-							// Note: this may cause unintended behavior when world_offset gets clamped
-							let unscaled_mouse_pos = cursor.position_in(*viewport).unwrap() - Vector::new(bounds.x, bounds.y);
+							if let Some(cursor_pos) = cursor.position_in(*viewport) {
+								// Note: this may cause unintended behavior when world_offset gets clamped
+								let unscaled_mouse_pos = cursor_pos - Vector::new(bounds.x, bounds.y);
 
-							state.mouse.pos = Some(Vector::new(unscaled_mouse_pos.x, unscaled_mouse_pos.y) * zoom_scale_inverse);
+								state.mouse.pos = Some(Vector::new(unscaled_mouse_pos.x, unscaled_mouse_pos.y) * zoom_scale_inverse);
+							}
+							else {
+								state.mouse.pos = None;
+							}
+							
 
 							shell.request_redraw();
 						}

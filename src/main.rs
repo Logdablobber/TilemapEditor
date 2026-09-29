@@ -1,15 +1,16 @@
 #![windows_subsystem = "console"]
 
 use std::cell::RefCell;
-use std::cmp::{max, min};
-use std::default;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::fmt::Debug;
 
 use bitvec::order::Lsb0;
+use iced::advanced::widget::Operation;
 use iced::advanced::{Widget, mouse};
 use iced::keyboard::Event::KeyReleased;
 use iced::window::{Settings, resize_events};
-use iced::{Background, Element, Length, Padding, Point, Renderer, Size, Subscription, Theme, Vector, keyboard};
+use iced::{Background, Element, Length, Padding, Point, Renderer, Size, Subscription, Task, Theme, Vector, keyboard};
 use iced::widget::{Space, column, container, float, stack, themer};
 use rfd::FileDialog;
 
@@ -112,42 +113,63 @@ fn key_subscription(_editor: &Editor) -> Subscription<Message> {
 	keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub enum Message {
 	Input(InputEvent),
 	Tileset(TilesetEvent),
 	Tilemap(TilemapEvent),
 	State(StateEvent),
 	Dialog(DialogEvent),
+	Run(Arc<Task<()>>),
 	None,
+}
+
+impl Debug for Message {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			Self::Input(arg0) => f.debug_tuple("Input").field(arg0).finish(),
+			Self::Tileset(arg0) => f.debug_tuple("Tileset").field(arg0).finish(),
+			Self::Tilemap(arg0) => f.debug_tuple("Tilemap").field(arg0).finish(),
+			Self::State(arg0) => f.debug_tuple("State").field(arg0).finish(),
+			Self::Dialog(arg0) => f.debug_tuple("Dialog").field(arg0).finish(),
+			Self::Run(_) => f.debug_tuple("Run").field(&"N/A").finish(),
+			Self::None => write!(f, "None"),
+		}
+	}
 }
 
 impl Editor {
 	// these are split up by update type
 	// each update method is in the updating folder
-    fn update(&mut self, message: Message) {
+    fn update(&mut self, message: Message) -> Task<Message> {
 		match message {
 			Message::Input(event) => {
-				self.update_input(event);
+				return self.update_input(event)
 			},
 
 			Message::Tilemap(event) => {
-				self.update_tilemap(event);
+				return self.update_tilemap(event)
 			},
 
 			Message::Tileset(event) => {
-				self.update_tileset(event);
+				return self.update_tileset(event)
 			},
 
 			Message::State(event) => {
-				self.update_state(event);
+				return self.update_state(event)
 			},
 
 			Message::Dialog(event) => {
-				self.update_dialog(event);
-			}
+				return self.update_dialog(event)
+			},
+
+			Message::Run(task) => {
+				return task
+			},
 			_ => {}
 		}
+
+		Task::none()
     }
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {

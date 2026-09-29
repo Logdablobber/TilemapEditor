@@ -1,5 +1,7 @@
 use std::cmp::max;
 
+use iced::Task;
+
 use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap::TilemapLayer::TileLayer, updating::tileset::TilesetEvent, widgets::tilemap_canvas::TilemapCanvas};
 
 #[derive(Debug, Clone)]
@@ -20,7 +22,7 @@ pub enum TilemapEvent {
 }
 
 impl Editor {
-	pub fn update_tilemap(&mut self, event: TilemapEvent) {
+	pub fn update_tilemap(&mut self, event: TilemapEvent) -> Task<Message> {
 		match event {
 			TilemapEvent::SetTile(x, y) => {
 				if let Some(selected_map) = self.map_selection.selected_map &&
@@ -28,21 +30,21 @@ impl Editor {
 					
 					if self.selection_state.random_enabled && !self.selection_state.selection_enabled {
 						if self.selection_state.selected_tiles.len() == 0 {
-							return;
+							return Task::none();
 						}
 
-						if !TilemapCanvas::is_in_selection(x, y, &self.selection_state) {return;}
+						if !TilemapCanvas::is_in_selection(x, y, &self.selection_state) {return Task::none();}
 
 						let selection = self.selection_state.selected_tiles[self.selection_state.random_index].tile_id;
 
 						self.world.borrow_mut().set_tile(selected_map, selected_layer, x, y, selection);
-						return;
+						return Task::none();
 					}
 					self.world.borrow_mut().set_tiles(selected_map, selected_layer, x, y, &self.selection_state);
 				}
 			},
 			TilemapEvent::EraseTile(x, y) => {
-				if !TilemapCanvas::is_in_selection(x, y, &self.selection_state) {return;}
+				if !TilemapCanvas::is_in_selection(x, y, &self.selection_state) {return Task::none();}
 
 				if let Some(selected_map) = self.map_selection.selected_map &&
 					let Some(selected_layer) = self.map_selection.selected_layer {
@@ -51,30 +53,30 @@ impl Editor {
 				}
 			},
 			TilemapEvent::ToggleRandom => {
-				self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
+				return self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
 			},
 			TilemapEvent::SetRandom(value) => {
 				self.selection_state.random_enabled = value;
 
 				if value {
-					self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
+					return self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
 				}
 			},
 			TilemapEvent::ToggleSelectionMode => {
-				self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
+				return self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
 			}
 			TilemapEvent::SetSelectionMode(value) => {
 				self.selection_state.selection_enabled = value;
 
 				if value {
-					self.update(Message::Tileset(TilesetEvent::ClearTilesetSelection(false)));
+					return self.update(Message::Tileset(TilesetEvent::ClearTilesetSelection(false)));
 				} else {
-					self.update(Message::Tileset(TilesetEvent::UpdateSelection));
+					return self.update(Message::Tileset(TilesetEvent::UpdateSelection));
 				}
 			},
 			TilemapEvent::SetActiveLayer(id) => {
 				if self.map_selection.selected_map.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let is_tile_layer;
@@ -85,13 +87,13 @@ impl Editor {
 					let map = world.get_map(self.map_selection.selected_map.unwrap());
 
 					if map.is_none() {
-						return;
+						return Task::none();
 					}
 
 					let layer = map.unwrap().get_layer(id);
 
 					if layer.is_none() {
-						return;
+						return Task::none();
 					}
 
 					is_tile_layer = layer.unwrap().is_tile_layer();
@@ -99,12 +101,12 @@ impl Editor {
 				}
 
 				if !is_tile_layer {
-					self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
 				}
 			},
 			TilemapEvent::SetActiveLayerName(name) => {
 				if self.map_selection.selected_map.is_none() || self.map_selection.selected_layer.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let mut world = self.world.borrow_mut();
@@ -112,13 +114,13 @@ impl Editor {
 				let map = world.get_map_mut(self.map_selection.selected_map.unwrap());
 
 				if map.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let layer = map.unwrap().get_layer_mut(self.map_selection.selected_layer.unwrap());
 
 				if layer.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let layer = layer.unwrap();
@@ -127,7 +129,7 @@ impl Editor {
 			},
 			TilemapEvent::SetActiveLayerEnabled(enabled) => {
 				if self.map_selection.selected_map.is_none() || self.map_selection.selected_layer.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let mut world = self.world.borrow_mut();
@@ -135,13 +137,13 @@ impl Editor {
 				let map = world.get_map_mut(self.map_selection.selected_map.unwrap());
 
 				if map.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let layer = map.unwrap().get_layer_mut(self.map_selection.selected_layer.unwrap());
 
 				if layer.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let layer = layer.unwrap();
@@ -165,7 +167,7 @@ impl Editor {
 			},
 			TilemapEvent::PickupSelection => {
 				if self.map_selection.selected_map.is_none() || self.map_selection.selected_layer.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let mut world = self.world.borrow_mut();
@@ -173,7 +175,7 @@ impl Editor {
 				let map = world.get_map_mut(self.map_selection.selected_map.unwrap());
 
 				if map.is_none() {
-					return;
+					return Task::none();
 				}
 
 				let map = map.unwrap();
@@ -184,7 +186,7 @@ impl Editor {
 				let layer = map.get_layer_mut(self.map_selection.selected_layer.unwrap());
 
 				if layer.is_none() {
-					return;
+					return Task::none();
 				}
 
 				if let TileLayer(layer) = layer.unwrap() &&
@@ -225,5 +227,7 @@ impl Editor {
 				}
 			},
 		}
+
+		Task::none()
 	}
 }

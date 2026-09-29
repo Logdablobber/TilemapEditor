@@ -1,4 +1,6 @@
-use crate::Editor;
+use iced::Task;
+
+use crate::{Editor, Message};
 
 #[derive(Debug, Clone)]
 pub enum StateEvent {
@@ -9,7 +11,7 @@ pub enum StateEvent {
 
 impl Editor {
 
-	pub fn update_state(&mut self, event: StateEvent) {
+	pub fn update_state(&mut self, event: StateEvent) -> Task<Message> {
 	
 		match event {
 			StateEvent::Undo => {
@@ -22,5 +24,7 @@ impl Editor {
 				self.state_manager.save_state(&self.world.borrow());
 			}
 		}
+
+		Task::none()
 	}
 }
