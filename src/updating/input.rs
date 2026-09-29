@@ -58,7 +58,7 @@ impl Editor {
 											let Some(layer_id) = self.map_selection.selected_layer {
 
 											// clear the selection if it's being dragged
-											self.update(Message::Tileset(TilesetEvent::ResetTileSelection));
+											let task = self.update(Message::Tileset(TilesetEvent::ResetTileSelection));
 
 											{
 												let mut world = self.world.borrow_mut();
@@ -88,7 +88,7 @@ impl Editor {
 												}
 											}
 
-											return self.update(Message::State(StateEvent::SaveState))
+											return task.chain(self.update(Message::State(StateEvent::SaveState)));
 										}
 										
 									},

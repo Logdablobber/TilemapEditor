@@ -113,29 +113,14 @@ fn key_subscription(_editor: &Editor) -> Subscription<Message> {
 	keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub enum Message {
 	Input(InputEvent),
 	Tileset(TilesetEvent),
 	Tilemap(TilemapEvent),
 	State(StateEvent),
 	Dialog(DialogEvent),
-	Run(Arc<Task<()>>),
 	None,
-}
-
-impl Debug for Message {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		match self {
-			Self::Input(arg0) => f.debug_tuple("Input").field(arg0).finish(),
-			Self::Tileset(arg0) => f.debug_tuple("Tileset").field(arg0).finish(),
-			Self::Tilemap(arg0) => f.debug_tuple("Tilemap").field(arg0).finish(),
-			Self::State(arg0) => f.debug_tuple("State").field(arg0).finish(),
-			Self::Dialog(arg0) => f.debug_tuple("Dialog").field(arg0).finish(),
-			Self::Run(_) => f.debug_tuple("Run").field(&"N/A").finish(),
-			Self::None => write!(f, "None"),
-		}
-	}
 }
 
 impl Editor {
@@ -161,10 +146,6 @@ impl Editor {
 
 			Message::Dialog(event) => {
 				return self.update_dialog(event)
-			},
-
-			Message::Run(task) => {
-				return task
 			},
 			_ => {}
 		}

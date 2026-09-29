@@ -14,7 +14,7 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>) -> Element<'a, Message, Theme,
 		column![
 			"Tilesets",
 
-			ReorderableList::new(tilesets, 30.0, 50.0)
+			ReorderableList::new(tilesets, 30.0, 30.0)
 		].align_x(Horizontal::Center)
 	).width(Length::Fixed(600.0)).height(Length::Fixed(400.0)).into()
 }
