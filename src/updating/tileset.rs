@@ -1,6 +1,6 @@
 use std::cmp::{max, min};
 use bitvec::{bitvec, order::Lsb0};
-use iced::{Point, Task};
+use iced::{Point, Task, advanced::{Widget, widget::operate}, task, widget::{Action, operation}, window::Action};
 
 use crate::{Editor, Message, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
 
@@ -16,6 +16,8 @@ pub enum TilesetEvent {
 	UpdateSelection,
 	RandomizeSelection,
 	ResetTileSelection,
+	UpdateTilesets,
+	UpdateTilesetOrder(Vec<usize>)
 }
 
 impl Editor {
@@ -252,6 +254,14 @@ impl Editor {
 
 				self.selection_state.random_index = rand::random_range(0..selection_count);
 			},
+			TilesetEvent::UpdateTilesets => {
+				let operation = 
+
+				return Task::map(operate(operation), |order| Message::Tileset(TilesetEvent::UpdateTilesetOrder(order)));
+			}
+			TilesetEvent::UpdateTilesetOrder(order) => {
+			
+			}
 		}
 
 		Task::none()
