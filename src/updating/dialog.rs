@@ -1,10 +1,11 @@
 use iced::{Task, task};
 
-use crate::{Editor, Message, updating::dialog::DialogEvent::OpenTilesetDialog, widgets::dialog_panel::DialogState};
+use crate::{Editor, Message, updating::dialog::DialogEvent::{CloseDialogs, OpenTilesetDialog}, widgets::dialog_panel::DialogState};
 
 #[derive(Debug, Clone)]
 pub enum DialogEvent {
 	OpenTilesetDialog,
+	CloseDialogs,
 }
 
 impl Editor {
@@ -14,6 +15,9 @@ impl Editor {
 			OpenTilesetDialog => {
 				println!("Openning Dialog!");
 				self.current_dialog = DialogState::TilesetDialog(self.world.clone());
+			},
+			CloseDialogs => {
+				self.current_dialog = DialogState::None;
 			}
 		}
 

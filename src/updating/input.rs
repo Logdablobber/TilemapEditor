@@ -28,12 +28,6 @@ impl Editor {
 									"l" => {
 										return self.update(Message::Tileset(TilesetEvent::ToggleSidebar));
 									},
-									"r" => {
-										return self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
-									},
-									"s" => {
-										return self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
-									},
 									"z" if modifiers.control() => {
 										return self.update(Message::State(StateEvent::Undo));
 									},
@@ -42,6 +36,9 @@ impl Editor {
 									},
 									"t" => {
 										return self.update(Message::Dialog(DialogEvent::OpenTilesetDialog));
+									},
+									"g" => {
+										return self.update(Message::Tileset(TilesetEvent::UpdateTilesets));
 									}
 									_ => {}
 								}

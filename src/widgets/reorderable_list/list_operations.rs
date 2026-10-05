@@ -1,8 +1,6 @@
 use iced::{advanced::widget::{Operation, operation::Outcome}, widget::Id};
 
-pub trait OrderedList {
-	fn get_order(&self) -> Vec<usize>;
-}
+use crate::widgets::reorderable_list::reorderable_list::ReorderableListState;
 
 pub fn get_list_order(target: Id) -> impl Operation<Vec<usize>> + Send {
 	struct GetListOrder {
@@ -19,9 +17,8 @@ pub fn get_list_order(target: Id) -> impl Operation<Vec<usize>> + Send {
 		)
 		{
 			if let Some(id) = id && *id == self.target {
-				let list = state.downcast_mut::<Box<dyn OrderedList>>();
 
-				if let Some(list) = list {
+				if let Some(list) = state.downcast_mut::<ReorderableListState>() {
 					self.order = Some(list.get_order());
 				}
 			}

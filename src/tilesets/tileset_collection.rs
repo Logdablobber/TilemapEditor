@@ -95,4 +95,60 @@ impl TilesetCollection {
 	pub fn get_tileset_names(&self) -> Vec<String> {
 		return self.tilesets.iter().map(|x| x.text.clone()).collect();
 	}
+
+	pub fn get_first_guids(&self) -> Vec<u32> {
+		return self.tilesets.iter().map(|x| x.first_guid as u32).collect();
+	}
+
+	/**
+	this function reorders the tilesets based on the order inputed
+
+	`[2, 0, 1]` would move the first item to the third position, the second item to first position, and so on
+
+	it also returns the new first guids of each tileset, in the original order
+	to be used in updating all the tile guids
+
+	returns None if no changes in order have been made
+	*/
+	pub fn reorder_tilesets(&mut self, order: Vec<usize>) -> Option<Vec<u32>> {
+		if order.len() != self.tilesets.len() {
+			panic!("Order length does not match tileset length");
+		}
+
+		if order.is_sorted() {
+			println!("Order unchanged");
+			return None;
+		}
+
+		let tileset_count = self.tilesets.len();
+
+		let mut old_order = vec![0; tileset_count];
+
+		let mut index = 0;
+		self.tilesets.sort_by_key(|_| {
+			let new_index = order[index];
+
+			old_order[new_index] = index;
+			index += 1;
+
+			tileset_count - new_index
+		});
+
+		let mut new_first_guids = vec![0; tileset_count];
+
+		let mut first_guid = 1;
+		for i in 0..tileset_count {
+
+			let tileset = &mut self.tilesets[i];
+
+			tileset.first_guid = first_guid;
+
+			let old_index = old_order[i];
+			new_first_guids[old_index] = first_guid as u32;
+
+			first_guid += tileset.count();
+		}
+
+		Some(new_first_guids)
+	}
 }

@@ -11,7 +11,7 @@ pub enum DialogState {
 	TilesetDialog(Rc<RefCell<TilemapWorld>>),
 }
 
-pub fn view<'a>(state: &DialogState) -> Element<'a, Message, Theme, Renderer> {
+pub fn view<'a>(state: &mut DialogState) -> Element<'a, Message, Theme, Renderer> {
 
 	if matches!(state, DialogState::None) {
 		return Space::new().into()
@@ -30,14 +30,14 @@ pub fn view<'a>(state: &DialogState) -> Element<'a, Message, Theme, Renderer> {
 	
 		container::background(LIGHT_GRAY)
 	}))
-	.on_press(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Left))))
-	.on_release(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Left))))
-	.on_right_press(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Right))))
-	.on_right_release(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Right))))
-	.on_middle_press(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonPressed(mouse::Button::Middle))))
-	.on_middle_release(Message::Input(InputEvent::MouseEvent(mouse::Event::ButtonReleased(mouse::Button::Middle))))
-	.on_scroll(|delta| Message::Input(InputEvent::ScrollEvent(delta)))
-	.on_move(|pos| Message::Input(MoveEvent(pos))).into()
+	.on_press(Message::None)
+	.on_release(Message::None)
+	.on_right_press(Message::None)
+	.on_right_release(Message::None)
+	.on_middle_press(Message::None)
+	.on_middle_release(Message::None)
+	.on_scroll(|_| Message::None)
+	.on_move(|_| Message::None).into()
 }
 
 fn center(bounds: Rectangle, viewport: Rectangle) -> Vector {
@@ -48,7 +48,7 @@ fn center(bounds: Rectangle, viewport: Rectangle) -> Vector {
 	return Vector { x, y }
 }
 
-fn get_dialog<'a>(state: &DialogState) -> Element<'a, Message> {
+fn get_dialog<'a>(state: &mut DialogState) -> Element<'a, Message> {
 	match state {
 		DialogState::TilesetDialog(world) => {
 		

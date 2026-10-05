@@ -105,6 +105,19 @@ impl TilemapWorld {
 			}
 		}
 	}
+
+	pub fn reorder_tilesets(&mut self, order: Vec<usize>) {
+		let old_first_guids = self.tilesets.get_first_guids();
+
+		let new_first_guids = self.tilesets.reorder_tilesets(order);
+
+		if let Some(new_first_guids) = new_first_guids {
+
+			for tilemap in &mut self.tilemaps {
+				tilemap.update_tile_ids(&old_first_guids, &new_first_guids);
+			}
+		}
+	}
 }
 
 #[derive(Debug, Default, Clone)]
@@ -144,6 +157,13 @@ impl Tilemap {
 			// TODO: Implement object layers
 			return false;
 		})
+	}
+
+	pub fn update_tile_ids(&mut self, old_first_guids: &Vec<u32>, new_first_guids: &Vec<u32>) {
+
+		for layer in &mut self.layers {
+			layer.update_tile_ids(old_first_guids, new_first_guids);
+		}
 	}
 }
 
@@ -212,6 +232,33 @@ impl TilemapLayer {
 		}
 
 		return false;
+	}
+
+	pub fn update_tile_ids(&mut self, old_first_guids: &Vec<u32>, new_first_guids: &Vec<u32>) {
+		if let TilemapLayer::TileLayer(tile_layer) = &mut *self {
+
+			let tileset_len = old_first_guids.len();
+		
+			for i in 0..tile_layer.data.len() {
+
+				let guid = tile_layer.data[i];
+
+				for j in 0..tileset_len {
+					let first_guid = old_first_guids[j];
+
+					if guid < first_guid {
+						continue;
+					}
+
+					if j == tileset_len - 1 || 
+						guid < old_first_guids[j + 1] {
+						
+						tile_layer.data[i] = guid - old_first_guids[j] + new_first_guids[j];
+						break;
+					}
+				} 
+			}
+		}
 	}
 }
 

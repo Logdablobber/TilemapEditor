@@ -1,8 +1,8 @@
 use std::cmp::{max, min};
 use bitvec::{bitvec, order::Lsb0};
-use iced::{Point, Task, advanced::{Widget, widget::operate}, task, widget::{Action, operation}, window::Action};
+use iced::{Point, Task, advanced::{Widget, widget::operate}, task, widget::{Action, Id, operation}};
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
+use crate::{Editor, Message, tile_selection::TileSelectionPoint, updating::dialog::DialogEvent, widgets::{reorderable_list::list_operations, tileset_canvas::TilesetCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {
@@ -255,12 +255,20 @@ impl Editor {
 				self.selection_state.random_index = rand::random_range(0..selection_count);
 			},
 			TilesetEvent::UpdateTilesets => {
-				let operation = 
+				println!("Updating Tilesets!");
+				let operation = list_operations::get_list_order(Id::new("tilesets"));
 
 				return Task::map(operate(operation), |order| Message::Tileset(TilesetEvent::UpdateTilesetOrder(order)));
 			}
 			TilesetEvent::UpdateTilesetOrder(order) => {
-			
+				let world = self.world.clone();
+				let mut world = world.borrow_mut();
+
+				println!("New order: {:?}", order);
+
+				world.reorder_tilesets(order);
+
+				return self.update(Message::Dialog(DialogEvent::CloseDialogs));
 			}
 		}
 

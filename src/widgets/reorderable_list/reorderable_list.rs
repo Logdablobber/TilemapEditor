@@ -1,7 +1,7 @@
 
 use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout::{self, Limits}, overlay, widget}, widget::Id, };
 
-use crate::{Message, utils::{funcs::layout_to_node, math::clamp_f32}, widgets::reorderable_list::list_operations::OrderedList};
+use crate::{Message, utils::{funcs::layout_to_node, math::clamp_f32}};
 
 pub struct ReorderableList<'a> {
 	id: Id,
@@ -398,8 +398,8 @@ pub struct ReorderableListState {
 	mouse_offset: Vector,
 }
 
-impl OrderedList for ReorderableListState {
-	fn get_order(&self) -> Vec<usize> {
+impl ReorderableListState {
+	pub fn get_order(&self) -> Vec<usize> {
 		self.order.clone()
 	}
 }
