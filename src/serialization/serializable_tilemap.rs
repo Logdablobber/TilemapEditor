@@ -1,33 +1,31 @@
+use std::{cell::RefCell, rc::Rc};
+
 use serde::{ Serialize, Deserialize };
 
-use crate::{serialization::serializable_layer::SerializableLayer, tilemap::tilemap::Tilemap};
+use crate::{serialization::serializable_layer::SerializableLayer, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap}};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableTilemap {
 	pub name: String,
-	pub id: i32,
+	pub id: u32,
 	pub layers: Vec<SerializableLayer>,
-	pub x: i32,
-	pub y: i32,
-	pub width: i32,
-	pub height: i32,
-	pub tile_width: i32,
-	pub tile_height: i32
+	pub x: u32,
+	pub y: u32,
+	pub width: usize,
+	pub height: usize
 }
 
 impl SerializableTilemap {
-	pub fn as_nonserializable(&self) -> Tilemap {
+	pub fn as_nonserializable(self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) -> Tilemap {
 	
 		Tilemap { 
 			name: self.name.clone(), 
-			id: self.id as u32,
-			layers: self.layers.iter().map(|x| x.as_nonserializable()).collect(), 
-			x: self.x as u32, 
-			y: self.y as u32,
-			width: self.width as usize,
-			height: self.height as usize,
-			tile_height: self.tile_height as usize,
-			tile_width: self.tile_width as usize,
+			id: self.id,
+			layers: self.layers.into_iter().map(|x| x.as_nonserializable(layer_defs.clone())).collect(), 
+			x: self.x, 
+			y: self.y,
+			width: self.width,
+			height: self.height,
 		}
 	}
 }

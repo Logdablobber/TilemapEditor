@@ -1,22 +1,30 @@
-use std::{cell::RefCell, rc::Rc};
 
-use iced::{Length, Renderer, Theme, advanced::graphics::core::Element, alignment::Horizontal, widget::{Id, button, column, container, text}};
+use iced::{Length, Renderer, Theme, advanced::graphics::core::Element, alignment::Horizontal, widget::{Id, Space, button, column, container, row}};
 
-use crate::{Message, tilemap::tilemap::TilemapWorld, updating::{dialog::DialogEvent, tileset::TilesetEvent}, widgets::reorderable_list::reorderable_list::ReorderableList};
+use crate::{Message, tilesets::tileset::TilesetData, updating::dialog::{DialogEvent, TilesetDialogEvent}, widgets::{property_editor::{property::HasProperties as _, property_editor}, reorderable_list::reorderable_list::ReorderableList}};
 
-pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>) -> Element<'a, Message, Theme, Renderer> {
+pub fn view<'a>(selected_index: usize, tilesets: &'a Vec<TilesetData>) -> Element<'a, Message, Theme, Renderer> {
 
-	let world = world.borrow();
-
-	let tilesets: Vec<_> = world.tilesets.get_tileset_names().into_iter().map(|name: String| text(name.clone()).into()).collect();
+	let selected_tileset = tilesets.get(selected_index);
 
 	container(
 		column![
 			"Tilesets",
 
-			ReorderableList::new(tilesets, 30.0, 30.0, Id::new("tilesets")),
+			row![
+				container(
+					ReorderableList::new(tilesets, 30.0, 30.0, Id::new("tilesets"))
+						.selected_index(selected_index)
+						.on_selected(|index| Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::SelectItem(index))))
+				).width(Length::FillPortion(1)).height(Length::Fill),	
 
-			button("Save").on_press(Message::Tileset(TilesetEvent::UpdateTilesets)),
+				Space::new().width(5.0),
+
+				container(property_editor::view(selected_tileset.map(|l| l.get_properties()))).width(Length::FillPortion(1)).height(Length::Fill)
+			],
+
+			button("Load PNG").on_press(Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::NewItem))),
+			button("Save").on_press(Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::Save))),
 			button("Cancel").on_press(Message::Dialog(DialogEvent::CloseDialogs))
 		].align_x(Horizontal::Center)
 	).width(Length::Fixed(600.0)).height(Length::Fixed(400.0)).into()

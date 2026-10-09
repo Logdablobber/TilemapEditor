@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
 use iced::{Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::Renderer as _, image::Handle, layout, widget}, mouse, widget::{canvas::{self, Path, Stroke}, image::FilterMethod}};
 
-use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::tilemap::{TilemapLayer, TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent}} ;
+use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::{tilemap_layer::TilemapLayer, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
@@ -52,15 +52,17 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 		let viewport = *viewport - Vector::new(bounds.x, bounds.y);
 
+		let world = self.world.borrow();
+
 		renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
 
 			renderer.with_layer(viewport, |renderer| {
-				for map in &self.world.borrow().tilemaps {
+				for map in &world.tilemaps {
 
 					renderer.with_translation(Vector::new(map.x as f32, map.y as f32), |renderer| {
 
-						let tile_width = map.tile_width as f32;
-						let tile_height = map.tile_height as f32;
+						let tile_width = world.tile_width as f32;
+						let tile_height = world.tile_height as f32;
 					
 						let selected;
 						
@@ -71,7 +73,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						let mut frame = canvas::Frame::new(renderer, bounds.size());
 
 						// draw layer backdrop
-						frame.fill_rectangle(Point::ORIGIN, Size::new((map.width * map.tile_width) as f32, (map.height * map.tile_height) as f32), theme.extended_palette().background.weaker.color);
+						frame.fill_rectangle(Point::ORIGIN, Size::new((map.width * world.tile_width) as f32, (map.height * world.tile_height) as f32), theme.extended_palette().background.weaker.color);
 
 						let map_height = tile_height * map.height as f32;
 						let map_width = tile_width * map.width as f32;
@@ -134,8 +136,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 								let size_x = min(mouse_x.abs_diff(pressed_x) + 1, map.width - start_x);
 								let size_y = min(mouse_y.abs_diff(pressed_y) + 1, map.height - start_y);
 
-								frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
-														Size::new((size_x * map.tile_width) as f32, (size_y * map.tile_height) as f32), 
+								frame.stroke_rectangle(Point::new((start_x * world.tile_width) as f32, (start_y * world.tile_height) as f32), 
+														Size::new((size_x * world.tile_width) as f32, (size_y * world.tile_height) as f32), 
 														Stroke::default().with_color(theme.palette().primary).with_width(0.75));
 
 								renderer.draw_geometry(frame.into_geometry());
@@ -153,8 +155,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 								let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-								frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
-														Size::new((width * map.tile_width) as f32, (height * map.tile_height) as f32), 
+								frame.stroke_rectangle(Point::new((start_x * world.tile_width) as f32, (start_y * world.tile_height) as f32), 
+														Size::new((width * world.tile_width) as f32, (height * world.tile_height) as f32), 
 														Stroke::default().with_color(theme.palette().primary).with_width(1.5));
 
 								renderer.draw_geometry(frame.into_geometry());
@@ -310,7 +312,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 								return;
 							}
 
-							let position = Vector::new(position.x as usize / map.tile_width, position.y as usize / map.tile_width);
+							let position = Vector::new(position.x as usize / world.tile_width, position.y as usize / world.tile_width);
 
 							if position.x >= map.width ||
 								position.y >= map.height {
@@ -399,7 +401,7 @@ impl<'a> TilemapCanvas {
 		match layer {
 			TilemapLayer::TileLayer(tile_layer) => {
 
-				let selected_layer = selected_map && self.map_selection.selected_layer.unwrap() == tile_layer.id;
+				let selected_layer = selected_map && self.map_selection.selected_layer.unwrap_or_default() == tile_layer.id;
 
 				let tile_size = Size::new(tile_width, tile_height);
 

@@ -1,8 +1,8 @@
 use std::cmp::max;
 
-use iced::Task;
+use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap::TilemapLayer::TileLayer, updating::tileset::TilesetEvent, widgets::tilemap_canvas::TilemapCanvas};
+use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::{dialog::DialogEvent, tileset::TilesetEvent}, widgets::{dialog_panel::DialogState, reorderable_list::list_operations, tilemap_canvas::TilemapCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -11,10 +11,11 @@ pub enum TilemapEvent {
 	ToggleRandom,
 	SetRandom(bool),
 	ToggleSelectionMode,
+
 	SetSelectionMode(bool),
 	SetActiveLayer(u32),
-	SetActiveLayerName(String),
 	SetActiveLayerEnabled(bool),
+
 	ResetDragSelection,
 	SetDragSelection(usize, usize, usize, usize),
 	PickupSelection,
@@ -64,7 +65,7 @@ impl Editor {
 			},
 			TilemapEvent::ToggleSelectionMode => {
 				return self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
-			}
+			},
 			TilemapEvent::SetSelectionMode(value) => {
 				self.selection_state.selection_enabled = value;
 
@@ -104,29 +105,6 @@ impl Editor {
 					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
 				}
 			},
-			TilemapEvent::SetActiveLayerName(name) => {
-				if self.map_selection.selected_map.is_none() || self.map_selection.selected_layer.is_none() {
-					return Task::none();
-				}
-
-				let mut world = self.world.borrow_mut();
-
-				let map = world.get_map_mut(self.map_selection.selected_map.unwrap());
-
-				if map.is_none() {
-					return Task::none();
-				}
-
-				let layer = map.unwrap().get_layer_mut(self.map_selection.selected_layer.unwrap());
-
-				if layer.is_none() {
-					return Task::none();
-				}
-
-				let layer = layer.unwrap();
-
-				layer.set_name(name.clone());
-			},
 			TilemapEvent::SetActiveLayerEnabled(enabled) => {
 				if self.map_selection.selected_map.is_none() || self.map_selection.selected_layer.is_none() {
 					return Task::none();
@@ -150,6 +128,7 @@ impl Editor {
 
 				layer.set_enabled(enabled);
 			},
+			
 			TilemapEvent::ResetDragSelection => {
 				self.selection_state.selection_start_x = None;
 				self.selection_state.selection_start_y = None;
@@ -158,7 +137,6 @@ impl Editor {
 
 				self.selection_state.selected_tiles = vec![];
 			},
-			
 			TilemapEvent::SetDragSelection(x, y, width, height) => {
 				self.selection_state.selection_start_x = Some(x);
 				self.selection_state.selection_start_y = Some(y);
@@ -189,7 +167,7 @@ impl Editor {
 					return Task::none();
 				}
 
-				if let TileLayer(layer) = layer.unwrap() &&
+				if let TilemapLayer::TileLayer(layer) = layer.unwrap() &&
 					let Some(start_x) = self.selection_state.selection_start_x &&
 					let Some(start_y) = self.selection_state.selection_start_y &&
 					let Some(width) = self.selection_state.selection_width &&

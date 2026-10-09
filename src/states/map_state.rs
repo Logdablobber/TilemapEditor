@@ -1,4 +1,4 @@
-use crate::tilemap::tilemap::{Tilemap, TilemapWorld};
+use crate::tilemap::{tilemap::Tilemap, tilemap_world::TilemapWorld};
 
 pub struct MapState {
 	tilemaps: Vec<Tilemap>

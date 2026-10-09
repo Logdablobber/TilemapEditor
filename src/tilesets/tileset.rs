@@ -1,8 +1,9 @@
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 use include_assets::NamedArchive;
+use serde::{Deserialize, Serialize};
 use tiny_skia::Pixmap;
 
-use crate::{utils::image_loader::ImageLoader};
+use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::image_loader::ImageLoader, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 static mut NEXT_ID: u32 = 0;
 
@@ -16,6 +17,93 @@ fn bump_id() -> u32 {
 	}
 }
 
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct TilesetData {
+	pub text: String,
+	pub id: u32,
+	pub source_file: String,
+	pub tile_height: u32,
+	pub tile_width: u32,
+}
+
+impl TilesetData {
+	fn on_modified(id: u32, value: Property) -> Message {
+		Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::UpdateProperty(id, value)))
+	}
+}
+
+impl HasProperties for TilesetData {
+	fn get_properties(&self) -> Vec<PropertyGroup> {
+		vec![
+			PropertyGroup {
+				name: "Tileset".to_string(),
+				properties: vec![
+					Property::new(
+						self.id.clone(), 
+						"Name",
+						PropertyType::String(self.text.clone()),
+						Some(Box::new(Self::on_modified))),
+					Property::new(
+						self.id.clone(),
+						"Id",
+						PropertyType::Uint(self.id.to_string()),
+						None),
+					Property::new(
+						self.id.clone(),
+						"File",
+						PropertyType::String(self.source_file.clone()),
+						None)
+				]
+			},
+			PropertyGroup {
+				name: String::new(),
+				properties: vec![
+					Property::new(
+						self.id.clone(),
+						"Tile Width",
+						PropertyType::Uint(self.tile_width.to_string()),
+						Some(Box::new(Self::on_modified))
+					),
+					Property::new(
+						self.id.clone(),
+						"Tile Height",
+						PropertyType::Uint(self.tile_height.to_string()),
+						Some(Box::new(Self::on_modified))
+					)
+				]
+			}
+		]
+	}
+
+	fn update_property(&mut self, value: Property) {
+		match value.name.as_str() {
+			"Name" => {
+				if let PropertyType::String(name) = value.value {
+					self.text = name;
+				}
+			},
+			"File" => {
+				if let PropertyType::String(file) = value.value {
+					self.source_file = file;
+				}
+			},
+			"Tile Width" => {
+				if let PropertyType::Uint(width) = value.value {
+					self.tile_width = width.parse().unwrap();
+				}
+			},
+			"Tile Height" => {
+				if let PropertyType::Uint(height) = value.value {
+					self.tile_height = height.parse().unwrap();
+				}
+			},
+			_ => {
+				println!("Unknown tileset property '{}'", value.name)
+			}
+		}
+	}
+}
+
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Tileset {
 	pub text: String,
@@ -23,28 +111,51 @@ pub struct Tileset {
 	pub cols: u32,
 	pub rows: u32,
 	pub source: Option<Pixmap>,
-	source_file: String,
+	pub source_file: String,
 	pub tile_height: u32,
 	pub tile_width: u32,
 	pub first_guid: usize
 }
 
 impl Tileset {
-	pub fn new(archive: Rc<NamedArchive>, source: &str, tile_width: u32, tile_height: u32) -> Self {
-		let image = ImageLoader::load(archive, source).expect("Failed to load image, make sure it's a png");
+	pub fn new(data: TilesetData) -> Option<Self> {
+		let image = ImageLoader::load(data.source_file.as_str(), false);
 
-		let cols = image.width() / tile_width;
-		let rows = image.height() / tile_height;
+		if image.is_none() {
+			return None;
+		}
 
-		Self {
-			text: source.into(),
-			id: bump_id(),
+		let image = image.unwrap();
+
+		let cols = image.width() / data.tile_width;
+		let rows = image.height() / data.tile_height;
+
+		Some(Self {
+			text: data.text,
+			id: data.id,
 			cols: cols,
 			rows: rows,
 			source: Some(image),
-			source_file: source.into(),
-			tile_height: tile_height,
-			tile_width: tile_width,
+			source_file: data.source_file,
+			tile_height: data.tile_height,
+			tile_width: data.tile_width,
+			first_guid: 1 // this will get set in TileSetCollection
+		})
+	}
+
+	pub fn with_source(data: TilesetData, source: Pixmap) -> Self {
+		let cols = source.width() / data.tile_width;
+		let rows = source.height() / data.tile_height;
+
+		Self {
+			text: data.text,
+			id: data.id,
+			cols: cols,
+			rows: rows,
+			source: Some(source),
+			source_file: data.source_file,
+			tile_height: data.tile_height,
+			tile_width: data.tile_width,
 			first_guid: 1 // this will get set in TileSetCollection
 		}
 	}
@@ -85,5 +196,29 @@ impl Tileset {
 impl std::fmt::Display for Tileset {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		f.write_str(&self.text)
+	}
+}
+
+impl std::fmt::Display for TilesetData {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str(&self.text)
+	}
+}
+
+impl From<&Tileset> for TilesetData {
+	fn from(value: &Tileset) -> Self {
+		Self {
+			text: value.text.clone(),
+			id: value.id,
+			source_file: value.source_file.clone(),
+			tile_height: value.tile_height,
+			tile_width: value.tile_width
+		}
+	}
+}
+
+impl From<&TilesetData> for Tileset {
+	fn from(value: &TilesetData) -> Self {
+		Self::new(value.clone()).expect(format!("Failed to load tileset with source file {}", value.source_file).as_str())
 	}
 }

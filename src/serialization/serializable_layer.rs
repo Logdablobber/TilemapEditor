@@ -1,6 +1,9 @@
 
+
+use std::{cell::RefCell, rc::Rc};
+
 use serde::{ Serialize, Deserialize };
-use crate::{serialization::serializable_object::SerializableObject, tilemap::tilemap::{TilemapLayer, TilemapTileLayer}};
+use crate::{serialization::serializable_object::SerializableObject, tilemap::{layer_definition::LayerDefinitionCollection, tilemap_layer::{TilemapLayer, TileLayer}}};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum SerializableLayer {
@@ -9,15 +12,15 @@ pub enum SerializableLayer {
 }
 
 impl SerializableLayer {
-	pub fn as_nonserializable(&self) -> TilemapLayer {
+	pub fn as_nonserializable(self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) -> TilemapLayer {
 		match self {
 			SerializableLayer::SerializableTileLayer(tile_layer) => {
-				TilemapLayer::TileLayer(tile_layer.as_nonserializable())
+				tile_layer.as_nonserializable(layer_defs).into()
 			},
 			SerializableLayer::SerializableObjectLayer(_object_layer) => {
 				println!("Object layers aren't supported yet!");
 
-				TilemapLayer::None
+				Default::default()
 			}
 		}
 	}
@@ -26,20 +29,22 @@ impl SerializableLayer {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableTileLayer {
 	pub name: String,
-	pub id: i32,
+	pub id: u32,
 	pub enabled: bool,
 	pub visible: bool,
-	pub data: Vec<i32>,
+
+	pub data: Vec<u32>,
 }
 
 impl SerializableTileLayer {
-	pub fn as_nonserializable(&self) -> TilemapTileLayer {
-		TilemapTileLayer { 
-			name: self.name.clone(), 
-			id: self.id as u32,
+	pub fn as_nonserializable(self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) -> TileLayer {
+		TileLayer { 
+			id: self.id,
+			layer_defs: layer_defs,
 			enabled: self.enabled,
 			visible: self.visible,
-			data: self.data.iter().map(|x| x.clone() as u32).collect(), 
+
+			data: self.data
 		}
 	}
 }
@@ -47,6 +52,6 @@ impl SerializableTileLayer {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SerializableObjectLayer {
 	pub name: String,
-	pub id: i32,
+	pub id: u32,
 	pub data: Vec<SerializableObject>
 }

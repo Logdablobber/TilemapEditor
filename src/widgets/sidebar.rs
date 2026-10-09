@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{Space, button, column, container, row}};
 
-use crate::{Message, tilemap::tilemap::TilemapWorld, updating::dialog::DialogEvent::OpenTilesetDialog, widgets::{layer_selector, nav_area::nav_area, panel::panel, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
+use crate::{Message, tilemap::tilemap_world::TilemapWorld, updating::dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, widgets::{layer_selector, nav_area::nav_area, panel::panel, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
 
 pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, 
 				map_selection: &MapSelectionState,
@@ -18,7 +18,8 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 			Space::new().height(10.0),
 
 			row![
-				button("Tileset").on_press(Message::Dialog(OpenTilesetDialog)).width(Length::Shrink)
+				button("Tileset").on_press(Message::Dialog(OpenTilesetDialog)).width(Length::Shrink),
+				button("Layers").on_press(Message::Dialog(OpenLayerDialog)).width(Length::Shrink)
 			],
 
 			Space::new().height(10.0),

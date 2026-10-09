@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Renderer, Theme, widget::{Space, checkbox, column, container, mouse_area, row, text}};
 
-use crate::{Message, TilemapEvent, tilemap::tilemap::TilemapWorld, widgets::tilemap_canvas::MapSelectionState};
+use crate::{Message, TilemapEvent, tilemap::{tilemap_layer::Layer as _, tilemap_world::TilemapWorld}, widgets::tilemap_canvas::MapSelectionState};
 
 pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, 
 					map_selection: &MapSelectionState,
@@ -24,7 +24,7 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 
 	let mut items = Vec::with_capacity(map.layers.len());
 
-	let selected_layer = map_selection.selected_layer.unwrap();
+	let selected_layer = map_selection.selected_layer.unwrap_or_default();
 
 	for i in 0..map.layers.len() {
 		let layer = &map.layers[i];

@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, widget::pick_list};
 
-use crate::{Message, TilesetEvent, tilemap::tilemap::TilemapWorld, widgets::tileset_canvas::TilesetSelection};
+use crate::{Message, TilesetEvent, tilemap::tilemap_world::TilemapWorld, widgets::tileset_canvas::TilesetSelection};
 
 pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, selection: &TilesetSelection) -> Element<'a, Message> {
 

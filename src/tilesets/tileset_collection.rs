@@ -1,6 +1,6 @@
 use tiny_skia::Pixmap;
 
-use crate::tilesets::tileset::Tileset;
+use crate::{tilesets::tileset::{Tileset, TilesetData}, utils::funcs::reorder};
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetCollection {
@@ -47,19 +47,6 @@ impl TilesetCollection {
 		return None;
 	}
 
-	#[allow(dead_code)]
-	pub fn get_tileset(&self, index: i32) -> Result<&Tileset, &'static str> {
-		if index >= (self.tilesets.len() as i32) {
-			return Err("Index out of range");
-		}
-
-		if index == -1 {
-			return Ok(&self.empty_tileset);
-		}
-
-		return Ok(&self.tilesets[index as usize]);
-	}
-
 	pub fn get_tileset_by_id(&self, id: u32) -> Option<&Tileset> {
 	
 		self.tilesets.iter().find(|x| x.id == id)
@@ -92,12 +79,54 @@ impl TilesetCollection {
 		return tileset.get_tile(index - first_guid)
 	}
 
+	pub fn get_tileset_data(&self) -> Vec<TilesetData> {
+		return self.tilesets.iter().map(|x| x.into()).collect();
+	}
+
 	pub fn get_tileset_names(&self) -> Vec<String> {
 		return self.tilesets.iter().map(|x| x.text.clone()).collect();
 	}
 
 	pub fn get_first_guids(&self) -> Vec<u32> {
 		return self.tilesets.iter().map(|x| x.first_guid as u32).collect();
+	}
+
+	// sets the tilesets and returns true if successful, false if any tilesets failed to load
+	pub fn set_tilesets(&mut self, tilesets: Vec<TilesetData>) -> bool {
+		
+		let mut new_tilesets = Vec::with_capacity(tilesets.len());
+
+		'outer: for tileset_data in tilesets {
+			let source_file = tileset_data.source_file.clone();
+
+			for tileset in &self.tilesets {
+				if tileset.source_file == source_file {
+					let tileset = Tileset::with_source(tileset_data, tileset.source.as_ref().unwrap().clone());
+					new_tilesets.push(tileset);
+					continue 'outer;
+				}
+			}
+
+			let tileset = Tileset::new(tileset_data);
+			if let Some(tileset) = tileset {
+				new_tilesets.push(tileset);
+			}
+			else {
+				println!("Failed to load tileset: {}", source_file);
+				return false;
+			}
+		}
+
+		self.tilesets = new_tilesets;
+
+		let mut index: usize = 0;
+		for tileset in &mut self.tilesets {
+			tileset.first_guid = index;
+
+			index += tileset.count();
+		}
+
+		return true;
 	}
 
 	/**
@@ -122,17 +151,7 @@ impl TilesetCollection {
 
 		let tileset_count = self.tilesets.len();
 
-		let mut old_order = vec![0; tileset_count];
-
-		let mut index = 0;
-		self.tilesets.sort_by_key(|_| {
-			let new_index = order[index];
-
-			old_order[new_index] = index;
-			index += 1;
-
-			tileset_count - new_index
-		});
+		let old_order = self.tilesets.reorder(order);
 
 		let mut new_first_guids = vec![0; tileset_count];
 

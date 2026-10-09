@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use crate::{states::map_state::MapState, tilemap::tilemap::TilemapWorld};
+use crate::{states::map_state::MapState, tilemap::tilemap_world::TilemapWorld};
 
 pub struct StateManager {
 	states: VecDeque<MapState>,

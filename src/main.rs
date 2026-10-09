@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::fmt::Debug;
 
 use bitvec::order::Lsb0;
@@ -21,7 +21,8 @@ use crate::TilemapEvent::SetRandom;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
-use crate::tilemap::tilemap::TilemapWorld;
+use crate::tilemap::tilemap_world::TilemapWorld;
+use crate::tilesets::tileset::TilesetData;
 use crate::updating::dialog::DialogEvent;
 use crate::updating::input::InputEvent;
 use crate::updating::state::StateEvent;
@@ -44,6 +45,8 @@ mod tilemap;
 mod mouse_state;
 mod tile_selection;
 mod updating;
+
+static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(|| Arc::new(NamedArchive::load(include_dir!("./src/Assets/"))));
 
 fn main() -> iced::Result {
 
@@ -92,9 +95,7 @@ impl Default for Editor {
 	}
 }
 
-fn load() -> Option<TilemapWorld> {
-
-	let archive = Rc::new(NamedArchive::load(include_dir!("./src/Assets/")));
+fn load<'a>() -> Option<TilemapWorld> {
 
 	let file = FileDialog::new()
 											.add_filter("Tilemap", &["etm"])
@@ -103,7 +104,28 @@ fn load() -> Option<TilemapWorld> {
 	if let Some(load_file) = file {
 		let world = TilemapSerializer::deserialize(load_file.to_str().unwrap()).unwrap();
 
-		return Some(world.as_nonserializable(archive));
+		return Some(world.as_nonserializable());
+	}
+
+	return None;
+}
+
+fn load_tileset<'a>() -> Option<TilesetData> {
+
+	let file = FileDialog::new()
+											.add_filter("Tileset", &["png"])
+											.pick_file();
+
+	if let Some(load_file) = file {
+		let data = TilesetData {
+			text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
+			id: 0,
+			source_file: load_file.into_string().unwrap(),
+			tile_height: 16,
+			tile_width: 16
+		};
+
+		return Some(data);
 	}
 
 	return None;
@@ -155,7 +177,7 @@ impl Editor {
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
-		let tilemap_canvas = TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone());
+		let tilemap_canvas = Box::new(TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone()));
 
 		let content_offset = if self.sidebar_open {
 			self.sidebar_width + self.sidebar_padding * 2.0
@@ -165,7 +187,7 @@ impl Editor {
 	
 		let world_display = 
 			container(
-			nav_area(Box::new(tilemap_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
+			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
 			.additional_offset(Vector::new(content_offset, 0.0))
 		);
 
@@ -196,36 +218,38 @@ impl Editor {
 	}
 
 	fn load_world(&mut self, world: TilemapWorld) {
-		self.world = Rc::new(RefCell::new(world));
-
 		self.state_manager = StateManager::new(100);
-		self.state_manager.save_state(&self.world.borrow());
+		self.world = Rc::new(RefCell::new(world));	
+
+		let world = self.world.borrow();
+
+		self.state_manager.save_state(&world);
+
+		let selected_id;
+
+		if let Some(first_map) = world.tilemaps.first() {
+			selected_id = Some(first_map.id);
+		}
+		else {
+			selected_id = None;
+		}
+
+		self.map_selection = MapSelectionState { selected_map: selected_id, selected_layer: None };
+		self.selection_state = TileSelection::default();
+		self.current_dialog = DialogState::None;
+		self.sidebar_open = true;
+		self.tileset_selection = TilesetSelection::default();
+
+			
+	}
+
+	fn new_world(&mut self) {
+		let world = TilemapWorld::new(10, 10, 16, 16);
+
+		self.load_world(world);
 	}
 }
 
 fn get_background(theme: &Theme) -> Background {
 	return Background::Color(theme.palette().background);
 }
-
-
-
-/*fn create_tilemap(width: i32, height: i32, layers: i32) {
-	let mut layers_vec: Vec<TilemapLayer> = Vec::with_capacity(layers as usize);
-
-	for i in 0..layers {
-		let layer = TileLayer { 
-			name: i.to_shared_string(),
-			id: i,
-			data: ModelRc::from(Rc::new(VecModel::from(vec![0; (width * height) as usize]))),
-			width: width,
-			height: height,
-		};
-
-		layers_vec.push(layer);
-	}
-
-	let layer_models = ModelRc::from(Rc::new(VecModel::from(layers_vec)));
-
-	main_window.set_layers(layer_models);
-	main_window.set_cols(width);
-}*/

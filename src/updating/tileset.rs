@@ -16,8 +16,6 @@ pub enum TilesetEvent {
 	UpdateSelection,
 	RandomizeSelection,
 	ResetTileSelection,
-	UpdateTilesets,
-	UpdateTilesetOrder(Vec<usize>)
 }
 
 impl Editor {
@@ -254,22 +252,7 @@ impl Editor {
 
 				self.selection_state.random_index = rand::random_range(0..selection_count);
 			},
-			TilesetEvent::UpdateTilesets => {
-				println!("Updating Tilesets!");
-				let operation = list_operations::get_list_order(Id::new("tilesets"));
-
-				return Task::map(operate(operation), |order| Message::Tileset(TilesetEvent::UpdateTilesetOrder(order)));
-			}
-			TilesetEvent::UpdateTilesetOrder(order) => {
-				let world = self.world.clone();
-				let mut world = world.borrow_mut();
-
-				println!("New order: {:?}", order);
-
-				world.reorder_tilesets(order);
-
-				return self.update(Message::Dialog(DialogEvent::CloseDialogs));
-			}
+			
 		}
 
 		Task::none()

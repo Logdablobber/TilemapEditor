@@ -1,2 +1,2 @@
 pub mod tileset_dialog;
-pub mod creation_dialog;
+pub mod layer_dialog;

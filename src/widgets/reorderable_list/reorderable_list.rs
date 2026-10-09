@@ -1,33 +1,45 @@
 
-use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout::{self, Limits}, overlay, widget}, widget::Id, };
+use std::fmt::Display;
 
-use crate::{Message, utils::{funcs::layout_to_node, math::clamp_f32}};
+use iced::{Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::{Text, geometry::{Renderer as _, frame::Backend as _}}, layout::{self, Limits}, overlay, text, widget}, wgpu::hal::Rect, widget::{Id, canvas}, };
 
-pub struct ReorderableList<'a> {
+use crate::{Message, utils::math::clamp_f32};
+
+pub struct ReorderableList<'a, T>
+	where T: Display + 'static {
 	id: Id,
-	items: Vec<Element<'a, Message, Theme, Renderer>>,
-	on_reordered: Option<Box<dyn Fn(Vec<usize>) -> Message>>,
+	items: &'a Vec<T>,
+	selected_index: usize,
+	on_selected: Option<Box<dyn Fn(usize) -> Message>>,
 	item_height: f32,
 	drag_area_width: f32,
 }
 
-impl<'a> ReorderableList<'a> {
-	pub fn new(items: Vec<Element<'a, Message, Theme, Renderer>>, 
+impl<'a, T> ReorderableList<'a, T>
+	where T: Display + 'static {
+	pub fn new(items: &'a Vec<T>, 
 				drag_area_width: f32, 
 				item_height: f32,
-				id: Id) -> ReorderableList<'a> {
+				id: Id) -> ReorderableList<'a, T> {
 
 		ReorderableList { 
 			id: id,
 			items: items, 
-			on_reordered: None, 
+			selected_index: Default::default(),
+			on_selected: None, 
 			item_height: item_height,
 			drag_area_width: drag_area_width
 		}
 	}
 
-	pub fn on_reordered(mut self, message: impl Fn(Vec<usize>) -> Message + 'static) -> Self {
-		self.on_reordered = Some(Box::new(message));
+	pub fn selected_index(mut self, index: usize) -> Self {
+		self.selected_index = index;
+
+		self
+	}
+
+	pub fn on_selected(mut self, message: impl Fn(usize) -> Message + 'static) -> Self {
+		self.on_selected = Some(Box::new(message));
 
 		self
 	}
@@ -56,14 +68,12 @@ impl<'a> ReorderableList<'a> {
 	}
 }
 
-impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
+impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T>
+	where T: Display {
+
 	fn size(&self) -> iced::Size<iced::Length> {
 		
 		return iced::Size::new(iced::Length::Fill, iced::Length::Fill);
-	}
-
-	fn children(&self) -> Vec<widget::Tree> {
-		self.items.iter().map(|item| widget::Tree::new(item.as_widget())).collect()
 	}
 
 	fn state(&self) -> widget::tree::State {
@@ -85,39 +95,16 @@ impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
 		widget::tree::Tag::of::<Marker>()
 	}
 
-	fn diff(&self, tree: &mut widget::Tree) {
-		tree.diff_children(self.items.iter().map(|item| item.as_widget()).collect::<Vec<_>>().as_slice());
-	}
-
 	fn layout(
 		&mut self,
-		tree: &mut iced::advanced::widget::Tree,
-		renderer: &Renderer,
+		_tree: &mut iced::advanced::widget::Tree,
+		_renderer: &Renderer,
 		limits: &iced::advanced::layout::Limits,
 	) -> iced::advanced::layout::Node {
 
-		let mut width = 0.0; 
-		let item_count = self.items.len();
-
-		let mut children = Vec::with_capacity(item_count);
-
-		let limits = Limits::new(Size::new(limits.min().width, self.item_height), Size::new(limits.max().width, self.item_height));
-
-		for i in 0..item_count {
-			let child = &mut self.items[i];
-
-			let child_layout = child.as_widget_mut().layout(&mut tree.children[i], renderer, &limits);
-
-			let size = child_layout.size();
-			
-			if size.width > width {
-				width = size.width;
-			}
-
-			children.push(child_layout);
-		}
+		let item_count = self.items.len() as f32;
 		
-		layout::Node::with_children(Size::new(width + self.drag_area_width, self.item_height * item_count as f32), children)
+		layout::atomic(limits, Length::Fill, Length::Fixed(self.item_height * item_count))
 	}
 
 	fn draw(
@@ -125,53 +112,55 @@ impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
 		tree: &iced::advanced::widget::Tree,
 		renderer: &mut Renderer,
 		theme: &Theme,
-		style: &iced::advanced::renderer::Style,
+		_style: &iced::advanced::renderer::Style,
 		layout: iced::advanced::Layout<'_>,
-		cursor: iced::advanced::mouse::Cursor,
+		_cursor: iced::advanced::mouse::Cursor,
 		viewport: &iced::Rectangle,
 	) {
 		let state = tree.state.downcast_ref::<ReorderableListState>();
 
 		let bounds = layout.bounds();
 
-		for i in 0..self.items.len() {
+		renderer.with_layer(*viewport, |renderer| {
+			for i in 0..self.items.len() {
 
-			let y = state.order[i] as f32 * self.item_height;
-
-			renderer.with_layer(*viewport, |renderer| {
-				let offset = Vector::new(0.0, y);
+				let y = state.order[i] as f32 * self.item_height;
+				let offset = Vector::new(bounds.x, bounds.y + y);
 
 				renderer.with_translation(offset, |renderer| {
 
-					let child_layout = layout.child(i);
-					let child_bounds = child_layout.bounds();
+					let item_bounds = Rectangle::new(Point::ORIGIN, Size::new(bounds.width, self.item_height));
 
-					let mut frame = renderer.new_frame(bounds);
+					let mut frame = renderer.new_frame(item_bounds);
 
 					if state.grabbed_index.is_some_and(|value| value == i) {
 
-						frame.fill_rectangle(child_bounds.position(), Size::new(bounds.width, child_bounds.height), theme.palette().background.scale_alpha(0.5));
+						frame.fill_rectangle(item_bounds.position(), Size::new(item_bounds.width, item_bounds.height), theme.palette().background.scale_alpha(0.5));
 
 						renderer.draw_geometry(frame.into_geometry());
 						return;
 					}
 
-					frame.fill_rectangle(child_bounds.position(), Size::new(bounds.width, child_bounds.height), theme.palette().background);
+					frame.fill_rectangle(item_bounds.position(), Size::new(item_bounds.width, item_bounds.height), theme.palette().background);
 
 					renderer.draw_geometry(frame.into_geometry());
 
-					let x_offset = Vector::new(self.drag_area_width, 0.0);
+					let child_bounds = Rectangle::new(Point::ORIGIN, Size::new(item_bounds.width - self.drag_area_width, item_bounds.height));
 
-					let item = &self.items[i];
+					let x_offset = Vector::new(self.drag_area_width, 0.0);
 				
 					renderer.with_layer(child_bounds + x_offset, |renderer| {
 						renderer.with_translation(x_offset, |renderer| {
-							item.as_widget().draw(&tree.children[i], renderer, theme, style, child_layout, cursor - x_offset - offset, &(*viewport - x_offset - offset));
+							let mut frame = renderer.new_frame(child_bounds);
+
+							frame.fill_text(canvas::Text::from(self.items[i].to_string()));
+
+							renderer.draw_geometry(frame.into_geometry());
 						});
 					});
 				});
-			});
-		}
+			}
+		});
 	}
 
 	fn update(
@@ -180,10 +169,10 @@ impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
 		event: &iced::Event,
 		layout: layout::Layout<'_>,
 		cursor: iced::advanced::mouse::Cursor,
-		renderer: &Renderer,
-		clipboard: &mut dyn iced::advanced::Clipboard,
+		_renderer: &Renderer,
+		_clipboard: &mut dyn iced::advanced::Clipboard,
 		shell: &mut iced::advanced::Shell<'_, Message>,
-		viewport: &iced::Rectangle,
+		_viewport: &iced::Rectangle,
 	)
 	{
 		let bounds = layout.bounds();
@@ -197,17 +186,21 @@ impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
 				iced::event::Event::Mouse(mouse_event) => {
 					match mouse_event {
 						iced::mouse::Event::ButtonPressed(button) => {
-							if *button == iced::mouse::Button::Left && 
-								cursor_pos.x < self.drag_area_width &&
-								cursor_pos.x >= 0.0 &&
-								cursor_pos.y < self.items.len() as f32 * self.item_height &&
-								cursor_pos.y >= 0.0 &&
-								state.grabbed_index.is_none() {
+}							if *button == iced::mouse::Button::Left {
+								if cursor_pos.x < self.drag_area_width &&
+									cursor_pos.x >= 0.0 &&
+									cursor_pos.y < self.items.len() as f32 * self.item_height &&
+									cursor_pos.y >= 0.0 &&
+									state.grabbed_index.is_none() {
 								
-								let index = (cursor_pos.y / self.item_height) as usize;
+										let index = (cursor_pos.y / self.item_height) as usize;
 
-								state.grabbed_index = state.order.iter().position(|item| *item == index);
-								state.mouse_offset = Vector::new(cursor_pos.x, cursor_pos.y - index as f32 * self.item_height);
+										state.grabbed_index = state.order.iter().position(|item| *item == index);
+										state.mouse_offset = Vector::new(cursor_pos.x, cursor_pos.y - index as f32 * self.item_height);
+
+										shell.request_redraw();
+									}
+								}
 							}
 						},
 						_ => {}					
@@ -215,13 +208,6 @@ impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
 				},
 				_ => {}
 			}
-		}
-
-
-		for i in 0..self.items.len() {
-			self.items[i].as_widget_mut().update(&mut tree.children[i], event, layout.child(i), cursor, renderer, clipboard, shell, viewport);
-		}
-	}
 
 	fn overlay<'a>(
 		&'a mut self,
@@ -252,37 +238,33 @@ impl Widget<Message, Theme, Renderer> for ReorderableList<'_> {
 		&mut self,
 		tree: &mut widget::Tree,
 		layout: Layout<'_>,
-		renderer: &Renderer,
+		_renderer: &Renderer,
 		operation: &mut dyn widget::Operation,
 	)
 	{
 		let state = tree.state.downcast_mut::<ReorderableListState>();
 		operation.custom(Some(&self.id), layout.bounds(), state);
-
-		for item in self.items
-				.iter_mut()
-				.zip(tree.children.iter_mut())
-				.zip(layout.children()) {
-			item.0.0.as_widget_mut().operate(item.0.1, item.1, renderer, operation);
-		}
 	}
 }
 
-impl<'a> From<ReorderableList<'a>> for Element<'a, Message, Theme, Renderer> {
-	fn from(value: ReorderableList<'a>) -> Self {
+impl<'a, T> From<ReorderableList<'a, T>> for Element<'a, Message, Theme, Renderer>
+	where T: Display + 'static {
+	fn from(value: ReorderableList<'a, T>) -> Self {
 		Element::new(value)
 	}
 }
 
-struct ReorderableListOverlay<'a, 'b> {
-	list: &'a mut ReorderableList<'b>,
+struct ReorderableListOverlay<'a, 'b, T>
+	where T: Display + 'static {
+	list: &'a mut ReorderableList<'b, T>,
 	state: &'a mut iced::advanced::widget::Tree,
 	layout: Layout<'a>,
 	viewport: Rectangle,
 	translation: Vector,
 }
 
-impl Overlay<Message, Theme, Renderer> for ReorderableListOverlay<'_, '_> {
+impl<T> Overlay<Message, Theme, Renderer> for ReorderableListOverlay<'_, '_, T> 
+	where T: Display + 'static {
 	fn layout(&mut self, _renderer: &Renderer, _bounds: Size) -> layout::Node {
 		layout::Node::new(Size::new(self.layout.bounds().width, self.list.item_height))
 	}
@@ -291,17 +273,16 @@ impl Overlay<Message, Theme, Renderer> for ReorderableListOverlay<'_, '_> {
 		&self,
 		renderer: &mut Renderer,
 		theme: &Theme,
-		style: &iced::advanced::renderer::Style,
-		_layout: Layout<'_>,
+		_style: &iced::advanced::renderer::Style,
+		layout: Layout<'_>,
 		cursor: iced::advanced::mouse::Cursor,
 	) {
 		let state = self.state.state.downcast_ref::<ReorderableListState>();
 
 		// grabbed index cannot be null if this overlay exists
 		let index = state.grabbed_index.unwrap();
-		let item = &self.list.items[index];
 
-		let bounds = Rectangle::new(Point::new(self.layout.position().x, 0.0), Size::new(self.layout.bounds().width, self.list.item_height));
+		let bounds = layout.bounds();
 
 		if let Some(cursor_pos) = cursor.position() {
 
@@ -319,21 +300,17 @@ impl Overlay<Message, Theme, Renderer> for ReorderableListOverlay<'_, '_> {
 
 					renderer.draw_geometry(frame.into_geometry());
 
-					let child_layout = self.layout.child(index);
+					let child_bounds = Rectangle::new(bounds.position(), Size::new(bounds.width - self.list.drag_area_width, bounds.height));
 
-					let child_bounds = child_layout.bounds();
-
-					let child_offset = Vector::new(self.list.drag_area_width - child_bounds.x, -child_bounds.y);
+					let child_offset = Vector::new(self.list.drag_area_width, 0.0);
 
 					renderer.with_layer(child_bounds + child_offset, |renderer| {
 						renderer.with_translation(child_offset, |renderer| {
-							item.as_widget().draw(&self.state.children[index], 
-												renderer, 
-												theme, 
-												style, 
-												child_layout, 
-												cursor - translation - child_offset, 
-												&(self.viewport - translation - child_offset));
+							let mut frame = renderer.new_frame(bounds);
+
+							frame.fill_text(canvas::Text::from(self.list.items[index].to_string()));
+
+							renderer.draw_geometry(frame.into_geometry());
 						});
 					});
 
@@ -401,5 +378,9 @@ pub struct ReorderableListState {
 impl ReorderableListState {
 	pub fn get_order(&self) -> Vec<usize> {
 		self.order.clone()
+	}
+
+	pub fn add_item(&mut self) {
+		self.order.push(self.order.len());
 	}
 }

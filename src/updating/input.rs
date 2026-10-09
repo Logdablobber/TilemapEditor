@@ -1,6 +1,6 @@
-use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
+use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse, widget::Id};
 
-use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap::TilemapLayer, updating::{dialog::DialogEvent, state::StateEvent, tilemap::TilemapEvent}};
+use crate::{Editor, Message, TilesetEvent, load, load_tileset, tilemap::{layer_definition::{LayerDefinition, LayerType}, tilemap_layer::TilemapLayer}, updating::{dialog::{DialogEvent, LayerDialogEvent, TilesetDialogEvent}, state::StateEvent}};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -20,32 +20,29 @@ impl Editor {
 						match key {
 							keyboard::Key::Character(c) => {
 								match c.as_str() {
-									"p" => {
-										if let Some(world) = load() {
+									"p" if self.current_dialog.is_none() => {
+										if	let Some(world) = load() {
 											self.load_world(world);
 										}
 									},
-									"l" => {
+									"l" if self.current_dialog.is_none() => {
 										return self.update(Message::Tileset(TilesetEvent::ToggleSidebar));
 									},
-									"z" if modifiers.control() => {
+									"z" if modifiers.control() && self.current_dialog.is_none() => {
 										return self.update(Message::State(StateEvent::Undo));
 									},
-									"y" if modifiers.control() => {
+									"y" if modifiers.control() && self.current_dialog.is_none() => {
 										return self.update(Message::State(StateEvent::Redo));
 									},
-									"t" => {
-										return self.update(Message::Dialog(DialogEvent::OpenTilesetDialog));
+									"n" if self.current_dialog.is_none() => {
+										self.new_world();
 									},
-									"g" => {
-										return self.update(Message::Tileset(TilesetEvent::UpdateTilesets));
-									}
 									_ => {}
 								}
 							}
 							keyboard::Key::Named(key) => {
 								match key {
-									Named::Delete => {
+									Named::Delete if self.current_dialog.is_none() => {
 										if self.selection_state.selection_enabled &&
 											let Some(start_x) = self.selection_state.selection_start_x &&
 											let Some(start_y) = self.selection_state.selection_start_y &&

@@ -1,17 +1,23 @@
-use std::{cell::RefCell, rc::Rc};
 
-use iced::{Background, Element, Length, Rectangle, Renderer, Theme, Vector, mouse, widget::{Space, container, float, mouse_area}};
+use iced::{Background, Element, Length, Rectangle, Renderer, Theme, Vector, widget::{Space, container, float, mouse_area}};
 
-use crate::{Message, tilemap::tilemap::TilemapWorld, updating::input::InputEvent::{self, MoveEvent}, widgets::dialogs::tileset_dialog};
+use crate::{Message, tilemap::{layer_definition::LayerDefinition, tilemap_world::TilemapWorld}, tilesets::tileset::TilesetData, widgets::dialogs::{layer_dialog, tileset_dialog}};
 
 #[derive(Default)]
 pub enum DialogState {
 	#[default]
 	None,
-	TilesetDialog(Rc<RefCell<TilemapWorld>>),
+	TilesetDialog(usize, Vec<TilesetData>),
+	LayerDialog(usize, Vec<LayerDefinition>),
 }
 
-pub fn view<'a>(state: &mut DialogState) -> Element<'a, Message, Theme, Renderer> {
+impl DialogState {
+	pub fn is_none(&self) -> bool {
+		matches!(*self, DialogState::None)
+	}
+}
+
+pub fn view<'a>(state: &'a DialogState) -> Element<'a, Message, Theme, Renderer> {
 
 	if matches!(state, DialogState::None) {
 		return Space::new().into()
@@ -48,11 +54,15 @@ fn center(bounds: Rectangle, viewport: Rectangle) -> Vector {
 	return Vector { x, y }
 }
 
-fn get_dialog<'a>(state: &mut DialogState) -> Element<'a, Message> {
+fn get_dialog<'a>(state: &'a DialogState) -> Element<'a, Message> {
 	match state {
-		DialogState::TilesetDialog(world) => {
+		DialogState::TilesetDialog(selected_index, tilesets) => {
 		
-			tileset_dialog::view(world.clone())
+			tileset_dialog::view(*selected_index, tilesets)
+		},
+		DialogState::LayerDialog(selected_index, layers) => {
+		
+			layer_dialog::view(*selected_index, layers)
 		},
 		_ => Space::new().into()
 	}
