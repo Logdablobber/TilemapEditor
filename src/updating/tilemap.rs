@@ -8,11 +8,7 @@ use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilema
 pub enum TilemapEvent {
 	SetTile(usize, usize),
 	EraseTile(usize, usize),
-	ToggleRandom,
-	SetRandom(bool),
-	ToggleSelectionMode,
 
-	SetSelectionMode(bool),
 	SetActiveLayer(u32),
 	SetActiveLayerEnabled(bool),
 
@@ -53,28 +49,7 @@ impl Editor {
 					self.world.borrow_mut().set_tile(selected_map, selected_layer, x, y, 0);
 				}
 			},
-			TilemapEvent::ToggleRandom => {
-				return self.update(Message::Tilemap(TilemapEvent::SetRandom(!self.selection_state.random_enabled)));
-			},
-			TilemapEvent::SetRandom(value) => {
-				self.selection_state.random_enabled = value;
-
-				if value {
-					return self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
-				}
-			},
-			TilemapEvent::ToggleSelectionMode => {
-				return self.update(Message::Tilemap(TilemapEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
-			},
-			TilemapEvent::SetSelectionMode(value) => {
-				self.selection_state.selection_enabled = value;
-
-				if value {
-					return self.update(Message::Tileset(TilesetEvent::ClearTilesetSelection(false)));
-				} else {
-					return self.update(Message::Tileset(TilesetEvent::UpdateSelection));
-				}
-			},
+			
 			TilemapEvent::SetActiveLayer(id) => {
 				if self.map_selection.selected_map.is_none() {
 					return Task::none();

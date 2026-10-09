@@ -1,7 +1,7 @@
 
 use std::fmt::Display;
 
-use iced::{Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::{Text, geometry::{Renderer as _, frame::Backend as _}}, layout::{self, Limits}, overlay, text, widget}, wgpu::hal::Rect, widget::{Id, canvas}, };
+use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, overlay, widget}, widget::{Id, canvas}, };
 
 use crate::{Message, utils::math::clamp_f32};
 
@@ -133,15 +133,21 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T>
 
 					let mut frame = renderer.new_frame(item_bounds);
 
+					let background = if self.selected_index == i {
+						theme.extended_palette().background.stronger.color
+					} else {
+						theme.extended_palette().background.base.color
+					};
+
 					if state.grabbed_index.is_some_and(|value| value == i) {
 
-						frame.fill_rectangle(item_bounds.position(), Size::new(item_bounds.width, item_bounds.height), theme.palette().background.scale_alpha(0.5));
+						frame.fill_rectangle(item_bounds.position(), Size::new(item_bounds.width, item_bounds.height), background.scale_alpha(0.5));
 
 						renderer.draw_geometry(frame.into_geometry());
 						return;
 					}
 
-					frame.fill_rectangle(item_bounds.position(), Size::new(item_bounds.width, item_bounds.height), theme.palette().background);
+					frame.fill_rectangle(item_bounds.position(), Size::new(item_bounds.width, item_bounds.height), background);
 
 					renderer.draw_geometry(frame.into_geometry());
 
@@ -186,11 +192,11 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T>
 				iced::event::Event::Mouse(mouse_event) => {
 					match mouse_event {
 						iced::mouse::Event::ButtonPressed(button) => {
-}							if *button == iced::mouse::Button::Left {
+							if *button == iced::mouse::Button::Left &&
+								cursor_pos.x >= 0.0 &&
+								cursor_pos.y >= 0.0 &&
+								cursor_pos.y < bounds.height {
 								if cursor_pos.x < self.drag_area_width &&
-									cursor_pos.x >= 0.0 &&
-									cursor_pos.y < self.items.len() as f32 * self.item_height &&
-									cursor_pos.y >= 0.0 &&
 									state.grabbed_index.is_none() {
 								
 										let index = (cursor_pos.y / self.item_height) as usize;
@@ -200,6 +206,12 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T>
 
 										shell.request_redraw();
 									}
+								else if let Some(on_selected) = &self.on_selected {
+									let index = (cursor_pos.y / self.item_height) as usize;
+									let base_index = state.order.iter().position(|item| *item == index).unwrap();
+
+									shell.publish(on_selected(base_index));
+									shell.request_redraw();
 								}
 							}
 						},
@@ -208,6 +220,8 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T>
 				},
 				_ => {}
 			}
+		}
+	}
 
 	fn overlay<'a>(
 		&'a mut self,

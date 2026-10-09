@@ -5,22 +5,16 @@ use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use std::fmt::Debug;
 
-use bitvec::order::Lsb0;
-use iced::advanced::widget::Operation;
-use iced::advanced::{Widget, mouse};
-use iced::keyboard::Event::KeyReleased;
-use iced::window::{Settings, resize_events};
-use iced::{Background, Element, Length, Padding, Point, Renderer, Size, Subscription, Task, Theme, Vector, keyboard};
-use iced::widget::{Space, column, container, float, stack, themer};
+use iced::advanced::Widget;
+use iced::window::Settings;
+use iced::{Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard};
+use iced::widget::{Id, container, stack, themer};
 use rfd::FileDialog;
 
-use bitvec::bitvec;
-
 use include_assets::{NamedArchive, include_dir};
-use crate::TilemapEvent::SetRandom;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
-use crate::tile_selection::{TileSelection, TileSelectionPoint};
+use crate::tile_selection::TileSelection;
 use crate::tilemap::tilemap_world::TilemapWorld;
 use crate::tilesets::tileset::TilesetData;
 use crate::updating::dialog::DialogEvent;
@@ -28,12 +22,12 @@ use crate::updating::input::InputEvent;
 use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
+use crate::updating::world::WorldEvent;
 use crate::widgets::dialog_panel::{self, DialogState};
 use crate::widgets::nav_area::nav_area;
-use crate::widgets::panel::panel;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
-use crate::widgets::tileset_canvas::{TilesetCanvas, TilesetSelection};
-use crate::widgets::{layer_selector, sidebar, tileset_selector, toolbar};
+use crate::widgets::tileset_canvas::TilesetSelection;
+use crate::widgets::{sidebar, toolbar};
 
 mod tilesets;
 mod utils;
@@ -140,6 +134,7 @@ pub enum Message {
 	Input(InputEvent),
 	Tileset(TilesetEvent),
 	Tilemap(TilemapEvent),
+	World(WorldEvent),
 	State(StateEvent),
 	Dialog(DialogEvent),
 	None,
@@ -169,6 +164,10 @@ impl Editor {
 			Message::Dialog(event) => {
 				return self.update_dialog(event)
 			},
+
+			Message::World(event) => {
+				return self.update_world(event)
+			}
 			_ => {}
 		}
 
@@ -187,7 +186,7 @@ impl Editor {
 	
 		let world_display = 
 			container(
-			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
+			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>).id(Id::new("tilemap"))
 			.additional_offset(Vector::new(content_offset, 0.0))
 		);
 

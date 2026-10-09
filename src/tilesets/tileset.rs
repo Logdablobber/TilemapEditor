@@ -1,21 +1,7 @@
-use std::{rc::Rc, sync::Arc};
-use include_assets::NamedArchive;
 use serde::{Deserialize, Serialize};
 use tiny_skia::Pixmap;
 
-use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::image_loader::ImageLoader, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
-
-static mut NEXT_ID: u32 = 0;
-
-fn bump_id() -> u32 {
-	unsafe {
-		let res = NEXT_ID;
-
-		NEXT_ID += 1;
-
-		return res;
-	}
-}
+use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{id, image_loader::ImageLoader}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilesetData {
@@ -27,6 +13,16 @@ pub struct TilesetData {
 }
 
 impl TilesetData {
+	fn new(name: String, source_file: String, tile_height: u32, tile_width: u32) -> Self {
+		Self {
+			text: name,
+			id: id::bump_id(),
+			source_file: source_file,
+			tile_height: tile_height,
+			tile_width: tile_width
+		}
+	}
+
 	fn on_modified(id: u32, value: Property) -> Message {
 		Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::UpdateProperty(id, value)))
 	}
@@ -167,7 +163,7 @@ impl Tileset {
 
 		Self {
 			text: "N/A".into(),
-			id: bump_id(), 
+			id: id::bump_id(), 
 			cols: cols,
 			rows: rows,
 			source: Some(source),

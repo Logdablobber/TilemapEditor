@@ -1,8 +1,9 @@
-use iced::{Element, Point, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout, widget::tree}};
+use iced::{Element, Point, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout, widget::tree}, widget::Id};
 
 use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32}};
 
 pub struct NavArea {
+	id: Option<Id>,
 	min_offset: Option<Vector>,
 	max_offset: Option<Vector>,
 	add_offset: Option<Vector>,
@@ -13,12 +14,19 @@ pub struct NavArea {
 impl<'a> NavArea {
 	pub fn new(child: Box<dyn Widget<Message, Theme, iced::Renderer>>) -> Self {
 		Self {
+			id: None,
 			min_offset: None,
 			max_offset: None,
 			add_offset: None,
 			logical_offset: None,
 			child: child
 		}
+	}
+
+	pub fn id(mut self, id: Id) -> Self {
+		self.id = Some(id);
+
+		self
 	}
 
 	pub fn min_offset(mut self, offset: Vector) -> Self {
@@ -283,7 +291,7 @@ impl<'a> From<NavArea> for Element<'a, Message, Theme, iced::Renderer> {
 	}
 }
 
-struct NavState {
+pub struct NavState {
 	zoom: f32,
 	offset: Vector,
 	min_offset: Option<Vector>,

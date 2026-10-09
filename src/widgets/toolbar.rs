@@ -1,6 +1,6 @@
 use iced::{Border, Element, Length, Padding, Shadow, Theme, widget::{Space, button, column}};
 
-use crate::{Message, tile_selection::TileSelection, updating::tilemap::TilemapEvent, widgets::panel::panel};
+use crate::{Message, tile_selection::TileSelection, updating::{tilemap::TilemapEvent, world::WorldEvent}, widgets::panel::panel};
 
 pub fn view<'a>(tile_selection: &TileSelection, horizontal_offset: f32, spacing: f32) -> Element<'a, Message> {
 
@@ -8,7 +8,7 @@ pub fn view<'a>(tile_selection: &TileSelection, horizontal_offset: f32, spacing:
 	let selection_enabled = tile_selection.selection_enabled;
 
 	panel(column![
-		button("S").on_press(Message::Tilemap(TilemapEvent::ToggleSelectionMode))
+		button("S").on_press(Message::World(WorldEvent::ToggleSelectionMode))
 			.width(Length::Fill)
 			.style(move |theme: &Theme, _status| {
 				let palette = if selection_enabled {
@@ -28,7 +28,7 @@ pub fn view<'a>(tile_selection: &TileSelection, horizontal_offset: f32, spacing:
 
 		Space::new().height(spacing),
 
-		button("R").on_press(Message::Tilemap(TilemapEvent::ToggleRandom))
+		button("R").on_press(Message::World(WorldEvent::ToggleRandom))
 			.width(Length::Fill)
 			.style(move |theme: &Theme, _status| {
 				let palette = if random_enabled {

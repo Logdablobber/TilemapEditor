@@ -1,8 +1,9 @@
 use std::fmt::Display;
 
+use iced::advanced::graphics::text::cosmic_text::skrifa::raw::tables::colr::Layer;
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogEvent, LayerDialogEvent}, utils::funcs::reorder, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogEvent, LayerDialogEvent}, utils::{funcs::reorder, id}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub enum LayerType {
@@ -27,6 +28,16 @@ pub struct LayerDefinition {
 	pub name: String,
 	pub id: u32,
 	pub layer_type: LayerType
+}
+
+impl LayerDefinition {
+	pub fn new(name: String, layer_type: LayerType) -> Self {
+		Self {
+			name: name,
+			id: id::bump_id(),
+			layer_type: layer_type,
+		}
+	}
 }
 
 impl Display for LayerDefinition {
