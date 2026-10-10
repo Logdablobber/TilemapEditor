@@ -129,7 +129,7 @@ impl Editor {
 				LayerDialogEvent::NewItem => {
 					let new_item = LayerDefinition {
 											name: "test".to_string(),
-											id: id::get_next_id() as u32,
+											id: id::bump_id(),
 											layer_type: LayerType::TileLayer
 										};
 

@@ -23,6 +23,7 @@ use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
+use crate::utils::id;
 use crate::widgets::dialog_panel::{self, DialogState};
 use crate::widgets::nav_area::nav_area;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
@@ -113,7 +114,7 @@ fn load_tileset<'a>() -> Option<TilesetData> {
 	if let Some(load_file) = file {
 		let data = TilesetData {
 			text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
-			id: 0,
+			id: id::bump_id(),
 			source_file: load_file.into_string().unwrap(),
 			tile_height: 16,
 			tile_width: 16

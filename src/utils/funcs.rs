@@ -62,6 +62,12 @@ pub fn reorder<T>(mut self: &mut Vec<T>, order: Vec<usize>) -> Vec<usize>
 	old_order
 }
 
+#[extfn]
+pub fn as_point<T>(self: &Vector<T>) -> Point<T>
+	where T: num_traits::Num + Copy {
+	return Point::new(self.x, self.y);
+}
+
 pub fn is_uint(value: &str) -> bool {
 	UINT_REGEX.is_match(value)
 }

@@ -12,6 +12,7 @@ dependencies = [
  "iced",
  "iced_anim",
  "include_assets",
+ "num-traits",
  "rand 0.10.2",
  "regex",
  "rfd",

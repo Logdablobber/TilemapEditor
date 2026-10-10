@@ -2,7 +2,7 @@ use std::cmp::max;
 
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, updating::tileset::TilesetEvent, utils::math::clamp_f32, widgets::nav_area::{self, nav_area_operations}};
+use crate::{Editor, Message, updating::tileset::TilesetEvent, utils::math::clamp_f32, widgets::nav_area};
 
 #[derive(Debug, Clone)]
 pub enum WorldEvent {
@@ -43,12 +43,7 @@ impl Editor {
 			},
 			WorldEvent::AddTilemap => {
 
-				return Task::map(operate(nav_area_operations::get_offset(Id::new("tilemap"))), |offset| {
-					let x = if offset.x < 0.0 {0} else {(offset.x / 16.0) as usize};
-					let y = if offset.y < 0.0 {0} else {(offset.y / 16.0) as usize};
-
-					Message::World(WorldEvent::AddTilemapAt(x, y))
-				})
+				
 			},
 			WorldEvent::AddTilemapAt(x, y) => {
 				
