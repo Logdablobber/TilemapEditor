@@ -1,6 +1,6 @@
 use iced::{Element, Point, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout, widget::tree}, widget::Id};
 
-use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32}};
+use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32, point_extensions::as_vector}};
 
 pub struct NavArea {
 	id: Option<Id>,
@@ -8,6 +8,8 @@ pub struct NavArea {
 	max_offset: Option<Vector>,
 	add_offset: Option<Vector>,
 	logical_offset: Option<Vector>,
+	zoom_threshold: Option<f32>,
+	on_threshold: Option<Box<dyn Fn(bool) -> Message>>,
 	child: Box<dyn Widget<Message, Theme, iced::Renderer>>,
 }
 
@@ -19,6 +21,8 @@ impl<'a> NavArea {
 			max_offset: None,
 			add_offset: None,
 			logical_offset: None,
+			zoom_threshold: None,
+			on_threshold: None,
 			child: child
 		}
 	}
@@ -49,6 +53,18 @@ impl<'a> NavArea {
 
 	pub fn logical_offset(mut self, offset: Vector) -> Self {
 		self.logical_offset = Some(offset);
+
+		self
+	}
+
+	pub fn zoom_threshold(mut self, threshold: f32) -> Self {
+		self.zoom_threshold = Some(threshold);
+
+		self
+	}
+
+	pub fn on_threshold(mut self, on_threshold: impl Fn(bool) -> Message + 'static) -> Self {
+		self.on_threshold = Some(Box::new(on_threshold));
 
 		self
 	}
@@ -140,11 +156,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 
 		let state = tree.state.downcast_mut::<NavState>();
 
-		if bounds.x != 0.0 {
-			//println!("{} {} {} {}", bounds.x, bounds.y, bounds.width, bounds.height);
-		}
-
 		let bounds = bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
+
+		let transformation = self.get_transformation(bounds.position(), &state);
+		let inverse = transformation.inverse();
 
 		match event {
 			iced::Event::Mouse(mouse_event) => {
@@ -210,13 +225,25 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 								state.mouse.pos = None;
 							}
 							
+							if let Some(threshold) = self.zoom_threshold &&
+								let Some(on_threshold) = &self.on_threshold {
+								
+								if !state.over_threshold && state.zoom > threshold {
+									state.over_threshold = true;
+
+									shell.publish(on_threshold(true));
+								}
+								else if state.over_threshold && state.zoom < threshold {
+									state.over_threshold = false;
+
+									shell.publish(on_threshold(false));
+								}
+							}
 
 							shell.request_redraw();
 						}
 					},
 					iced::mouse::Event::CursorMoved { position } => {
-
-
 						if position.x < bounds.x || position.y < bounds.y ||
 							position.x >= bounds.x + bounds.width || 
 							position.y >= bounds.y + bounds.height {
@@ -232,7 +259,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 							return;
 						}
 
-						let new_pos = (Vector::new(position.x, position.y) - Vector::new(bounds.x, bounds.y)) / state.zoom;
+						let new_pos = (position.as_vector() - bounds.position().as_vector()) / state.zoom;
 
 						if let Some(previous_pos) = state.mouse.pos 
 							&& ((state.left_drag_enabled && state.mouse.left_down) || state.mouse.middle_down) {
@@ -272,7 +299,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 			return; // if the mouse isn't inside the borders, don't pass it on
 		}
 
-		self.child.as_mut().update(&mut tree.children[0], event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
+		
+		self.child.as_mut().update(&mut tree.children[0], event, layout.child(0), cursor * inverse, renderer, clipboard, shell, &(*viewport * inverse));
 	}
 	
 	fn children(&self) -> Vec<iced::advanced::widget::Tree> {
@@ -282,6 +310,33 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 	fn diff(&self, tree: &mut iced::advanced::widget::Tree) {
 
 		tree.diff_children(std::slice::from_ref(&self.child))
+	}
+
+	fn mouse_interaction(
+		&self,
+		tree: &tree::Tree,
+		layout: layout::Layout<'_>,
+		cursor: iced::advanced::mouse::Cursor,
+		viewport: &iced::Rectangle,
+		renderer: &iced::Renderer,
+	) -> iced::advanced::mouse::Interaction
+	{
+		let bounds = layout.bounds();
+
+		let state = tree.state.downcast_ref::<NavState>();
+		let transformation = self.get_transformation(bounds.position(), &state);
+		let inverse = transformation.inverse();
+
+		self.child.mouse_interaction(&tree.children[0], layout.child(0), cursor * inverse, &(*viewport * inverse), renderer)
+	}
+}
+
+impl NavArea {
+	pub fn get_transformation(&self, offset: Point, state: &NavState) -> Transformation {
+		let offset = offset + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
+
+		Transformation::translate(offset.x, offset.y)
+			* Transformation::scale(state.zoom)
 	}
 }
 
@@ -293,6 +348,7 @@ impl<'a> From<NavArea> for Element<'a, Message, Theme, iced::Renderer> {
 
 pub struct NavState {
 	zoom: f32,
+	over_threshold: bool,
 	offset: Vector,
 	min_offset: Option<Vector>,
 	max_offset: Option<Vector>,
@@ -304,6 +360,7 @@ impl Default for NavState {
 	fn default() -> Self {
 		Self { 
 			zoom: 1.0, 
+			over_threshold: false,
 			offset: Default::default(), 
 			min_offset: Default::default(), 
 			max_offset: Default::default(), 

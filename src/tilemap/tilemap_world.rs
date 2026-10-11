@@ -140,19 +140,6 @@ impl TilemapWorld {
 		}
 	}
 
-	pub fn reorder_tilesets(&mut self, order: Vec<usize>) {
-		let old_first_guids = self.tilesets.get_first_guids();
-
-		let new_first_guids = self.tilesets.reorder_tilesets(order);
-
-		if let Some(new_first_guids) = new_first_guids {
-
-			for tilemap in &mut self.tilemaps {
-				tilemap.update_tile_ids(&old_first_guids, &new_first_guids);
-			}
-		}
-	}
-
 	// updates layers on all maps based on layer definitions
 	pub fn update_layers(&mut self) {
 

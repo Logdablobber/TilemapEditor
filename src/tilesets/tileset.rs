@@ -1,3 +1,4 @@
+use iced::Color;
 use serde::{Deserialize, Serialize};
 use tiny_skia::Pixmap;
 
@@ -9,7 +10,7 @@ pub struct TilesetData {
 	pub id: u32,
 	pub source_file: String,
 	pub tile_height: u32,
-	pub tile_width: u32,
+	pub tile_width: u32
 }
 
 impl TilesetData {
@@ -102,12 +103,13 @@ impl HasProperties for TilesetData {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Tileset {
-	pub text: String,
+	pub text: Box<str>,
 	pub id: u32,
 	pub cols: u32,
 	pub rows: u32,
 	pub source: Option<Pixmap>,
-	pub source_file: String,
+	pub source_file: Box<str>,
+	tile_average_colors: Vec<Option<Color>>,
 	pub tile_height: u32,
 	pub tile_width: u32,
 	pub first_guid: usize
@@ -121,55 +123,66 @@ impl Tileset {
 			return None;
 		}
 
-		let image = image.unwrap();
-
-		let cols = image.width() / data.tile_width;
-		let rows = image.height() / data.tile_height;
-
-		Some(Self {
-			text: data.text,
-			id: data.id,
-			cols: cols,
-			rows: rows,
-			source: Some(image),
-			source_file: data.source_file,
-			tile_height: data.tile_height,
-			tile_width: data.tile_width,
-			first_guid: 1 // this will get set in TileSetCollection
-		})
+		return Some(Self::with_source(data, image.unwrap()));
 	}
 
 	pub fn with_source(data: TilesetData, source: Pixmap) -> Self {
 		let cols = source.width() / data.tile_width;
 		let rows = source.height() / data.tile_height;
 
+		let mut tile_average_colors = Vec::with_capacity((cols * rows) as usize);
+
+		for y in 0..rows {
+			for x in 0..cols {
+				let mut total_red = 0.0;
+				let mut total_green = 0.0;
+				let mut total_blue = 0.0;
+				let mut pixel_count = 0.0_f32;
+
+				for y1 in 0..data.tile_height {
+					for x1 in 0..data.tile_width {
+						let x_pos = x * data.tile_width + x1;
+						let y_pos = y * data.tile_height + y1;
+
+						let possible_color = source.pixel(x_pos, y_pos);
+
+						if possible_color.is_none_or(|color| color.alpha() == 0) {
+							continue;
+						}
+
+						let color = possible_color.unwrap();
+
+						// divide alpha by 255^2 so that I don't have to divide
+						// each of the other components too
+						let alpha = color.alpha() as f32 / (255.0 * 255.0);
+						total_red += color.red() as f32 * alpha;
+						total_green += color.green() as f32 * alpha;
+						total_blue += color.blue() as f32 * alpha;
+						pixel_count += 1.0;
+					}
+				}
+
+				if pixel_count == 0.0 {
+					tile_average_colors.push(None);
+					continue;
+				}
+
+				let color = Color::from_rgba(total_red / pixel_count, total_green / pixel_count, total_blue / pixel_count, 1.0);
+
+				tile_average_colors.push(Some(color));
+			}
+		}
+
 		Self {
-			text: data.text,
+			text: data.text.into_boxed_str(),
 			id: data.id,
 			cols: cols,
 			rows: rows,
 			source: Some(source),
-			source_file: data.source_file,
+			source_file: data.source_file.into_boxed_str(),
+			tile_average_colors: tile_average_colors,
 			tile_height: data.tile_height,
 			tile_width: data.tile_width,
-			first_guid: 1 // this will get set in TileSetCollection
-		}
-	}
-
-	pub fn from_image(source: Pixmap, tile_width: u32, tile_height: u32) -> Self {
-
-		let cols = source.width() / tile_width;
-		let rows = source.height() / tile_height;
-
-		Self {
-			text: "N/A".into(),
-			id: id::bump_id(), 
-			cols: cols,
-			rows: rows,
-			source: Some(source),
-			source_file: "N/A".into(),
-			tile_height: tile_height,
-			tile_width: tile_width,
 			first_guid: 1 // this will get set in TileSetCollection
 		}
 	}
@@ -182,6 +195,11 @@ impl Tileset {
 		let rect = tiny_skia::IntRect::from_xywh(x as i32, y as i32, self.tile_width, self.tile_height).unwrap();
 
 		self.source.as_ref().unwrap().clone_rect(rect).ok_or("Failed to clip rect")
+	}
+
+	pub fn get_tile_average(&self, index: usize) -> Option<Color> {
+
+		self.tile_average_colors[index]
 	}
 
 	pub fn count(&self) -> usize {
@@ -204,9 +222,9 @@ impl std::fmt::Display for TilesetData {
 impl From<&Tileset> for TilesetData {
 	fn from(value: &Tileset) -> Self {
 		Self {
-			text: value.text.clone(),
+			text: value.text.clone().into_string(),
 			id: value.id,
-			source_file: value.source_file.clone(),
+			source_file: value.source_file.clone().into_string(),
 			tile_height: value.tile_height,
 			tile_width: value.tile_width
 		}

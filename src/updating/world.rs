@@ -11,6 +11,10 @@ pub enum WorldEvent {
 	ToggleSelectionMode,
 	SetSelectionMode(bool),
 
+	// for when the user scrolls over the zoom threshold
+	// this toggles between map & world editing
+	OverThreshold(bool), 
+
 	AddTilemap,
 	AddTilemapAt(usize, usize)
 }
@@ -47,6 +51,10 @@ impl Editor {
 			},
 			WorldEvent::AddTilemapAt(x, y) => {
 				
+			},
+			WorldEvent::OverThreshold(direction) => {
+				self.editing_world = !direction;
+				println!("Editing world: {}", self.editing_world);
 			}
 		}
 

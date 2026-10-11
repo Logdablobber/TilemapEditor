@@ -23,7 +23,7 @@ use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
-use crate::utils::id;
+use crate::utils::{globals, id};
 use crate::widgets::dialog_panel::{self, DialogState};
 use crate::widgets::nav_area::nav_area;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
@@ -70,7 +70,8 @@ struct Editor {
 	tileset_selection: TilesetSelection,
 	map_selection: MapSelectionState,
 	state_manager: StateManager,
-	current_dialog: DialogState
+	current_dialog: DialogState,
+	editing_world: bool,
 }
 
 impl Default for Editor {
@@ -85,7 +86,8 @@ impl Default for Editor {
 			tileset_selection: Default::default(),
 			map_selection: Default::default(),
 			current_dialog: Default::default(),
-			state_manager: StateManager::new(100)
+			state_manager: StateManager::new(100),
+			editing_world: false,
 		}
 	}
 }
@@ -177,7 +179,7 @@ impl Editor {
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
-		let tilemap_canvas = Box::new(TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone()));
+		let tilemap_canvas = Box::new(TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone(), self.editing_world));
 
 		let content_offset = if self.sidebar_open {
 			self.sidebar_width + self.sidebar_padding * 2.0
@@ -187,8 +189,11 @@ impl Editor {
 	
 		let world_display = 
 			container(
-			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>).id(Id::new("tilemap"))
-			.additional_offset(Vector::new(content_offset, 0.0))
+			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
+				.id(Id::new("tilemap"))
+				.zoom_threshold(globals::ZOOM_THRESHOLD)
+				.on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
+				.additional_offset(Vector::new(content_offset, 0.0))
 		);
 
 		let mut content = vec![world_display.into()];

@@ -1,3 +1,4 @@
+use iced::Color;
 use tiny_skia::Pixmap;
 
 use crate::{tilesets::tileset::{Tileset, TilesetData}, utils::funcs::reorder};
@@ -5,14 +6,13 @@ use crate::{tilesets::tileset::{Tileset, TilesetData}, utils::funcs::reorder};
 #[derive(Debug, Default, Clone)]
 pub struct TilesetCollection {
 	tilesets: Vec<Tileset>,
-	empty_tileset: Tileset
 }
 
 impl TilesetCollection {
 
 	pub fn new(mut tilesets: Vec<Tileset>) -> Self {
 		
-		let empty_image = Pixmap::new(16, 16).unwrap();
+		
 		
 		let mut index: usize = 0;
 		for tileset in &mut tilesets {
@@ -23,7 +23,6 @@ impl TilesetCollection {
 
 		Self {
 			tilesets: tilesets,
-			empty_tileset: Tileset::from_image(empty_image, 16, 16),
 		}
 	}
 
@@ -53,10 +52,12 @@ impl TilesetCollection {
 	}
 
 	pub fn get_tileset_name_by_id(&self, id: u32) -> Option<String> {
-		self.tilesets.iter().find(|x| x.id == id).map(|x| x.text.clone())
+		self.tilesets.iter().find(|x| x.id == id).map(|x| x.text.clone().into_string())
 	}	
 
 	pub fn get_tileset_by_name(&self, name: String) -> Option<&Tileset> {
+		let name = name.into_boxed_str();
+
 		self.tilesets.iter().find(|x| x.text == name)
 	}
 
@@ -71,7 +72,7 @@ impl TilesetCollection {
 		let (i, first_guid) = tileset_data.unwrap();
 
 		if i == -1 {
-			return Ok(self.empty_tileset.source.as_ref().unwrap().clone());
+			return Ok(Pixmap::new(16, 16).unwrap());
 		}
 
 		let tileset = &self.tilesets[i as usize];
@@ -79,16 +80,30 @@ impl TilesetCollection {
 		return tileset.get_tile(index - first_guid)
 	}
 
+	pub fn get_tile_average(&self, index: u32) -> Result<Option<Color>, &'static str> {
+		let tileset_data = self.get_index_first_guid(index);
+
+		if tileset_data.is_none() {
+			return Err("index out of range");
+		}
+
+		let (i, first_guid) = tileset_data.unwrap();
+
+		if i == -1 {
+			return Ok(None);
+		}
+
+		let tileset = &self.tilesets[i as usize];
+
+		return Ok(tileset.get_tile_average((index - first_guid) as usize))
+	}
+
 	pub fn get_tileset_data(&self) -> Vec<TilesetData> {
 		return self.tilesets.iter().map(|x| x.into()).collect();
 	}
 
 	pub fn get_tileset_names(&self) -> Vec<String> {
-		return self.tilesets.iter().map(|x| x.text.clone()).collect();
-	}
-
-	pub fn get_first_guids(&self) -> Vec<u32> {
-		return self.tilesets.iter().map(|x| x.first_guid as u32).collect();
+		return self.tilesets.iter().map(|x| x.text.clone().into_string()).collect();
 	}
 
 	// sets the tilesets and returns true if successful, false if any tilesets failed to load
@@ -97,7 +112,7 @@ impl TilesetCollection {
 		let mut new_tilesets = Vec::with_capacity(tilesets.len());
 
 		'outer: for tileset_data in tilesets {
-			let source_file = tileset_data.source_file.clone();
+			let source_file = tileset_data.source_file.clone().into_boxed_str();
 
 			for tileset in &self.tilesets {
 				if tileset.source_file == source_file {
