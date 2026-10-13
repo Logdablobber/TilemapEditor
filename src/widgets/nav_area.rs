@@ -1,6 +1,6 @@
 use iced::{Element, Point, Theme, Transformation, Vector, advanced::{Renderer, Widget, layout, widget::tree}, widget::Id};
 
-use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32, point_extensions::as_vector}};
+use crate::{Message, mouse_state::MouseState, utils::{globals, math::clamp_f32, extensions::point::as_vector}};
 
 pub struct NavArea {
 	id: Option<Id>,
@@ -156,10 +156,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 
 		let state = tree.state.downcast_mut::<NavState>();
 
-		let bounds = bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
-
 		let transformation = self.get_transformation(bounds.position(), &state);
 		let inverse = transformation.inverse();
+
+		let bounds = bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
 
 		match event {
 			iced::Event::Mouse(mouse_event) => {
@@ -283,7 +283,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 						// run the child even with the adjusted position
 						let event = iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: Point::new(new_pos.x - state.offset.x, new_pos.y - state.offset.y) });
 
-						self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor, renderer, clipboard, shell, viewport);
+						self.child.as_mut().update(&mut tree.children[0], &event, layout.child(0), cursor * inverse, renderer, clipboard, shell, &(*viewport * inverse));
 						return;
 					},
 					iced::mouse::Event::CursorLeft => {
@@ -337,6 +337,7 @@ impl NavArea {
 
 		Transformation::translate(offset.x, offset.y)
 			* Transformation::scale(state.zoom)
+			* Transformation::translate(state.offset.x, state.offset.y)
 	}
 }
 

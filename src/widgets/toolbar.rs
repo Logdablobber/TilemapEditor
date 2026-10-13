@@ -1,6 +1,6 @@
 use iced::{Border, Element, Length, Padding, Shadow, Theme, widget::{Space, button, column}};
 
-use crate::{Message, tile_selection::TileSelection, updating::{tilemap::TilemapEvent, world::WorldEvent}, widgets::panel::panel};
+use crate::{Message, tile_selection::TileSelection, updating::world::WorldEvent, widgets::panel::panel};
 
 pub fn view<'a>(tile_selection: &TileSelection, horizontal_offset: f32, spacing: f32) -> Element<'a, Message> {
 

@@ -1,8 +1,9 @@
 use std::{cell::RefCell, rc::Rc};
 
 use enum_dispatch::enum_dispatch;
+use iced::{Point, Size};
 
-use crate::tilemap::{layer_definition::LayerDefinitionCollection};
+use crate::{tilemap::layer_definition::LayerDefinitionCollection, widgets::tilemap_canvas::ResizeDrag};
 
 #[enum_dispatch]
 pub trait Layer {
@@ -150,5 +151,136 @@ impl TileLayer {
 	pub fn set_tile(&mut self, index: usize, tile_id: u32) {
 	
 		self.data[index] = tile_id;
+	}
+
+	pub fn update_size(&mut self, anchor: ResizeDrag, old_size: Size<usize>, new_size: Size<usize>) {
+		match anchor {
+			ResizeDrag::None | ResizeDrag::Center => {},
+
+			ResizeDrag::Top => {
+				assert!(old_size.width == new_size.width, "Width must be the same when vertically resizing");
+
+				self.resize_top(new_size, old_size);
+			},
+
+			ResizeDrag::TopLeft => {
+				self.resize_left(new_size, old_size);
+
+				self.resize_top(new_size, old_size);
+			},
+
+			ResizeDrag::TopRight => {
+				self.resize_right(new_size, old_size);
+
+				self.resize_top(new_size, old_size);
+			}
+
+			ResizeDrag::Bottom => {
+				assert!(old_size.width == new_size.width, "Width must be the same when vertically resizing");
+
+				self.resize_bottom(new_size, old_size);
+			},
+
+			ResizeDrag::BottomLeft => {
+				self.resize_left(new_size, old_size);
+
+				self.resize_bottom(new_size, old_size);
+			},
+
+			ResizeDrag::BottomRight => {
+				self.resize_right(new_size, old_size);
+
+				self.resize_bottom(new_size, old_size);
+			}
+
+			ResizeDrag::Left => {
+				assert!(old_size.height == new_size.height, "Height must be the same when horizontally resizing");
+
+				self.resize_left(new_size, old_size);
+			},
+
+			ResizeDrag::Right => {
+				assert!(old_size.height == new_size.height, "Height must be the same when horizontally resizing");
+
+				self.resize_right(new_size, old_size);
+			}
+		}
+	}
+
+	fn resize_top(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
+		let height_dif = new_size.height as i32 - old_size.height as i32;
+
+		if height_dif == 0 {
+			return;
+		}
+
+		if height_dif < 0 {
+			self.data.drain((new_size.height * new_size.width)..(old_size.height * new_size.width));
+			return;
+		}
+
+		self.data.append(&mut vec![0; height_dif as usize * new_size.width]);
+	}
+
+	fn resize_bottom(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
+		let height_dif = new_size.height as i32 - old_size.height as i32;
+
+		if height_dif == 0 {
+			return;
+		}
+
+		if height_dif < 0 {
+			self.data.drain(0..(height_dif.abs() as usize * new_size.width));
+			return;
+		}
+
+		self.data.splice(..0, vec![0; height_dif as usize * new_size.width]);
+	}
+
+	fn resize_left(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
+		let width_dif = new_size.width as i32 - old_size.width as i32;
+
+		if width_dif == 0 {
+			return;
+		}
+
+		if width_dif < 0 {
+			for y in (0..new_size.height).rev() {
+				let y1 = y * old_size.width;
+
+				self.data.drain((y1 + new_size.width)..(y1 + old_size.width));
+			}
+			return;
+		}
+
+		for y in (0..new_size.height).rev() {
+			let y1 = y * old_size.width;
+			let index = y1 + old_size.width;
+
+			self.data.splice(index..index, vec![0; width_dif as usize]);
+		}
+	}
+
+	fn resize_right(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
+		let width_dif = new_size.width as i32 - old_size.width as i32;
+
+		if width_dif == 0 {
+			return;
+		}
+
+		if width_dif < 0 {
+			for y in (0..new_size.height).rev() {
+				let y1 = y * old_size.width;
+
+				self.data.drain(y1..(y1 - (width_dif.abs() as usize)));
+			}
+			return;
+		}
+
+		for y in (0..new_size.height).rev() {
+			let y1 = y * old_size.width;
+
+			self.data.splice(y1..y1, vec![0; width_dif as usize]);
+		}
 	}
 }

@@ -1,7 +1,7 @@
 
 use iced::{Background, Element, Length, Rectangle, Renderer, Theme, Vector, widget::{Space, container, float, mouse_area}};
 
-use crate::{Message, tilemap::{layer_definition::LayerDefinition, tilemap_world::TilemapWorld}, tilesets::tileset::TilesetData, widgets::dialogs::{layer_dialog, tileset_dialog}};
+use crate::{Message, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, widgets::dialogs::{layer_dialog, tileset_dialog}};
 
 #[derive(Default)]
 pub enum DialogState {

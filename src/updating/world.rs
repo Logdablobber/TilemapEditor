@@ -1,8 +1,8 @@
 use std::cmp::max;
 
-use iced::{Task, advanced::widget::operate, widget::Id};
+use iced::{Point, Size, Task, };
 
-use crate::{Editor, Message, updating::tileset::TilesetEvent, utils::math::clamp_f32, widgets::nav_area};
+use crate::{Editor, Message, updating::tileset::TilesetEvent, widgets::tilemap_canvas::ResizeDrag};
 
 #[derive(Debug, Clone)]
 pub enum WorldEvent {
@@ -16,7 +16,10 @@ pub enum WorldEvent {
 	OverThreshold(bool), 
 
 	AddTilemap,
-	AddTilemapAt(usize, usize)
+	AddTilemapAt(usize, usize),
+
+	SelectMap(u32),
+	UpdateMap(ResizeDrag, Point, Size),
 }
 
 impl Editor {
@@ -55,6 +58,33 @@ impl Editor {
 			WorldEvent::OverThreshold(direction) => {
 				self.editing_world = !direction;
 				println!("Editing world: {}", self.editing_world);
+			},
+			WorldEvent::SelectMap(id) => {
+				let world = self.world.borrow();
+
+				if world.get_map(id).is_some() {
+					self.map_selection.selected_map = Some(id);
+
+					// don't reset selected layer bc all maps have the same layers
+				}
+			},
+			WorldEvent::UpdateMap(anchor, new_pos, new_size) => {
+				if let Some(selected_map_id) = self.map_selection.selected_map {
+					let mut world = self.world.borrow_mut();
+
+					let tile_width = world.tile_width as f32;
+					let tile_height = world.tile_height as f32;
+
+					let map = world.get_map_mut(selected_map_id).unwrap();
+
+					// check overlap
+
+					map.update_size(anchor, new_pos, new_size, Size::new(tile_width, tile_height));
+
+					println!("Updated map!");
+				}
+
+				println!("Tried to update map but no map is selected!");
 			}
 		}
 

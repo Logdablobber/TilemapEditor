@@ -1,8 +1,8 @@
 use std::{cell::RefCell, rc::Rc};
 
-use iced::advanced::graphics::layer;
+use iced::{Point, Rectangle, Size};
 
-use crate::{tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{Layer as _, TileLayer, TilemapLayer}}, utils::funcs::find_pop};
+use crate::{tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{Layer as _, TileLayer, TilemapLayer}}, utils::funcs::find_pop, widgets::tilemap_canvas::ResizeDrag};
 
 #[derive(Debug, Default, Clone)]
 pub struct Tilemap {
@@ -39,6 +39,10 @@ impl Tilemap {
 			// TODO: Implement object layers
 			return false;
 		})
+	}
+
+	pub fn get_rect(&self, tile_size: Size) -> Rectangle {
+		Rectangle::new(Point::new(self.x as f32, self.y as f32), Size::new(self.width as f32 * tile_size.width, self.height as f32 * tile_size.height))
 	}
 
 	pub fn update_tile_ids(&mut self, old_first_guids: &Vec<u32>, new_first_guids: &Vec<u32>) {
@@ -80,5 +84,29 @@ impl Tilemap {
 		}
 
 		self.layers = new_layers;
+	}
+
+	pub fn update_size(&mut self, 
+						anchor: ResizeDrag, 
+						new_pos: Point, 
+						new_size: Size,
+						tile_size: Size) {
+		self.x = new_pos.x as u32;
+		self.y = new_pos.y as u32;
+
+		let old_size = Size::new(self.width, self.height);
+
+		self.width = (new_size.width / tile_size.width).floor() as usize;
+		self.height =  (new_size.height / tile_size.height).floor() as usize;
+
+		if matches!(anchor, ResizeDrag::None | ResizeDrag::Center) {
+			return;
+		}
+
+		for layer in &mut self.layers {
+			if let TilemapLayer::TileLayer(tile_layer) = layer {
+				tile_layer.update_size(anchor, old_size, Size::new(self.width, self.height));
+			}
+		}
 	}
 }
