@@ -93,21 +93,19 @@ impl Editor {
 					return Task::map(operate(operation), |order| Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::Saved(order))));
 				},
 				TilesetDialogEvent::Saved(order) => {
+					let inits;
+
 					{
 						let mut world = self.world.borrow_mut();
 
 						let tileset_collection = &mut world.tilesets;
 
-						let success = tileset_collection.set_tilesets(tilesets.clone());
-
-						if !success {
-							return Task::none();
-						}
+						inits = tileset_collection.set_tilesets(tilesets.clone());
 
 						tileset_collection.reorder_tilesets(order);
 					}
 
-					return self.update(Message::Dialog(DialogEvent::CloseDialogs));
+					return inits.chain(self.update(Message::Dialog(DialogEvent::CloseDialogs)));
 				},
 				TilesetDialogEvent::UpdateProperty(id, property) => {
 					for tileset in tilesets {

@@ -9,10 +9,12 @@ pub struct SerializableTilemap {
 	pub name: String,
 	pub id: u32,
 	pub layers: Vec<SerializableLayer>,
-	pub x: u32,
-	pub y: u32,
+	pub x: i32,
+	pub y: i32,
 	pub width: usize,
-	pub height: usize
+	pub height: usize,
+	pub tile_width: usize,
+	pub tile_height: usize,
 }
 
 impl SerializableTilemap {
@@ -26,6 +28,8 @@ impl SerializableTilemap {
 			y: self.y,
 			width: self.width,
 			height: self.height,
+			tile_width: self.tile_width,
+			tile_height: self.tile_height
 		}
 	}
 }

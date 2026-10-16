@@ -64,6 +64,7 @@ impl Editor {
 
 				if world.get_map(id).is_some() {
 					self.map_selection.selected_map = Some(id);
+					println!("Selected map: {:?}", self.map_selection.selected_map);
 
 					// don't reset selected layer bc all maps have the same layers
 				}
@@ -71,20 +72,17 @@ impl Editor {
 			WorldEvent::UpdateMap(anchor, new_pos, new_size) => {
 				if let Some(selected_map_id) = self.map_selection.selected_map {
 					let mut world = self.world.borrow_mut();
-
-					let tile_width = world.tile_width as f32;
-					let tile_height = world.tile_height as f32;
-
 					let map = world.get_map_mut(selected_map_id).unwrap();
 
 					// check overlap
 
-					map.update_size(anchor, new_pos, new_size, Size::new(tile_width, tile_height));
+					map.update_size(anchor, new_pos, new_size);
 
-					println!("Updated map!");
+					println!("Updated map! {:?} {:?}", new_pos, new_size);
 				}
-
-				println!("Tried to update map but no map is selected!");
+				else {
+					println!("Tried to update map but no map is selected!");
+				}
 			}
 		}
 

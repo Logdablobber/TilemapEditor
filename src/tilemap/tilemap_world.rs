@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use iced::Size;
+use iced::{Point, Rectangle, Size};
 
 use crate::{tile_selection::TileSelection, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, widgets::tilemap_canvas::TilemapCanvas};
 
@@ -12,8 +12,6 @@ pub struct TilemapWorld {
 	pub tilemaps: Vec<Tilemap>,
 	pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
 	pub tilesets: TilesetCollection,
-	pub tile_width: usize,
-	pub tile_height: usize,
 }
 
 impl TilemapWorld {
@@ -34,38 +32,48 @@ impl TilemapWorld {
 			y: 0,
 			width: rows,
 			height: cols,
+			tile_width: tile_width,
+			tile_height: tile_height
 		};
 
 		Self {
 			tilemaps: vec![tilemap],
 			layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
-			tilesets: TilesetCollection::new(vec![]),
-			tile_width: tile_width,
-			tile_height: tile_height
+			tilesets: TilesetCollection::new(),
 		}
 	}
 
 	// calculates the size of the world
 	// tilemap positions can never be negative
-	pub fn get_size(&self) -> Size {
-		let mut width: usize = 0;
-		let mut height: usize = 0;
+	pub fn get_rect(&self) -> Rectangle {
+		let mut world_left: i32 = 0;
+		let mut world_right: i32 = 0;
+		let mut world_bottom: i32 = 0;
+		let mut world_top: i32 = 0;
 
 		for tilemap in &self.tilemaps {
 			// TODO: make this autodetect tile size
-			let right = (tilemap.x as usize + tilemap.width) * 16;
-			let bottom = (tilemap.x as usize + tilemap.width) * 16;
+			let right = (tilemap.x + tilemap.width as i32) * 16;
+			let bottom = (tilemap.y + tilemap.height as i32) * 16;
 
-			if right > width {
-				width = right;
+			if tilemap.x < world_left {
+				world_left = tilemap.x;
 			}
 
-			if bottom > height {
-				height = bottom;
+			if right > world_right {
+				world_right = right;
+			}
+
+			if tilemap.y < world_top {
+				world_top = tilemap.y;
+			}
+
+			if bottom > world_bottom {
+				world_bottom = bottom;
 			}	
 		}
 
-		return Size::new(width as f32, height as f32)
+		return Rectangle::new(Point::new(world_left as f32, world_top as f32), Size::new((world_right - world_left) as f32, (world_bottom - world_top) as f32));
 	}
 
 	// TODO: Make this faster?

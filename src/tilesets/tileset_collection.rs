@@ -1,7 +1,7 @@
-use iced::Color;
+use iced::{Color, Rectangle, Renderer, Task, Vector, widget::canvas::Frame};
 use tiny_skia::Pixmap;
 
-use crate::{tilesets::tileset::{Tileset, TilesetData}, utils::funcs::reorder};
+use crate::{Message, tilesets::tileset::{Tileset, TilesetData}, utils::funcs::reorder};
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetCollection {
@@ -10,19 +10,10 @@ pub struct TilesetCollection {
 
 impl TilesetCollection {
 
-	pub fn new(mut tilesets: Vec<Tileset>) -> Self {
-		
-		
-		
-		let mut index: usize = 0;
-		for tileset in &mut tilesets {
-			tileset.first_guid = index;
-
-			index += tileset.count();
-		}
+	pub fn new() -> Self {
 
 		Self {
-			tilesets: tilesets,
+			tilesets: vec![],
 		}
 	}
 
@@ -62,22 +53,29 @@ impl TilesetCollection {
 	}
 
 	// TODO: add support for flags
-	pub fn get_tile(&self, index: u32) -> Result<Pixmap, &'static str> {
-		let tileset_data = self.get_index_first_guid(index);
+	pub fn draw_tile(&self, 
+					frame: &mut Frame,
+					tile_guid: u32,
+					pos: Vector,
+					bounds: &Rectangle) {
+		let tileset_data = self.get_index_first_guid(tile_guid);
 
 		if tileset_data.is_none() {
-			return Err("index out of range");
+			return;
 		}
 
 		let (i, first_guid) = tileset_data.unwrap();
 
 		if i == -1 {
-			return Ok(Pixmap::new(16, 16).unwrap());
+			return;
 		}
 
 		let tileset = &self.tilesets[i as usize];
 
-		return tileset.get_tile(index - first_guid)
+		tileset.draw_tile(frame,
+						tile_guid - first_guid,
+						pos,
+						bounds);
 	}
 
 	pub fn get_tile_average(&self, index: u32) -> Result<Option<Color>, &'static str> {
@@ -106,9 +104,11 @@ impl TilesetCollection {
 		return self.tilesets.iter().map(|x| x.text.clone().into_string()).collect();
 	}
 
-	// sets the tilesets and returns true if successful, false if any tilesets failed to load
-	pub fn set_tilesets(&mut self, tilesets: Vec<TilesetData>) -> bool {
+	// sets the tilesets and returns the initializer function
+	pub fn set_tilesets(&mut self, tilesets: Vec<TilesetData>) -> Task<Message> {
 		
+		let mut init_tasks = vec![];
+
 		let mut new_tilesets = Vec::with_capacity(tilesets.len());
 
 		'outer: for tileset_data in tilesets {
@@ -116,7 +116,8 @@ impl TilesetCollection {
 
 			for tileset in &self.tilesets {
 				if tileset.source_file == source_file {
-					let tileset = Tileset::with_source(tileset_data, tileset.source.as_ref().unwrap().clone());
+					let tileset = Tileset::with_source(tileset_data, tileset.source.clone());
+					init_tasks.push(tileset.init());
 					new_tilesets.push(tileset);
 					continue 'outer;
 				}
@@ -124,11 +125,12 @@ impl TilesetCollection {
 
 			let tileset = Tileset::new(tileset_data);
 			if let Some(tileset) = tileset {
+				init_tasks.push(tileset.init());
 				new_tilesets.push(tileset);
 			}
 			else {
 				println!("Failed to load tileset: {}", source_file);
-				return false;
+				return Task::none();
 			}
 		}
 
@@ -141,7 +143,7 @@ impl TilesetCollection {
 			index += tileset.count();
 		}
 
-		return true;
+		return Task::batch(init_tasks);
 	}
 
 	/**

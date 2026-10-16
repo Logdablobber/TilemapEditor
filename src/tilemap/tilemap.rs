@@ -10,10 +10,12 @@ pub struct Tilemap {
 	pub name: String,
 	pub id: u32,
 	pub layers: Vec<TilemapLayer>,
-	pub x: u32,
-	pub y: u32,
+	pub x: i32,
+	pub y: i32,
 	pub width: usize,
 	pub height: usize,
+	pub tile_width: usize,
+	pub tile_height: usize,
 }
 
 impl Tilemap {
@@ -41,15 +43,8 @@ impl Tilemap {
 		})
 	}
 
-	pub fn get_rect(&self, tile_size: Size) -> Rectangle {
-		Rectangle::new(Point::new(self.x as f32, self.y as f32), Size::new(self.width as f32 * tile_size.width, self.height as f32 * tile_size.height))
-	}
-
-	pub fn update_tile_ids(&mut self, old_first_guids: &Vec<u32>, new_first_guids: &Vec<u32>) {
-
-		for layer in &mut self.layers {
-			layer.update_tile_ids(old_first_guids, new_first_guids);
-		}
+	pub fn get_rect(&self) -> Rectangle {
+		Rectangle::new(Point::new(self.x as f32, self.y as f32), Size::new((self.width * self.tile_width) as f32, (self.height * self.tile_height) as f32))
 	}
 
 	pub fn update_layers(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
@@ -89,15 +84,14 @@ impl Tilemap {
 	pub fn update_size(&mut self, 
 						anchor: ResizeDrag, 
 						new_pos: Point, 
-						new_size: Size,
-						tile_size: Size) {
-		self.x = new_pos.x as u32;
-		self.y = new_pos.y as u32;
+						new_size: Size) {
+		self.x = new_pos.x as i32;
+		self.y = new_pos.y as i32;
 
 		let old_size = Size::new(self.width, self.height);
 
-		self.width = (new_size.width / tile_size.width).floor() as usize;
-		self.height =  (new_size.height / tile_size.height).floor() as usize;
+		self.width = (new_size.width / self.tile_width as f32).floor() as usize;
+		self.height = (new_size.height / self.tile_height as f32).floor() as usize;
 
 		if matches!(anchor, ResizeDrag::None | ResizeDrag::Center) {
 			return;

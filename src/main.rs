@@ -92,7 +92,7 @@ impl Default for Editor {
 	}
 }
 
-fn load<'a>() -> Option<TilemapWorld> {
+fn load<'a>() -> Option<(TilemapWorld, Task<Message>)> {
 
 	let file = FileDialog::new()
 											.add_filter("Tilemap", &["etm"])

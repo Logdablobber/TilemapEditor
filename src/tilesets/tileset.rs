@@ -1,8 +1,11 @@
-use iced::Color;
+use std::sync::{Arc, Mutex};
+
+use iced::{Color, Point, Rectangle, Renderer, Size, Task, Vector, advanced::{graphics::geometry::Frame as _, image::Renderer as _}, widget::{self, canvas::{Frame, Image}, image::{Allocation, FilterMethod, Handle}}};
+use image::{EncodableLayout, Pixel};
 use serde::{Deserialize, Serialize};
 use tiny_skia::Pixmap;
 
-use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{id, image_loader::ImageLoader}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{extensions::point::as_vector, funcs::as_point as _, id, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilesetData {
@@ -101,13 +104,14 @@ impl HasProperties for TilesetData {
 	}
 }
 
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone)]
 pub struct Tileset {
 	pub text: Box<str>,
 	pub id: u32,
 	pub cols: u32,
 	pub rows: u32,
-	pub source: Option<Pixmap>,
+	pub source: Arc<ImgBuffer>,
+	pub alloc: Arc<Mutex<Option<Allocation>>>,
 	pub source_file: Box<str>,
 	tile_average_colors: Vec<Option<Color>>,
 	pub tile_height: u32,
@@ -123,10 +127,11 @@ impl Tileset {
 			return None;
 		}
 
-		return Some(Self::with_source(data, image.unwrap()));
+		return Some(Self::with_source(data, Arc::new(image.unwrap())));
 	}
 
-	pub fn with_source(data: TilesetData, source: Pixmap) -> Self {
+	pub fn with_source(data: TilesetData, source: Arc<ImgBuffer>) -> Self {
+
 		let cols = source.width() / data.tile_width;
 		let rows = source.height() / data.tile_height;
 
@@ -144,20 +149,18 @@ impl Tileset {
 						let x_pos = x * data.tile_width + x1;
 						let y_pos = y * data.tile_height + y1;
 
-						let possible_color = source.pixel(x_pos, y_pos);
+						let pixel = source.get_pixel(x_pos, y_pos);
 
-						if possible_color.is_none_or(|color| color.alpha() == 0) {
+						if pixel.alpha() == 0 {
 							continue;
 						}
 
-						let color = possible_color.unwrap();
-
 						// divide alpha by 255^2 so that I don't have to divide
 						// each of the other components too
-						let alpha = color.alpha() as f32 / (255.0 * 255.0);
-						total_red += color.red() as f32 * alpha;
-						total_green += color.green() as f32 * alpha;
-						total_blue += color.blue() as f32 * alpha;
+						let alpha_f32 = pixel.alpha() as f32 / (255.0 * 255.0);
+						total_red += pixel[0] as f32 * alpha_f32;
+						total_green += pixel[1] as f32 * alpha_f32;
+						total_blue += pixel[2] as f32 * alpha_f32;
 						pixel_count += 1.0;
 					}
 				}
@@ -173,12 +176,13 @@ impl Tileset {
 			}
 		}
 
-		Self {
+		return Self {
 			text: data.text.into_boxed_str(),
 			id: data.id,
 			cols: cols,
 			rows: rows,
-			source: Some(source),
+			source: source,
+			alloc: Arc::new(Mutex::new(None)),
 			source_file: data.source_file.into_boxed_str(),
 			tile_average_colors: tile_average_colors,
 			tile_height: data.tile_height,
@@ -187,14 +191,51 @@ impl Tileset {
 		}
 	}
 
-	pub fn get_tile(&self, index: u32) -> Result<Pixmap, &'static str> {
-	
-		let x = (index % self.cols) * self.tile_width;
-		let y = (index / self.cols) * self.tile_height;
+	pub fn init(&self) -> Task<Message> {
 
-		let rect = tiny_skia::IntRect::from_xywh(x as i32, y as i32, self.tile_width, self.tile_height).unwrap();
+		let handle = Handle::from_rgba(self.source.width(), self.source.height(), self.source.as_raw().to_owned());
 
-		self.source.as_ref().unwrap().clone_rect(rect).ok_or("Failed to clip rect")
+		let alloc_clone = self.alloc.clone();
+
+		return iced::widget::image::allocate(handle).map(move |alloc_res| {
+			if let Ok(alloc) = alloc_res {
+				
+				let mut alloc_lock = alloc_clone.lock().unwrap();
+
+				*alloc_lock = Some(alloc);
+			}
+			Message::None
+		});
+	}
+
+	pub fn draw_tile(&self, 
+						frame: &mut Frame, 
+						tile_id: u32, 
+						pos: Vector,
+						bounds: &Rectangle) {
+		let alloc_lock = self.alloc.lock().unwrap();
+
+		if let Some(source) = alloc_lock.as_ref() {
+
+			let x = ((tile_id % self.cols) * self.tile_width) as f32;
+			let y = ((tile_id / self.cols) * self.tile_height) as f32;
+
+			let size = Size::new((self.tile_width * self.cols) as f32, (self.tile_height * self.rows) as f32);
+
+			let image_bounds = Rectangle::new(Point::new(-x, -y) + pos, size);
+
+			let clip_bounds = Rectangle::new(pos.as_point(), Size::new(self.tile_width as f32, self.tile_height as f32)).intersection(bounds);
+
+			if clip_bounds.is_none() {
+				return;
+			}
+
+			let image = Image::new(source.handle()).filter_method(FilterMethod::Nearest).snap(true);
+
+			frame.with_clip(clip_bounds.unwrap(), |frame| {
+				frame.draw_image(image_bounds, image);
+			});
+		}
 	}
 
 	pub fn get_tile_average(&self, index: usize) -> Option<Color> {

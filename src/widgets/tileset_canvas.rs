@@ -119,14 +119,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 					
 						let index = y * tileset.cols + x;
 
-						let tile = tileset.get_tile(index).unwrap();
+						let pos = iced::Vector::new(x as f32 * tile_size.width, y as f32 * tile_size.height);
 
-						let tile_image = canvas::Image::new(Handle::from_rgba(tile.width(), tile.height(), tile.take()))
-													.filter_method(FilterMethod::Nearest);
-
-						let pos = iced::Point::new(x as f32 * tile_size.width, y as f32 * tile_size.height);
-
-						frame.draw_image(Rectangle::new(pos, tile_size), tile_image);
+						tileset.draw_tile(&mut frame, index, pos, &viewport);
 					}
 				}
 

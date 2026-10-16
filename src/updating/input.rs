@@ -22,7 +22,9 @@ impl Editor {
 								match c.as_str() {
 									"p" if self.current_dialog.is_none() => {
 										if	let Some(world) = load() {
-											self.load_world(world);
+											self.load_world(world.0);
+
+											return world.1;
 										}
 									},
 									"l" if self.current_dialog.is_none() => {
