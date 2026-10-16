@@ -1,11 +1,10 @@
 use std::sync::{Arc, Mutex};
 
-use iced::{Color, Point, Rectangle, Renderer, Size, Task, Vector, advanced::{graphics::geometry::Frame as _, image::Renderer as _}, widget::{self, canvas::{Frame, Image}, image::{Allocation, FilterMethod, Handle}}};
-use image::{EncodableLayout, Pixel};
+use iced::{Color, Point, Rectangle, Size, Task, Vector, widget::{canvas::{Frame, Image}, image::{Allocation, FilterMethod, Handle}}};
+use image::Pixel;
 use serde::{Deserialize, Serialize};
-use tiny_skia::Pixmap;
 
-use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{extensions::point::as_vector, funcs::as_point as _, id, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilesetData {
@@ -17,16 +16,6 @@ pub struct TilesetData {
 }
 
 impl TilesetData {
-	fn new(name: String, source_file: String, tile_height: u32, tile_width: u32) -> Self {
-		Self {
-			text: name,
-			id: id::bump_id(),
-			source_file: source_file,
-			tile_height: tile_height,
-			tile_width: tile_width
-		}
-	}
-
 	fn on_modified(id: u32, value: Property) -> Message {
 		Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::UpdateProperty(id, value)))
 	}
@@ -105,14 +94,19 @@ impl HasProperties for TilesetData {
 }
 
 #[derive(Debug, Default, Clone)]
+pub struct TilesetImage {
+	pub source_file: Box<str>,
+	pub source: Arc<ImgBuffer>,
+	pub alloc: Arc<Mutex<Option<Allocation>>>,
+}
+
+#[derive(Debug, Default, Clone)]
 pub struct Tileset {
 	pub text: Box<str>,
 	pub id: u32,
 	pub cols: u32,
 	pub rows: u32,
-	pub source: Arc<ImgBuffer>,
-	pub alloc: Arc<Mutex<Option<Allocation>>>,
-	pub source_file: Box<str>,
+	pub image: TilesetImage,
 	tile_average_colors: Vec<Option<Color>>,
 	pub tile_height: u32,
 	pub tile_width: u32,
@@ -127,13 +121,21 @@ impl Tileset {
 			return None;
 		}
 
-		return Some(Self::with_source(data, Arc::new(image.unwrap())));
+		let tileset_image = TilesetImage {
+			source_file: data.source_file.clone().into_boxed_str(),
+			source: Arc::new(image.unwrap()),
+			alloc: Arc::new(Mutex::new(None))
+		};
+
+		return Some(Self::with_source(data, tileset_image));
 	}
 
-	pub fn with_source(data: TilesetData, source: Arc<ImgBuffer>) -> Self {
+	pub fn with_source(data: TilesetData, source: TilesetImage) -> Self {
 
-		let cols = source.width() / data.tile_width;
-		let rows = source.height() / data.tile_height;
+		let source_image = &source.source;
+
+		let cols = source_image.width() / data.tile_width;
+		let rows = source_image.height() / data.tile_height;
 
 		let mut tile_average_colors = Vec::with_capacity((cols * rows) as usize);
 
@@ -149,7 +151,7 @@ impl Tileset {
 						let x_pos = x * data.tile_width + x1;
 						let y_pos = y * data.tile_height + y1;
 
-						let pixel = source.get_pixel(x_pos, y_pos);
+						let pixel = source_image.get_pixel(x_pos, y_pos);
 
 						if pixel.alpha() == 0 {
 							continue;
@@ -181,9 +183,7 @@ impl Tileset {
 			id: data.id,
 			cols: cols,
 			rows: rows,
-			source: source,
-			alloc: Arc::new(Mutex::new(None)),
-			source_file: data.source_file.into_boxed_str(),
+			image: source,
 			tile_average_colors: tile_average_colors,
 			tile_height: data.tile_height,
 			tile_width: data.tile_width,
@@ -193,9 +193,13 @@ impl Tileset {
 
 	pub fn init(&self) -> Task<Message> {
 
-		let handle = Handle::from_rgba(self.source.width(), self.source.height(), self.source.as_raw().to_owned());
+		if self.image.alloc.lock().unwrap().is_some() {
+			return Task::none();
+		}
 
-		let alloc_clone = self.alloc.clone();
+		let handle = Handle::from_rgba(self.image.source.width(), self.image.source.height(), self.image.source.as_raw().to_owned());
+
+		let alloc_clone = self.image.alloc.clone();
 
 		return iced::widget::image::allocate(handle).map(move |alloc_res| {
 			if let Ok(alloc) = alloc_res {
@@ -213,7 +217,7 @@ impl Tileset {
 						tile_id: u32, 
 						pos: Vector,
 						bounds: &Rectangle) {
-		let alloc_lock = self.alloc.lock().unwrap();
+		let alloc_lock = self.image.alloc.lock().unwrap();
 
 		if let Some(source) = alloc_lock.as_ref() {
 
@@ -265,7 +269,7 @@ impl From<&Tileset> for TilesetData {
 		Self {
 			text: value.text.clone().into_string(),
 			id: value.id,
-			source_file: value.source_file.clone().into_string(),
+			source_file: value.image.source_file.clone().into_string(),
 			tile_height: value.tile_height,
 			tile_width: value.tile_width
 		}

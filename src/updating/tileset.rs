@@ -1,8 +1,8 @@
 use std::cmp::{max, min};
 use bitvec::{bitvec, order::Lsb0};
-use iced::{Point, Task, advanced::{Widget, widget::operate}, task, widget::{Action, Id, operation}};
+use iced::{Point, Task, };
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, updating::dialog::DialogEvent, widgets::{reorderable_list::list_operations, tileset_canvas::TilesetCanvas}};
+use crate::{Editor, Message, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {

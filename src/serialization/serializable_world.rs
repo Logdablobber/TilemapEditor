@@ -1,7 +1,6 @@
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::{cell::RefCell, rc::Rc};
 
 use iced::Task;
-use include_assets::NamedArchive;
 use serde::{ Serialize, Deserialize };
 use crate::{Message, serialization::serializable_tilemap::SerializableTilemap, tilemap::{layer_definition::LayerDefinitionCollection, tilemap_world::TilemapWorld}, tilesets::{tileset::TilesetData, tileset_collection::TilesetCollection}};
 

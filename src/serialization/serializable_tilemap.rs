@@ -26,8 +26,8 @@ impl SerializableTilemap {
 			layers: self.layers.into_iter().map(|x| x.as_nonserializable(layer_defs.clone())).collect(), 
 			x: self.x, 
 			y: self.y,
-			width: self.width,
-			height: self.height,
+			cols: self.width,
+			rows: self.height,
 			tile_width: self.tile_width,
 			tile_height: self.tile_height
 		}

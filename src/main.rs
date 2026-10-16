@@ -200,7 +200,11 @@ impl Editor {
 
 		if self.sidebar_open {
 
-			let side_bar = sidebar::view(self.world.clone(), &self.map_selection, &self.tileset_selection,
+			let side_bar = sidebar::view(
+															self.editing_world,
+															self.world.clone(), 
+															&self.map_selection, 
+															&self.tileset_selection,
 															self.sidebar_width,
 															self.sidebar_padding);
 
@@ -249,7 +253,7 @@ impl Editor {
 	}
 
 	fn new_world(&mut self) {
-		let world = TilemapWorld::new(10, 10, 16, 16);
+		let world = TilemapWorld::new(globals::DEFAULT_MAP_ROWS, globals::DEFAULT_MAP_COLS, globals::DEFAULT_TILE_WIDTH, globals::DEFAULT_TILE_HEIGHT);
 
 		self.load_world(world);
 	}

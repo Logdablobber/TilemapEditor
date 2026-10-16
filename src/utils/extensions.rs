@@ -1,4 +1,39 @@
+pub mod vec {
+    use extfn::extfn;
 
+	#[extfn]
+	pub fn find_pop<T, P: FnMut(&T) -> bool>(mut self: &mut Vec<T>, predicate: P) -> Option<T> {
+		let position = self.iter().position(predicate);
+
+		if let Some(position) = position {
+			return Some(self.remove(position));
+		}
+		
+		None
+	}
+
+	#[extfn]
+	pub fn reorder<T>(mut self: &mut Vec<T>, order: Vec<usize>) -> Vec<usize>
+		where T: Default + Clone {
+		if self.len() != order.len() {
+			panic!("Array and order array had differing lengths");
+		}
+
+		let mut old_order = vec![0; self.len()];
+		let mut new_items = vec![T::default(); self.len()];
+
+		for i in 0..self.len() {
+			let new_index = order[i];
+
+			old_order[new_index] = i;
+			new_items[new_index] = self[i].clone();
+		}
+
+		*self = new_items;
+
+		old_order
+	}
+}
 
 pub mod point {
 
@@ -31,5 +66,38 @@ pub mod size {
 				T1: Copy {
 		
 		Size::new(self.width.into(), self.height.into())
+	}
+}
+
+pub mod vector {
+    use extfn::extfn;
+	use iced::{Point, Vector};
+
+	#[extfn]
+	pub fn as_point<T>(self: &Vector<T>) -> Point<T>
+		where T: num_traits::Num + Copy {
+		return Point::new(self.x, self.y);
+	}
+}
+
+pub mod rectangle {
+    use extfn::extfn;
+	use iced::Rectangle;
+
+	#[extfn]
+	pub fn overlaps(self: &Rectangle, others: Vec<Rectangle>) -> bool {
+		for other in others {
+			if self.intersects(&other) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	#[extfn]
+	pub fn get_overlaps(self: &Rectangle, others: Vec<Rectangle>) -> Vec<Rectangle> {
+		others.iter().filter_map(|other| {
+			self.intersection(other)
+		}).collect()
 	}
 }

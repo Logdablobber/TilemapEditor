@@ -1,8 +1,6 @@
-use std::{io::{BufReader, Cursor, Read}, rc::Rc};
+use std::io::Cursor;
 
-use iced::widget::{canvas::Image, image::Handle};
-use image::{EncodableLayout as _, ImageBuffer, ImageError, ImageReader, Rgba};
-use include_assets::NamedArchive;
+use image::{ImageBuffer, ImageReader, Rgba};
 
 use crate::ARCHIVE;
 

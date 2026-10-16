@@ -1,6 +1,6 @@
-use iced::{Length, advanced::widget::Text, alignment::Horizontal, widget::{Rule, Space, checkbox, column, container, row, rule, text, text_input}};
+use iced::{Length, alignment::Horizontal, widget::{Space, checkbox, column, container, row, rule, text, text_input}};
 
-use crate::{Message, utils::funcs::{is_float, is_int, is_uint}, widgets::property_editor::property::{self, Property, PropertyGroup, PropertyType}};
+use crate::{Message, utils::funcs::{is_float, is_int, is_uint}, widgets::property_editor::property::{Property, PropertyGroup, PropertyType}};
 
 pub fn view(property_groups: Option<Vec<PropertyGroup>>) -> iced::Element<'static, Message, iced::Theme, iced::Renderer> {
 

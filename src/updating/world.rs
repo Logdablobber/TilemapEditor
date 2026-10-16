@@ -1,8 +1,6 @@
-use std::cmp::max;
+use iced::{Point, Rectangle, Size, Task, };
 
-use iced::{Point, Size, Task, };
-
-use crate::{Editor, Message, updating::tileset::TilesetEvent, widgets::tilemap_canvas::ResizeDrag};
+use crate::{Editor, Message, tilemap::tilemap::Tilemap, updating::tileset::TilesetEvent, utils::{extensions::rectangle::overlaps, globals, id}, widgets::tilemap_canvas::ResizeDrag};
 
 #[derive(Debug, Clone)]
 pub enum WorldEvent {
@@ -16,7 +14,7 @@ pub enum WorldEvent {
 	OverThreshold(bool), 
 
 	AddTilemap,
-	AddTilemapAt(usize, usize),
+	AddTilemapAt(i32, i32),
 
 	SelectMap(u32),
 	UpdateMap(ResizeDrag, Point, Size),
@@ -53,7 +51,38 @@ impl Editor {
 				
 			},
 			WorldEvent::AddTilemapAt(x, y) => {
-				
+				let map_id;
+
+				{
+					let rect = Rectangle::new(Point::new(x as f32, y as f32), Size::new((globals::DEFAULT_TILE_WIDTH * globals::DEFAULT_MAP_COLS) as f32, (globals::DEFAULT_TILE_HEIGHT * globals::DEFAULT_MAP_ROWS) as f32));
+
+					let mut world = self.world.borrow_mut();
+
+					let map_rects = world.get_map_rects(None);
+					if rect.overlaps(map_rects) {
+						println!("Cannot place map! Overlap occured");
+						return Task::none();
+					}
+
+					let mut new_map = Tilemap {
+						name: "New Map".to_string(),
+						id: id::bump_id(),
+						layers: vec![],
+						x: x,
+						y: y,
+						cols: globals::DEFAULT_MAP_COLS,
+						rows: globals::DEFAULT_MAP_ROWS,
+						tile_width: globals::DEFAULT_TILE_WIDTH,
+						tile_height: globals::DEFAULT_TILE_HEIGHT
+					};
+
+					map_id = new_map.id;
+
+					new_map.update_layers(world.layer_definitions.clone());
+
+					world.add_map(new_map);
+				}
+				return self.update(Message::World(WorldEvent::SelectMap(map_id)))
 			},
 			WorldEvent::OverThreshold(direction) => {
 				self.editing_world = !direction;
@@ -64,7 +93,6 @@ impl Editor {
 
 				if world.get_map(id).is_some() {
 					self.map_selection.selected_map = Some(id);
-					println!("Selected map: {:?}", self.map_selection.selected_map);
 
 					// don't reset selected layer bc all maps have the same layers
 				}
@@ -72,16 +100,17 @@ impl Editor {
 			WorldEvent::UpdateMap(anchor, new_pos, new_size) => {
 				if let Some(selected_map_id) = self.map_selection.selected_map {
 					let mut world = self.world.borrow_mut();
+
+					let map_rects = world.get_map_rects(self.map_selection.selected_map);
+
 					let map = world.get_map_mut(selected_map_id).unwrap();
 
-					// check overlap
+					if Rectangle::new(new_pos, new_size).overlaps(map_rects) {
+						println!("Couldn't move rect! overlap found");
+						return Task::none();
+					}
 
 					map.update_size(anchor, new_pos, new_size);
-
-					println!("Updated map! {:?} {:?}", new_pos, new_size);
-				}
-				else {
-					println!("Tried to update map but no map is selected!");
 				}
 			}
 		}

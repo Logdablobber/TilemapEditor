@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use enum_dispatch::enum_dispatch;
-use iced::{Point, Size};
+use iced::Size;
 
 use crate::{tilemap::layer_definition::LayerDefinitionCollection, widgets::tilemap_canvas::ResizeDrag};
 
@@ -13,12 +13,15 @@ pub trait Layer {
 
 	fn is_tile_layer(&self) -> bool;
 
+	#[allow(unused)]
 	fn is_object_layer(&self) -> bool;
 
 	fn get_enabled(&self) -> bool;
 	fn set_enabled(&mut self, enabled: bool);
 
+	#[allow(unused)]
 	fn get_visible(&self) -> bool;
+	#[allow(unused)]
 	fn set_visible(&mut self, visible: bool);
 }
 

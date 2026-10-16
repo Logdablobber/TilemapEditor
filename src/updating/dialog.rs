@@ -1,6 +1,6 @@
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, load_tileset, tilemap::layer_definition::{LayerDefinition, LayerType}, tilesets::tileset::TilesetData, updating::dialog::DialogEvent::{CloseDialogs, LayerDialog, OpenLayerDialog, OpenTilesetDialog, TilesetDialog}, utils::id, widgets::{dialog_panel::DialogState, property_editor::property::{HasProperties as _, Property, PropertyType}, reorderable_list::list_operations}};
+use crate::{Editor, Message, load_tileset, tilemap::layer_definition::{LayerDefinition, LayerType}, tilesets::tileset::TilesetData, updating::dialog::DialogEvent::{CloseDialogs, LayerDialog, OpenLayerDialog, OpenTilesetDialog, TilesetDialog}, utils::id, widgets::{dialog_panel::DialogState, property_editor::property::{HasProperties as _, Property}, reorderable_list::list_operations}};
 
 #[derive(Debug, Clone)]
 pub enum DialogEvent {

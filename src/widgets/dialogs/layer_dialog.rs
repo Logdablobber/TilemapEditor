@@ -1,8 +1,7 @@
-use std::{cell::RefCell, rc::Rc};
 
 use iced::{Length, Renderer, Theme, advanced::graphics::core::Element, alignment::Horizontal, widget::{Id, button, column, container, row, Space}};
 
-use crate::{Message, tilemap::{layer_definition::LayerDefinition, tilemap_world::TilemapWorld}, updating::{dialog::{DialogEvent, LayerDialogEvent}, tilemap::TilemapEvent, tileset::TilesetEvent}, widgets::{property_editor::{property_editor, property::HasProperties as _}, reorderable_list::reorderable_list::ReorderableList}};
+use crate::{Message, tilemap::layer_definition::LayerDefinition, updating::dialog::{DialogEvent, LayerDialogEvent} , widgets::{property_editor::{property_editor, property::HasProperties as _}, reorderable_list::reorderable_list::ReorderableList}};
 
 pub fn view<'a>(selected_index: usize, layers: &'a Vec<LayerDefinition>) -> Element<'a, Message, Theme, Renderer> {
 	let selected_layer = layers.get(selected_index);

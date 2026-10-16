@@ -1,6 +1,6 @@
-use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse, widget::Id};
+use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, load, load_tileset, tilemap::{layer_definition::{LayerDefinition, LayerType}, tilemap_layer::TilemapLayer}, updating::{dialog::{DialogEvent, LayerDialogEvent, TilesetDialogEvent}, state::StateEvent}};
+use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap_layer::TilemapLayer, updating::{state::StateEvent, world::WorldEvent}};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -39,6 +39,9 @@ impl Editor {
 									"n" if self.current_dialog.is_none() => {
 										self.new_world();
 									},
+									"m" => {
+										return self.update(Message::World(WorldEvent::AddTilemapAt(0, 0)));
+									}
 									_ => {}
 								}
 							}
@@ -66,7 +69,7 @@ impl Editor {
 												}
 
 												let map = map.unwrap();
-												let map_width = map.width;
+												let map_width = map.cols;
 
 												let layer = map.get_layer_mut(layer_id);
 

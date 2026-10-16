@@ -6,5 +6,10 @@ pub const ZOOM_THRESHOLD: f32 = 1.5; // threshold for toggling map & world editi
 pub const RESIZE_NODE_RADIUS: f32 = 3.0;
 pub const RESIZE_NODE_OFFSET: f32 = 1.5;
 
+pub const DEFAULT_MAP_ROWS: usize = 10;
+pub const DEFAULT_MAP_COLS: usize = 10;
+pub const DEFAULT_TILE_WIDTH: usize = 16;
+pub const DEFAULT_TILE_HEIGHT: usize = 16;
+
 #[allow(dead_code)]
 pub static MAP_BLANK_TO_ERASE: bool = true; // TODO: Implement this

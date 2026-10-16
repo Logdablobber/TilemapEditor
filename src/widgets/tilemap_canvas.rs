@@ -1,9 +1,8 @@
 use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
-use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, image::Handle, layout, widget}, mouse, widget::{canvas::{self, LineDash, Path, Stroke, path::lyon_path::geom::Transform}, image::FilterMethod}, window::drag};
-use num_traits::abs;
+use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, mouse, widget::canvas::{self, Path, Stroke, path::lyon_path::geom::Transform}};
 
-use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::{tilemap_layer::TilemapLayer, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{extensions::point::{as_vector, distance_squared}, funcs::as_point, globals}, widgets::dialog_panel::view} ;
+use crate::{Message, TilemapEvent, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::TilemapLayer, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _}, globals}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
@@ -80,7 +79,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 		renderer: &mut iced::Renderer,
 		theme: &Theme,
 		_style: &iced::advanced::renderer::Style,
-		layout: iced::advanced::Layout<'_>,
+		_layout: iced::advanced::Layout<'_>,
 		_cursor: iced::advanced::mouse::Cursor,
 		viewport: &Rectangle,
 	) {
@@ -110,6 +109,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 				let tile_width = selected_map.tile_width as f32;
 				let tile_height = selected_map.tile_height as f32;
 
+				// TODO: make these lines dashed
+				// the problem is that dashed lines are super friggin' slow
+				// so maybe not, but a girl can dream
 				let grid_line_stroke = background_line_stroke.with_width(self.style.grid_line_width);
 
 				let horizontal_line = Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
@@ -181,7 +183,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 				let tile_height = map.tile_height as f32;
 
 				let map_pos = Vector::new(map.x as f32, map.y as f32);
-				let map_size = Size::new(map.width as f32 * tile_width, map.height as f32 * tile_height);
+				let map_size = Size::new(map.cols as f32 * tile_width, map.rows as f32 * tile_height);
 
 				if map_pos.x > viewport.x + viewport.width || map_pos.y > viewport.y + viewport.height ||
 					map_pos.x + map_size.width < viewport.x ||
@@ -206,7 +208,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						let gridline_stroke = Stroke::default().with_color((self.style.layer_gridline_color)(theme)).with_width(self.style.layer_gridline_width);
 
 						// vertical gridlines
-						for x in 0..=map.width {
+						for x in 0..=map.cols {
 							let x1 = x as f32 * tile_width;
 
 							let line = Path::line(Point::new(x1, 0.0), 
@@ -216,7 +218,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						}
 
 						// horizontal gridlines
-						for y in 0..=map.height {
+						for y in 0..=map.rows {
 							let y1 = y as f32 * tile_height;
 
 							let line = Path::line(Point::new(0.0, y1), 
@@ -236,8 +238,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 											state,
 											&self.world.borrow().tilesets, 
 											layer, 
-											map.width, 
-											map.height, 
+											map.cols, 
+											map.rows, 
 											tile_width, 
 											tile_height, 
 											selected,
@@ -261,8 +263,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 								let start_x = max(min(pressed_x, mouse_x), 0) as usize;
 								let start_y = max(min(pressed_y, mouse_y), 0) as usize;
-								let size_x = min((mouse_x.abs_diff(pressed_x) + 1) as usize, map.width - start_x);
-								let size_y = min((mouse_y.abs_diff(pressed_y) + 1) as usize, map.height - start_y);
+								let size_x = min((mouse_x.abs_diff(pressed_x) + 1) as usize, map.cols - start_x);
+								let size_y = min((mouse_y.abs_diff(pressed_y) + 1) as usize, map.rows - start_y);
 
 								frame.stroke_rectangle(Point::new((start_x * map.tile_width) as f32, (start_y * map.tile_height) as f32), 
 														Size::new((size_x * map.tile_width) as f32, (size_y * map.tile_height) as f32), 
@@ -294,13 +296,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 					if selected {
 
-						let mouse_x = state.mouse_tile_x.unwrap_or_default() as f32 * tile_width;
-						let mouse_y = state.mouse_tile_y.unwrap_or_default() as f32 * tile_height;
+						// the default case is used to draw the borders
+						// while the user's mouse is not pressed
+						let mouse_x_f32 = state.mouse_tile_x.unwrap_or_default() as f32 * tile_width;
+						let mouse_y_f32 = state.mouse_tile_y.unwrap_or_default() as f32 * tile_height;
 
-						let pressed_x = state.pressed_tile_x.unwrap_or_default() as f32 * tile_width;
-						let pressed_y = state.pressed_tile_y.unwrap_or_default() as f32 * tile_height;
+						let pressed_x_f32 = state.pressed_tile_x.unwrap_or_default() as f32 * tile_width;
+						let pressed_y_f32 = state.pressed_tile_y.unwrap_or_default() as f32 * tile_height;
 
-						let drag_rect = Self::get_drag_rect(state.dragging_map, pressed_x, pressed_y, mouse_x, mouse_y, tile_width, tile_height, map_size);
+						let drag_rect = Self::get_drag_rect(state.dragging_map, pressed_x_f32, pressed_y_f32, mouse_x_f32, mouse_y_f32, tile_width, tile_height, map_size);
 
 						renderer.with_layer(*viewport - map_pos, |renderer| {
 
@@ -339,6 +343,28 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 							renderer.draw_geometry(frame.into_geometry());
 						});
+
+						let map_rects = world.get_map_rects(Some(map.id));
+
+						let overlaps = (drag_rect + map_pos).get_overlaps(map_rects);
+
+						if !overlaps.is_empty() {
+							renderer.with_translation(-map_pos, |renderer| {
+								renderer.with_layer(*viewport, |renderer| {
+									let mut frame = renderer.new_frame(*viewport);
+
+									let fill = (self.style.overlap_color)(theme);
+									let stroke = Stroke::default().with_color((self.style.overlap_border_color)(theme)).with_width(self.style.overlap_border_width);
+
+									for overlap in overlaps {
+										frame.fill_rectangle(overlap.position(), overlap.size(), fill);
+										frame.stroke_rectangle(overlap.position(), overlap.size(), stroke);
+									}
+
+									renderer.draw_geometry(frame.into_geometry());
+								});
+							});
+						}
 					}
 				});
 			}
@@ -368,8 +394,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 								state.left_down = true;
 
 								if let Some(cursor_pos) = cursor.position() {
-									if self.map_selection.selected_map.is_none() {
-										let world = self.world.borrow();
+									let resize_drag = self.is_over_selected(cursor_pos);
+
+									if resize_drag != ResizeDrag::None && (self.editing_world || resize_drag != ResizeDrag::Center) {
+										state.dragging_map = resize_drag;
+									}
+
+									else if resize_drag == ResizeDrag::None {
+										let world = self.world.clone();
+										let world = world.borrow();
 
 										for map in &world.tilemaps {
 											let map_rect = map.get_rect();
@@ -377,16 +410,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 											if map_rect.contains(cursor_pos) {
 												shell.publish(Message::World(WorldEvent::SelectMap(map.id)));
 												state.over_map = true;
+
+												if self.editing_world {
+													state.dragging_map = ResizeDrag::Center;
+
+													self.update_cursor_pos(state, shell, cursor_pos, map, None);
+												}
 												break;
 											}
-										}
-									}
-
-									let resize_drag = self.is_over_selected(cursor_pos);
-
-									if resize_drag != ResizeDrag::None && (self.editing_world || resize_drag != ResizeDrag::Center) {
-										state.dragging_map = resize_drag;
-										println!("Dragging: {:?}", resize_drag);
+										}							
 									}
 								}
 
@@ -446,27 +478,24 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 									let drag_rect;
 
-									{
-										let world = self.world.borrow();
-										let map = world.get_map(selected_map_id).unwrap();
+									let world = self.world.clone();
+									let world = world.borrow();
+									let map = world.get_map(selected_map_id).unwrap();
 
-										let tile_width = map.tile_width as f32; // update this to be by map
-										let tile_height = map.tile_height as f32;
+									let tile_width = map.tile_width as f32; // update this to be by map
+									let tile_height = map.tile_height as f32;
 
-										let map_size = Size::new(map.width as f32 * tile_width, map.height as f32 * tile_height);
-									
-										drag_rect = Self::get_drag_rect(state.dragging_map, pressed_x as f32 * tile_width, pressed_y as f32 * tile_height, mouse_x as f32 * tile_width, mouse_y as f32 * tile_height, tile_width, tile_height, map_size);
+									let map_size = Size::new(map.cols as f32 * tile_width, map.rows as f32 * tile_height);
+								
+									drag_rect = Self::get_drag_rect(state.dragging_map, pressed_x as f32 * tile_width, pressed_y as f32 * tile_height, mouse_x as f32 * tile_width, mouse_y as f32 * tile_height, tile_width, tile_height, map_size);
 
-										shell.publish(Message::World(WorldEvent::UpdateMap(state.dragging_map, drag_rect.position() + Vector::new(map.x as f32, map.y as f32), drag_rect.size())));
-										shell.publish(Message::State(StateEvent::SaveState));
-									}
+									shell.publish(Message::World(WorldEvent::UpdateMap(state.dragging_map, drag_rect.position() + Vector::new(map.x as f32, map.y as f32), drag_rect.size())));
+									shell.publish(Message::State(StateEvent::SaveState));
 
 									if let Some(cursor_pos) = cursor.position() {
-										self.update_cursor_pos(state, shell, cursor_pos, Some(drag_rect.position().as_vector()));
+										self.update_cursor_pos(state, shell, cursor_pos, map, Some(drag_rect.position().as_vector()));
 									}
 								}
-
-								
 
 								state.left_down = false;
 
@@ -504,14 +533,14 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 												let start_x = max(min(pressed_x, mouse_x), 0) as usize;
 												let start_y = max(min(mouse_y, pressed_y), 0) as usize;
-												let width = min((mouse_x.abs_diff(pressed_x) + 1) as usize, selected_map.width - start_x);
-												let height = min((mouse_y.abs_diff(pressed_y) + 1) as usize, selected_map.height - start_y);
+												let width = min((mouse_x.abs_diff(pressed_x) + 1) as usize, selected_map.cols - start_x);
+												let height = min((mouse_y.abs_diff(pressed_y) + 1) as usize, selected_map.rows - start_y);
 
 												shell.publish(Message::Tilemap(TilemapEvent::SetDragSelection(start_x, start_y, width, height)));
 											}
 										}
 									}
-									else if !self.editing_world {
+									else if !self.editing_world && !self.tile_selection.selected_tiles.is_empty() {
 									
 										// save the state when the player stops drawing
 										shell.publish(Message::State(StateEvent::SaveState));
@@ -539,7 +568,13 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						}
 					},
 					iced::mouse::Event::CursorMoved { position } => {
-							self.update_cursor_pos(state, shell, *position, None);
+						if let Some(selected_map_id) = self.map_selection.selected_map {
+							let world = self.world.clone();
+							let world = world.borrow();
+							let map = world.get_map(selected_map_id).unwrap();
+
+							self.update_cursor_pos(state, shell, *position, map, None);
+						}
 					},
 					mouse::Event::CursorLeft => {
 					
@@ -569,6 +604,7 @@ impl<'a> TilemapCanvas {
 			style: Default::default() }
 	}
 
+	#[allow(unused)]
 	pub fn style(mut self, style: TilemapStyle) -> Self {
 		self.style = style;
 
@@ -733,8 +769,8 @@ impl<'a> TilemapCanvas {
 
 			let map_x = map.x as f32;
 			let map_y = map.y as f32;
-			let map_width = map.width as f32 * tile_width;
-			let map_height = map.height as f32 * tile_height;
+			let map_width = map.cols as f32 * tile_width;
+			let map_height = map.rows as f32 * tile_height;
 
 			const RESIZE_OFFSET: f32 = globals::RESIZE_NODE_OFFSET + globals::RESIZE_NODE_RADIUS;
 			const RESIZE_RADIUS_SQUARED: f32 = globals::RESIZE_NODE_RADIUS * globals::RESIZE_NODE_RADIUS;
@@ -832,71 +868,65 @@ impl<'a> TilemapCanvas {
 						state: &mut TilemapState, 
 						shell: &mut iced::advanced::Shell<'_, Message>,
 						pos: Point,
-						map_offset: Option<Vector>) {
-						
-		let world = self.world.borrow();
+						map: &Tilemap,
+						map_offset: Option<Vector>,) {
+					
+		let position_unscaled = pos - Vector::new(map.x as f32, map.y as f32) - map_offset.unwrap_or_default();
+		let position_unrounded = Point::new(position_unscaled.x / map.tile_width as f32, position_unscaled.y / map.tile_width as f32);
 
-		if let Some(selected_map_id) = self.map_selection.selected_map {
-			let map = world.get_map(selected_map_id).unwrap();
+		let position = Vector::new(position_unrounded.x.floor() as i32, position_unrounded.y.floor() as i32);
 
-			let position_unscaled = pos - Vector::new(map.x as f32, map.y as f32) - map_offset.unwrap_or_default();
-			let position_unrounded = Point::new(position_unscaled.x / map.tile_width as f32, position_unscaled.y / map.tile_width as f32);
-
-			let position = Vector::new(position_unrounded.x.floor() as i32, position_unrounded.y.floor() as i32);
-
-			if let Some(previous_x) = state.mouse_tile_x &&
-				let Some(previous_y) = state.mouse_tile_y &&
-				position.x == previous_x &&
-				position.y == previous_y {
-				return;
-			}
-
-			if position.x < 0 || position.y < 0 || 
-				position.x >= map.width as i32 || position.y >= map.height as i32 {
-
-				state.over_map = false;
-			} else {
-				state.over_map = true;
-			}
-
-			if state.dragging_map == ResizeDrag::None && state.over_map && !self.editing_world {
-
-				if state.dragging_selection &&
-					state.left_down &&
-					let Some(previous_mouse_x) = state.mouse_tile_x &&
-					let Some(previous_mouse_y) = state.mouse_tile_y && 
-					previous_mouse_x >= 0 &&
-					previous_mouse_y >= 0 &&
-					Self::is_in_selection(previous_mouse_x as usize, previous_mouse_y as usize, &self.tile_selection) {
-
-					let dx = (position.x as i32) - (previous_mouse_x as i32);
-					let dy = (position.y as i32) - (previous_mouse_y as i32);
-
-					shell.publish(Message::Tilemap(MoveSelection(dx, dy)));
-				}	
-
-				if !self.tile_selection.selection_enabled {
-
-					if self.tile_selection.random_enabled {
-						shell.publish(Message::Tileset(TilesetEvent::RandomizeSelection));
-					}
-
-					if state.left_down {
-						shell.publish(Message::Tilemap(TilemapEvent::SetTile(position.x as usize, position.y as usize)));
-					}
-
-					else if state.right_down {
-						shell.publish(Message::Tilemap(TilemapEvent::EraseTile(position.x as usize, position.y as usize)));
-					}
-				}
-			}
-
-			state.mouse_tile_x = Some(position.x);
-			state.mouse_tile_y = Some(position.y);
-
-			shell.request_redraw();
+		if let Some(previous_x) = state.mouse_tile_x &&
+			let Some(previous_y) = state.mouse_tile_y &&
+			position.x == previous_x &&
+			position.y == previous_y {
 			return;
 		}
+
+		if position.x < 0 || position.y < 0 || 
+			position.x >= map.cols as i32 || position.y >= map.rows as i32 {
+
+			state.over_map = false;
+		} else {
+			state.over_map = true;
+		}
+
+		if state.dragging_map == ResizeDrag::None && state.over_map && !self.editing_world {
+
+			if state.dragging_selection &&
+				state.left_down &&
+				let Some(previous_mouse_x) = state.mouse_tile_x &&
+				let Some(previous_mouse_y) = state.mouse_tile_y && 
+				previous_mouse_x >= 0 &&
+				previous_mouse_y >= 0 &&
+				Self::is_in_selection(previous_mouse_x as usize, previous_mouse_y as usize, &self.tile_selection) {
+
+				let dx = (position.x as i32) - (previous_mouse_x as i32);
+				let dy = (position.y as i32) - (previous_mouse_y as i32);
+
+				shell.publish(Message::Tilemap(MoveSelection(dx, dy)));
+			}	
+
+			if !self.tile_selection.selection_enabled {
+
+				if self.tile_selection.random_enabled {
+					shell.publish(Message::Tileset(TilesetEvent::RandomizeSelection));
+				}
+
+				if state.left_down {
+					shell.publish(Message::Tilemap(TilemapEvent::SetTile(position.x as usize, position.y as usize)));
+				}
+
+				else if state.right_down {
+					shell.publish(Message::Tilemap(TilemapEvent::EraseTile(position.x as usize, position.y as usize)));
+				}
+			}
+		}
+
+		state.mouse_tile_x = Some(position.x);
+		state.mouse_tile_y = Some(position.y);
+
+		shell.request_redraw();
 	}
 }
 
@@ -943,10 +973,13 @@ pub struct TilemapStyle {
 	selection_color: Box<dyn Fn(&Theme) -> Color>,
 	layer_background_color: Box<dyn Fn(&Theme) -> Color>,
 	layer_gridline_color: Box<dyn Fn(&Theme) -> Color>,
+	overlap_color: Box<dyn Fn(&Theme) -> Color>,
+	overlap_border_color: Box<dyn Fn(&Theme) -> Color>,
 	axis_line_width: f32,
 	grid_line_width: f32,
 	layer_gridline_width: f32,
 	drag_border_width: f32,
+	overlap_border_width: f32,
 }
 
 impl std::fmt::Debug for TilemapStyle {
@@ -962,10 +995,13 @@ impl Default for TilemapStyle {
 			selection_color: Box::new(|theme| theme.palette().primary), 
 			layer_background_color: Box::new(|theme| theme.extended_palette().background.weaker.color), 
 			layer_gridline_color: Box::new(|theme| theme.extended_palette().background.weak.color), 
+			overlap_color: Box::new(|theme| theme.palette().warning.scale_alpha(0.3)),
+			overlap_border_color: Box::new(|theme| theme.extended_palette().warning.strong.color),
 			axis_line_width: 3.0, 
 			grid_line_width: 0.5, 
 			layer_gridline_width: 0.75, 
-			drag_border_width: 3.0 
+			drag_border_width: 3.0,
+			overlap_border_width: 1.0,
 		}
 	}
 }

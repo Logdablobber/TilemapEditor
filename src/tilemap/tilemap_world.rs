@@ -2,9 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Point, Rectangle, Size};
 
-use crate::{tile_selection::TileSelection, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, widgets::tilemap_canvas::TilemapCanvas};
-
-static mut MAP_ID: u32 = 0;
+use crate::{tile_selection::TileSelection, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id, widgets::tilemap_canvas::TilemapCanvas};
 
 // TODO: Get rid of serializable classes?
 #[derive(Debug, Default, Clone)]
@@ -17,21 +15,15 @@ pub struct TilemapWorld {
 impl TilemapWorld {
 
 	pub fn new(rows: usize, cols: usize, tile_width: usize, tile_height: usize) -> Self {
-		let id;
-
-		unsafe {
-			id = MAP_ID;
-			MAP_ID += 1;
-		}
 
 		let tilemap = Tilemap {
 			name: "0".to_string(),
-			id: id,
+			id: id::bump_id(),
 			layers: vec![],
 			x: 0,
 			y: 0,
-			width: rows,
-			height: cols,
+			cols: rows,
+			rows: cols,
 			tile_width: tile_width,
 			tile_height: tile_height
 		};
@@ -53,8 +45,8 @@ impl TilemapWorld {
 
 		for tilemap in &self.tilemaps {
 			// TODO: make this autodetect tile size
-			let right = (tilemap.x + tilemap.width as i32) * 16;
-			let bottom = (tilemap.y + tilemap.height as i32) * 16;
+			let right = (tilemap.x + tilemap.cols as i32) * 16;
+			let bottom = (tilemap.y + tilemap.rows as i32) * 16;
 
 			if tilemap.x < world_left {
 				world_left = tilemap.x;
@@ -94,7 +86,7 @@ impl TilemapWorld {
 		}
 
 		let map = map.unwrap();
-		let width = map.width;
+		let width = map.cols;
 
 		let layer = map.get_layer_mut(layer_id);
 		
@@ -119,8 +111,8 @@ impl TilemapWorld {
 		}
 
 		let map = map.unwrap();
-		let width = map.width;
-		let height = map.height;
+		let width = map.cols;
+		let height = map.rows;
 
 		let layer = map.get_layer_mut(layer_id);
 		
@@ -154,5 +146,19 @@ impl TilemapWorld {
 		for map in &mut self.tilemaps {
 			map.update_layers(self.layer_definitions.clone());
 		}
+	}
+
+	pub fn get_map_rects(&self, ignore: Option<u32>) -> Vec<Rectangle> {
+		self.tilemaps.iter().filter_map(|map| {
+			if ignore.is_some_and(|id| map.id == id) {
+				return None;
+			}
+
+			Some(map.get_rect())
+		}).collect()
+	}
+
+	pub fn add_map(&mut self, map: Tilemap) {
+		self.tilemaps.push(map);
 	}
 }

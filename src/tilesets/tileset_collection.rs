@@ -1,7 +1,6 @@
-use iced::{Color, Rectangle, Renderer, Task, Vector, widget::canvas::Frame};
-use tiny_skia::Pixmap;
+use iced::{Color, Rectangle, Task, Vector, widget::canvas::Frame};
 
-use crate::{Message, tilesets::tileset::{Tileset, TilesetData}, utils::funcs::reorder};
+use crate::{Message, tilesets::tileset::{Tileset, TilesetData}, utils::extensions::vec::reorder};
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetCollection {
@@ -115,8 +114,8 @@ impl TilesetCollection {
 			let source_file = tileset_data.source_file.clone().into_boxed_str();
 
 			for tileset in &self.tilesets {
-				if tileset.source_file == source_file {
-					let tileset = Tileset::with_source(tileset_data, tileset.source.clone());
+				if tileset.image.source_file == source_file {
+					let tileset = Tileset::with_source(tileset_data, tileset.image.clone());
 					init_tasks.push(tileset.init());
 					new_tilesets.push(tileset);
 					continue 'outer;

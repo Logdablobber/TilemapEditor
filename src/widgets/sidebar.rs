@@ -4,13 +4,12 @@ use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::
 
 use crate::{Message, tilemap::tilemap_world::TilemapWorld, updating::dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, widgets::{layer_selector, nav_area::nav_area, panel::panel, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
 
-pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, 
+pub fn view<'a>(editing_world: bool,
+				world: Rc<RefCell<TilemapWorld>>, 
 				map_selection: &MapSelectionState,
 				tileset_selection: &TilesetSelection,
 				width: f32,
 				padding: f32) -> Element<'a, Message> {
-
-	let tileset_canvas = TilesetCanvas::view(world.clone(), tileset_selection.clone());
 
 	panel(
 		column![
@@ -24,22 +23,36 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 
 			Space::new().height(10.0),
 
-			layer_selector::view(world.clone(), map_selection, 20.0),
-
-			Space::new().height(10.0),
-			
-			tileset_selector::view(world.clone(), tileset_selection),
-
-			Space::new().height(10.0),
-
-			container(
-				nav_area(Box::new(tileset_canvas) as Box<dyn Widget<Message, Theme, Renderer>>)
-				//.max_offset(Vector::ZERO)
-			).width(Length::Fill).height(Length::Fill).clip(true)
+			get_sidebar_content(editing_world, world, map_selection, tileset_selection)
 		].into(), 
 		Padding::new(10.0), 
 		width,
 		padding,
 		padding,
 		Length::Fill)
+}
+
+fn get_sidebar_content<'a>(editing_world: bool,
+							world: Rc<RefCell<TilemapWorld>>,
+							map_selection: &MapSelectionState,
+							tileset_selection: &TilesetSelection) -> Element<'a, Message> {
+							
+	if editing_world {
+		return Space::new().into();
+	}
+
+	column![
+		layer_selector::view(world.clone(), map_selection, 20.0),
+
+		Space::new().height(10.0),
+
+		tileset_selector::view(world.clone(), tileset_selection),
+
+		Space::new().height(10.0),
+
+		container(
+			nav_area(Box::new(TilesetCanvas::view(world.clone(), tileset_selection.clone())) as Box<dyn Widget<Message, Theme, Renderer>>)
+			//.max_offset(Vector::ZERO)
+		).width(Length::Fill).height(Length::Fill).clip(true)
+	].into()
 }

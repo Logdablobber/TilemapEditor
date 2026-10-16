@@ -1,8 +1,8 @@
 use std::cmp::max;
 
-use iced::{Task, advanced::widget::operate, widget::Id};
+use iced::Task;
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::{dialog::DialogEvent, tileset::TilesetEvent}, widgets::{dialog_panel::DialogState, reorderable_list::list_operations, tilemap_canvas::TilemapCanvas}};
+use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, widgets::tilemap_canvas::TilemapCanvas};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -133,8 +133,8 @@ impl Editor {
 
 				let map = map.unwrap();
 
-				let map_width = map.width;
-				let map_height = map.height;
+				let map_width = map.cols;
+				let map_height = map.rows;
 
 				let layer = map.get_layer_mut(self.map_selection.selected_layer.unwrap());
 
