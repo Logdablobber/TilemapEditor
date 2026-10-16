@@ -104,15 +104,13 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 			frame.stroke(&x_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
 			frame.stroke(&y_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
 
-			if let Some(selected_map_id) = self.map_selection.selected_map && !self.editing_world {
+			if let Some(selected_map_id) = self.map_selection.selected_map {
 				let selected_map = world.get_map(selected_map_id).unwrap();
 
 				let tile_width = selected_map.tile_width as f32;
 				let tile_height = selected_map.tile_height as f32;
 
-				let mut grid_line_stroke = background_line_stroke.with_width(self.style.grid_line_width);
-				grid_line_stroke.line_dash = LineDash::default();
-				grid_line_stroke.line_dash.segments = &[3.0, 3.0];
+				let grid_line_stroke = background_line_stroke.with_width(self.style.grid_line_width);
 
 				let horizontal_line = Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
 
@@ -158,7 +156,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 					x_pos += tile_width;
 				}
 
-				x_pos -= 1.0;
+				x_pos = -tile_width;
 				loop { // negative veritical lines 
 					if x_pos < viewport.x {
 						break;
@@ -965,7 +963,7 @@ impl Default for TilemapStyle {
 			layer_background_color: Box::new(|theme| theme.extended_palette().background.weaker.color), 
 			layer_gridline_color: Box::new(|theme| theme.extended_palette().background.weak.color), 
 			axis_line_width: 3.0, 
-			grid_line_width: 1.0, 
+			grid_line_width: 0.5, 
 			layer_gridline_width: 0.75, 
 			drag_border_width: 3.0 
 		}
