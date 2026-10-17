@@ -6,7 +6,7 @@ use crate::ARCHIVE;
 
 pub type ImgBuffer = ImageBuffer<Rgba<u8>, Vec<u8>>;
 
-pub struct ImageLoader{}
+pub struct ImageLoader {}
 
 impl ImageLoader {
 

@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{Space, button, column, container, row}};
 
-use crate::{Message, tilemap::tilemap_world::TilemapWorld, updating::dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, widgets::{layer_selector, nav_area::nav_area, panel::panel, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
+use crate::{Message, tilemap::tilemap_world::TilemapWorld, updating::{dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, world::WorldEvent}, widgets::{layer_selector, nav_area::nav_area, panel::panel, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
 
 pub fn view<'a>(editing_world: bool,
 				world: Rc<RefCell<TilemapWorld>>, 
@@ -18,7 +18,8 @@ pub fn view<'a>(editing_world: bool,
 
 			row![
 				button("Tileset").on_press(Message::Dialog(OpenTilesetDialog)).width(Length::Shrink),
-				button("Layers").on_press(Message::Dialog(OpenLayerDialog)).width(Length::Shrink)
+				button("Layers").on_press(Message::Dialog(OpenLayerDialog)).width(Length::Shrink),
+				button("New Map").on_press(Message::World(WorldEvent::AddTilemap)).width(Length::Shrink)
 			],
 
 			Space::new().height(10.0),
