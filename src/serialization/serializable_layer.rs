@@ -3,7 +3,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use serde::{ Serialize, Deserialize };
-use crate::{serialization::serializable_object::SerializableObject, tilemap::{layer_definition::LayerDefinitionCollection, tilemap_layer::{TilemapLayer, TileLayer}}};
+use crate::{log_err, serialization::serializable_object::SerializableObject, tilemap::{layer_definition::LayerDefinitionCollection, tilemap_layer::{TileLayer, TilemapLayer}}};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum SerializableLayer {
@@ -18,7 +18,7 @@ impl SerializableLayer {
 				tile_layer.as_nonserializable(layer_defs).into()
 			},
 			SerializableLayer::SerializableObjectLayer(_object_layer) => {
-				println!("Object layers aren't supported yet!");
+				log_err!("Object layers aren't supported yet!");
 
 				Default::default()
 			}

@@ -1,6 +1,6 @@
 use iced::{Color, Rectangle, Task, Vector, widget::canvas::Frame};
 
-use crate::{Message, tilesets::tileset::{Tileset, TilesetData}, utils::extensions::vec::reorder};
+use crate::{Message, log, log_err, tilesets::tileset::{Tileset, TilesetData}, utils::extensions::vec::reorder};
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetCollection {
@@ -128,7 +128,7 @@ impl TilesetCollection {
 				new_tilesets.push(tileset);
 			}
 			else {
-				println!("Failed to load tileset: {}", source_file);
+				log_err!("Failed to load tileset: {}", source_file);
 				return Task::none();
 			}
 		}
@@ -161,7 +161,7 @@ impl TilesetCollection {
 		}
 
 		if order.is_sorted() {
-			println!("Order unchanged");
+			log!("Order unchanged");
 			return None;
 		}
 

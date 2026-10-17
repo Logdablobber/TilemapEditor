@@ -4,3 +4,4 @@ pub mod math;
 pub mod funcs;
 pub mod id;
 pub mod extensions;
+pub mod debug;

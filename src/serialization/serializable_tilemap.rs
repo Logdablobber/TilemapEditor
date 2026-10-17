@@ -29,7 +29,8 @@ impl SerializableTilemap {
 			cols: self.width,
 			rows: self.height,
 			tile_width: self.tile_width,
-			tile_height: self.tile_height
+			tile_height: self.tile_height,
+			properties: vec![] // TODO: Add properties
 		}
 	}
 }

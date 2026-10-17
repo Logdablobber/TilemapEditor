@@ -1,6 +1,6 @@
 use iced::{Point, Rectangle, Size, Task, };
 
-use crate::{Editor, Message, tilemap::tilemap::Tilemap, updating::tileset::TilesetEvent, utils::{extensions::rectangle::overlaps, globals, id}, widgets::tilemap_canvas::ResizeDrag};
+use crate::{Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{state::StateEvent::{self}, tileset::TilesetEvent}, utils::{extensions::rectangle::overlaps, globals, id}, widgets::tilemap_canvas::ResizeDrag};
 
 #[derive(Debug, Clone)]
 pub enum WorldEvent {
@@ -25,20 +25,20 @@ impl Editor {
 	
 		match event {
 			WorldEvent::ToggleRandom => {
-				return self.update(Message::World(WorldEvent::SetRandom(!self.selection_state.random_enabled)));
+				return self.update(Message::World(WorldEvent::SetRandom(!self.tile_selection.random_enabled)));
 			},
 			WorldEvent::SetRandom(value) => {
-				self.selection_state.random_enabled = value;
+				self.tile_selection.random_enabled = value;
 
 				if value {
 					return self.update(Message::Tileset(TilesetEvent::RandomizeSelection));
 				}
 			},
 			WorldEvent::ToggleSelectionMode => {
-				return self.update(Message::World(WorldEvent::SetSelectionMode(!self.selection_state.selection_enabled)));
+				return self.update(Message::World(WorldEvent::SetSelectionMode(!self.tile_selection.selection_enabled)));
 			},
 			WorldEvent::SetSelectionMode(value) => {
-				self.selection_state.selection_enabled = value;
+				self.tile_selection.selection_enabled = value;
 
 				if value {
 					return self.update(Message::Tileset(TilesetEvent::ClearTilesetSelection(false)));
@@ -60,7 +60,7 @@ impl Editor {
 
 					let map_rects = world.get_map_rects(None);
 					if rect.overlaps(map_rects) {
-						println!("Cannot place map! Overlap occured");
+						log_err!("Cannot place map! Overlap occured");
 						return Task::none();
 					}
 
@@ -73,7 +73,8 @@ impl Editor {
 						cols: globals::DEFAULT_MAP_COLS,
 						rows: globals::DEFAULT_MAP_ROWS,
 						tile_width: globals::DEFAULT_TILE_WIDTH,
-						tile_height: globals::DEFAULT_TILE_HEIGHT
+						tile_height: globals::DEFAULT_TILE_HEIGHT,
+						properties: vec![],
 					};
 
 					map_id = new_map.id;
@@ -82,11 +83,13 @@ impl Editor {
 
 					world.add_map(new_map);
 				}
-				return self.update(Message::World(WorldEvent::SelectMap(map_id)))
+				let task = self.update(Message::State(StateEvent::SaveState));
+
+				return task.chain(self.update(Message::World(WorldEvent::SelectMap(map_id))));
 			},
 			WorldEvent::OverThreshold(direction) => {
 				self.editing_world = !direction;
-				println!("Editing world: {}", self.editing_world);
+				log!("Editing world: {}", self.editing_world);
 			},
 			WorldEvent::SelectMap(id) => {
 				let world = self.world.borrow();
@@ -106,7 +109,7 @@ impl Editor {
 					let map = world.get_map_mut(selected_map_id).unwrap();
 
 					if Rectangle::new(new_pos, new_size).overlaps(map_rects) {
-						println!("Couldn't move rect! overlap found");
+						log_err!("Couldn't move rect! overlap found");
 						return Task::none();
 					}
 

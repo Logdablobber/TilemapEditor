@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub enum LayerType {
@@ -79,7 +79,7 @@ impl HasProperties for LayerDefinition {
 				}
 			},
 			_ => {
-				println!("Unknown layer property '{}'", value.name)
+				log_err!("Unknown layer property '{}'", value.name)
 			}
 		}
 	}	

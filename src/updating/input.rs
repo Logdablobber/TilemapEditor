@@ -1,6 +1,8 @@
+use std::sync::{Arc, Mutex};
+
 use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap_layer::TilemapLayer, updating::{state::StateEvent, world::WorldEvent}};
+use crate::{Editor, Message, TilesetEvent, brush::tile_brush::{DefaultBrush, FillBrush}, load, log, tilemap::tilemap_layer::TilemapLayer, updating::{state::StateEvent, tilemap::TilemapEvent, world::WorldEvent}};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -22,9 +24,9 @@ impl Editor {
 								match c.as_str() {
 									"p" if self.current_dialog.is_none() => {
 										if	let Some(world) = load() {
-											self.load_world(world.0);
+											let msg = self.load_world(world.0);
 
-											return world.1;
+											return world.1.chain(self.update(msg));
 										}
 									},
 									"l" if self.current_dialog.is_none() => {
@@ -37,22 +39,32 @@ impl Editor {
 										return self.update(Message::State(StateEvent::Redo));
 									},
 									"n" if self.current_dialog.is_none() => {
-										self.new_world();
+										let msg = self.new_world();
+
+										return self.update(msg);
 									},
 									"m" => {
 										return self.update(Message::World(WorldEvent::AddTilemapAt(0, 0)));
-									}
+									},
+									"q" => {
+										log!("Set to fill brush");
+										return self.update(Message::Tilemap(TilemapEvent::SetBrush(Arc::new(Mutex::new(FillBrush {})))));
+									},
+									"e" => {
+										log!("Set to default brush");
+										return self.update(Message::Tilemap(TilemapEvent::SetBrush(Arc::new(Mutex::new(DefaultBrush {})))));
+									},
 									_ => {}
 								}
 							}
 							keyboard::Key::Named(key) => {
 								match key {
 									Named::Delete if self.current_dialog.is_none() => {
-										if self.selection_state.selection_enabled &&
-											let Some(start_x) = self.selection_state.selection_start_x &&
-											let Some(start_y) = self.selection_state.selection_start_y &&
-											let Some(width) = self.selection_state.selection_width &&
-											let Some(height) = self.selection_state.selection_height &&
+										if self.tile_selection.selection_enabled &&
+											let Some(start_x) = self.tile_selection.selection_start_x &&
+											let Some(start_y) = self.tile_selection.selection_start_y &&
+											let Some(width) = self.tile_selection.selection_width &&
+											let Some(height) = self.tile_selection.selection_height &&
 											let Some(map_id) = self.map_selection.selected_map &&
 											let Some(layer_id) = self.map_selection.selected_layer {
 

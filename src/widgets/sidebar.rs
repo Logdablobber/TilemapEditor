@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{Space, button, column, container, row}};
 
-use crate::{Message, tilemap::tilemap_world::TilemapWorld, updating::dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, widgets::{layer_selector, nav_area::nav_area, panel::panel, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
+use crate::{Message, tilemap::tilemap_world::TilemapWorld, updating::dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, widgets::{layer_selector, nav_area::nav_area, panel::panel, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
 
 pub fn view<'a>(editing_world: bool,
 				world: Rc<RefCell<TilemapWorld>>, 
@@ -38,6 +38,12 @@ fn get_sidebar_content<'a>(editing_world: bool,
 							tileset_selection: &TilesetSelection) -> Element<'a, Message> {
 							
 	if editing_world {
+		if let Some(selected_map) = map_selection.selected_map {
+			let world = world.borrow();
+			let map = world.get_map(selected_map).unwrap();
+
+			return property_editor::view(Some(map.get_properties()));
+		}
 		return Space::new().into();
 	}
 

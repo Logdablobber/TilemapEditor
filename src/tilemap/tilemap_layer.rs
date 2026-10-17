@@ -251,16 +251,15 @@ impl TileLayer {
 			for y in (0..new_size.height).rev() {
 				let y1 = y * old_size.width;
 
-				self.data.drain((y1 + new_size.width)..(y1 + old_size.width));
+				self.data.drain((y1)..(y1 + width_dif.abs() as usize));
 			}
 			return;
 		}
 
 		for y in (0..new_size.height).rev() {
 			let y1 = y * old_size.width;
-			let index = y1 + old_size.width;
 
-			self.data.splice(index..index, vec![0; width_dif as usize]);
+			self.data.splice(y1..y1, vec![0; width_dif as usize]);
 		}
 	}
 

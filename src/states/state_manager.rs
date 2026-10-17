@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use crate::{states::map_state::MapState, tilemap::tilemap_world::TilemapWorld};
+use crate::{log, log_err, states::map_state::MapState, tilemap::tilemap_world::TilemapWorld};
 
 pub struct StateManager {
 	states: VecDeque<MapState>,
@@ -35,12 +35,12 @@ impl StateManager {
 
 		self.update_undo();
 
-		println!("Saved State!");
+		log!("Saved State!");
 	}
 
 	pub fn revert_state(&mut self, world: &mut TilemapWorld) {
 		if self.states.len() < 2 {
-			println!("No state to revert");
+			log_err!("Tried to revert state but there was no state to revert");
 			return;
 		}
 
@@ -51,12 +51,12 @@ impl StateManager {
 		self.update_undo();
 		self.redo_enabled = true;
 
-		println!("Reverted State!");
+		log!("Reverted State!");
 	}
 
 	pub fn redo_state(&mut self, world: &mut TilemapWorld) {
 		if self.redo_cache.is_empty() {
-			println!("No state to redo");
+			log_err!("Tried to revert state but there was no state to redo");
 			return;
 		}
 
@@ -71,7 +71,7 @@ impl StateManager {
 		self.update_redo();
 		self.undo_enabled = true;
 
-		println!("State redo completed!");	
+		log!("State redo completed!");	
 	}
 
 	fn check_capacity(&mut self) {

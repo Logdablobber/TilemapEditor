@@ -4,7 +4,7 @@ use iced::{Color, Point, Rectangle, Size, Task, Vector, widget::{canvas::{Frame,
 use image::Pixel;
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilesetData {
@@ -87,7 +87,7 @@ impl HasProperties for TilesetData {
 				}
 			},
 			_ => {
-				println!("Unknown tileset property '{}'", value.name)
+				log_err!("Unknown tileset property '{}'", value.name)
 			}
 		}
 	}
@@ -114,7 +114,15 @@ pub struct Tileset {
 }
 
 impl Tileset {
-	pub fn new(data: TilesetData) -> Option<Self> {
+	pub fn new(mut data: TilesetData) -> Option<Self> {
+		if data.tile_width < 1 {
+			data.tile_width = 1;
+		}
+		
+		if data.tile_height < 1 {
+			data.tile_height = 1;
+		}
+
 		let image = ImageLoader::load(data.source_file.as_str(), false);
 
 		if image.is_none() {

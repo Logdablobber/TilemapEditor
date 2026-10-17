@@ -1,8 +1,8 @@
-use std::cmp::max;
+use std::{cmp::max, sync::{Arc, Mutex}};
 
-use iced::Task;
+use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, widgets::tilemap_canvas::TilemapCanvas};
+use crate::{Editor, Message, brush::tile_brush::TileBrush, log_err, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -16,6 +16,10 @@ pub enum TilemapEvent {
 	SetDragSelection(usize, usize, usize, usize),
 	PickupSelection,
 	MoveSelection(i32, i32),
+
+	SetBrush(Arc<Mutex<dyn TileBrush>>),
+
+	UpdateProperty(u32, Property)
 }
 
 impl Editor {
@@ -25,23 +29,23 @@ impl Editor {
 				if let Some(selected_map) = self.map_selection.selected_map &&
 					let Some(selected_layer) = self.map_selection.selected_layer {
 					
-					if self.selection_state.random_enabled && !self.selection_state.selection_enabled {
-						if self.selection_state.selected_tiles.len() == 0 {
+					if self.tile_selection.random_enabled && !self.tile_selection.selection_enabled {
+						if self.tile_selection.selected_tiles.len() == 0 {
 							return Task::none();
 						}
 
-						if !TilemapCanvas::is_in_selection(x, y, &self.selection_state) {return Task::none();}
+						if !TilemapCanvas::is_in_selection(x, y, &self.tile_selection) {return Task::none();}
 
-						let selection = self.selection_state.selected_tiles[self.selection_state.random_index].tile_id;
+						let selection = self.tile_selection.selected_tiles[self.tile_selection.random_index].tile_id;
 
 						self.world.borrow_mut().set_tile(selected_map, selected_layer, x, y, selection);
 						return Task::none();
 					}
-					self.world.borrow_mut().set_tiles(selected_map, selected_layer, x, y, &self.selection_state);
+					self.world.borrow_mut().set_tiles(selected_map, selected_layer, x, y, &self.tile_selection);
 				}
 			},
 			TilemapEvent::EraseTile(x, y) => {
-				if !TilemapCanvas::is_in_selection(x, y, &self.selection_state) {return Task::none();}
+				if !TilemapCanvas::is_in_selection(x, y, &self.tile_selection) {return Task::none();}
 
 				if let Some(selected_map) = self.map_selection.selected_map &&
 					let Some(selected_layer) = self.map_selection.selected_layer {
@@ -105,18 +109,18 @@ impl Editor {
 			},
 			
 			TilemapEvent::ResetDragSelection => {
-				self.selection_state.selection_start_x = None;
-				self.selection_state.selection_start_y = None;
-				self.selection_state.selection_width = None;
-				self.selection_state.selection_height = None;
+				self.tile_selection.selection_start_x = None;
+				self.tile_selection.selection_start_y = None;
+				self.tile_selection.selection_width = None;
+				self.tile_selection.selection_height = None;
 
-				self.selection_state.selected_tiles = vec![];
+				self.tile_selection.selected_tiles = vec![];
 			},
 			TilemapEvent::SetDragSelection(x, y, width, height) => {
-				self.selection_state.selection_start_x = Some(x);
-				self.selection_state.selection_start_y = Some(y);
-				self.selection_state.selection_width = Some(width);
-				self.selection_state.selection_height = Some(height);
+				self.tile_selection.selection_start_x = Some(x);
+				self.tile_selection.selection_start_y = Some(y);
+				self.tile_selection.selection_width = Some(width);
+				self.tile_selection.selection_height = Some(height);
 			},
 			TilemapEvent::PickupSelection => {
 				if self.map_selection.selected_map.is_none() || self.map_selection.selected_layer.is_none() {
@@ -143,10 +147,10 @@ impl Editor {
 				}
 
 				if let TilemapLayer::TileLayer(layer) = layer.unwrap() &&
-					let Some(start_x) = self.selection_state.selection_start_x &&
-					let Some(start_y) = self.selection_state.selection_start_y &&
-					let Some(width) = self.selection_state.selection_width &&
-					let Some(height) = self.selection_state.selection_height {
+					let Some(start_x) = self.tile_selection.selection_start_x &&
+					let Some(start_y) = self.tile_selection.selection_start_y &&
+					let Some(width) = self.tile_selection.selection_width &&
+					let Some(height) = self.tile_selection.selection_height {
 
 					let mut selection = Vec::with_capacity(width * height);
 
@@ -165,20 +169,33 @@ impl Editor {
 						}
 					}
 
-					self.selection_state.selected_tiles = selection;
+					self.tile_selection.selected_tiles = selection;
 				}
 			},
 			TilemapEvent::MoveSelection(dx, dy) => {
-				if let Some(old_x) = self.selection_state.selection_start_x &&
-					let Some(old_y) = self.selection_state.selection_start_y {
+				if let Some(old_x) = self.tile_selection.selection_start_x &&
+					let Some(old_y) = self.tile_selection.selection_start_y {
 
 					let x = max(old_x as i32 + dx, 0);
 					let y = max(old_y as i32 + dy, 0);
 
-					self.selection_state.selection_start_x = Some(x as usize);
-					self.selection_state.selection_start_y = Some(y as usize);
+					self.tile_selection.selection_start_x = Some(x as usize);
+					self.tile_selection.selection_start_y = Some(y as usize);
 				}
 			},
+			TilemapEvent::SetBrush(brush) => {
+				return operate(tilemap_operations::set_brush(Id::new("tilemap canvas"), brush)).map(|_| Message::None);
+			}
+			TilemapEvent::UpdateProperty(id, property) => {
+				let mut world = self.world.borrow_mut();
+
+				if let Some(map) = world.get_map_mut(id) {
+					map.update_property(property);
+				} else {
+					log_err!("Tried to update map '{id}' but it doesn't exist");
+				}
+				
+			}
 		}
 
 		Task::none()

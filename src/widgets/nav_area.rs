@@ -329,6 +329,17 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea
 
 		self.child.mouse_interaction(&tree.children[0], layout.child(0), cursor * inverse, &(*viewport * inverse), renderer)
 	}
+
+	fn operate(
+		&mut self,
+		tree: &mut tree::Tree,
+		layout: layout::Layout<'_>,
+		renderer: &iced::Renderer,
+		operation: &mut dyn iced::advanced::widget::Operation,
+	)
+	{
+		self.child.operate(&mut tree.children[0], layout.child(0), renderer, operation);
+	}
 }
 
 impl NavArea {

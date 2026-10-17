@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::fmt::Debug;
 
 use iced::advanced::Widget;
@@ -12,6 +12,7 @@ use iced::widget::{Id, container, stack, themer};
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
+use crate::brush::tile_brush::DefaultBrush;
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::TileSelection;
@@ -40,6 +41,7 @@ mod tilemap;
 mod mouse_state;
 mod tile_selection;
 mod updating;
+mod brush;
 
 static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(|| Arc::new(NamedArchive::load(include_dir!("./src/Assets/"))));
 
@@ -51,7 +53,7 @@ fn main() -> iced::Result {
 		..Default::default()
 	};
 
-	println!("Booting!");
+	log!("Booting");
 
 	iced::application(Editor::default, Editor::update, Editor::view)
 		.subscription(key_subscription)
@@ -66,7 +68,7 @@ struct Editor {
 	sidebar_width: f32,
 	sidebar_padding: f32,
 	sidebar_open: bool,
-	selection_state: TileSelection,
+	tile_selection: TileSelection,
 	tileset_selection: TilesetSelection,
 	map_selection: MapSelectionState,
 	state_manager: StateManager,
@@ -82,7 +84,7 @@ impl Default for Editor {
 			sidebar_width: 300.0,
 			sidebar_padding: 10.0,
 			sidebar_open: true,
-			selection_state: Default::default(),
+			tile_selection: Default::default(),
 			tileset_selection: Default::default(),
 			map_selection: Default::default(),
 			current_dialog: Default::default(),
@@ -179,7 +181,7 @@ impl Editor {
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
 
-		let tilemap_canvas = Box::new(TilemapCanvas::view(self.world.clone(), self.selection_state.clone(), self.map_selection.clone(), self.editing_world));
+		let tilemap_canvas = Box::new(TilemapCanvas::view(Id::new("tilemap canvas"), self.world.clone(), self.tile_selection.clone(), self.map_selection.clone(), self.editing_world));
 
 		let content_offset = if self.sidebar_open {
 			self.sidebar_width + self.sidebar_padding * 2.0
@@ -211,7 +213,7 @@ impl Editor {
 			content.push(side_bar.into());
 		}
 
-		let tool_bar = toolbar::view(&self.selection_state, content_offset, self.sidebar_padding);
+		let tool_bar = toolbar::view(&self.tile_selection, content_offset, self.sidebar_padding);
 
 		content.push(tool_bar);
 
@@ -226,7 +228,7 @@ impl Editor {
 		self.sidebar_open = !self.sidebar_open;
 	}
 
-	fn load_world(&mut self, world: TilemapWorld) {
+	fn load_world(&mut self, world: TilemapWorld) -> Message {
 		self.state_manager = StateManager::new(100);
 		self.world = Rc::new(RefCell::new(world));	
 
@@ -244,18 +246,18 @@ impl Editor {
 		}
 
 		self.map_selection = MapSelectionState { selected_map: selected_id, selected_layer: None };
-		self.selection_state = TileSelection::default();
+		self.tile_selection = TileSelection::default();
 		self.current_dialog = DialogState::None;
 		self.sidebar_open = true;
 		self.tileset_selection = TilesetSelection::default();
 
-			
+		Message::Tilemap(TilemapEvent::SetBrush(Arc::new(Mutex::new(DefaultBrush {}))))
 	}
 
-	fn new_world(&mut self) {
+	fn new_world(&mut self) -> Message {
 		let world = TilemapWorld::new(globals::DEFAULT_MAP_ROWS, globals::DEFAULT_MAP_COLS, globals::DEFAULT_TILE_WIDTH, globals::DEFAULT_TILE_HEIGHT);
 
-		self.load_world(world);
+		self.load_world(world)
 	}
 }
 

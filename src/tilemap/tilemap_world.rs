@@ -25,7 +25,8 @@ impl TilemapWorld {
 			cols: rows,
 			rows: cols,
 			tile_width: tile_width,
-			tile_height: tile_height
+			tile_height: tile_height,
+			properties: vec![]
 		};
 
 		Self {

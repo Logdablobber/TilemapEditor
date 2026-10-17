@@ -8,5 +8,6 @@ pub mod toolbar;
 pub mod sidebar;
 pub mod dialog_panel;
 pub mod dialogs;
-pub mod reorderable_list;
 pub mod property_editor;
+pub mod operations;
+pub mod reorderable_list;

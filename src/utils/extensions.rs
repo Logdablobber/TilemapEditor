@@ -82,7 +82,8 @@ pub mod vector {
 
 pub mod rectangle {
     use extfn::extfn;
-	use iced::Rectangle;
+	use iced::{Point, Rectangle};
+	use num_traits::Num;
 
 	#[extfn]
 	pub fn overlaps(self: &Rectangle, others: Vec<Rectangle>) -> bool {
@@ -99,5 +100,13 @@ pub mod rectangle {
 		others.iter().filter_map(|other| {
 			self.intersection(other)
 		}).collect()
+	}
+
+	#[extfn]
+	pub fn contains_pt<T>(self: &Rectangle<T>, pt: Point<T>) -> bool 
+		where T: Num + std::cmp::PartialOrd + Copy {
+
+		return pt.x >= self.x && pt.y >= self.y &&
+				pt.x < self.x + self.width && pt.y < self.y + self.height
 	}
 }

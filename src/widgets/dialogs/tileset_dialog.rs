@@ -1,7 +1,7 @@
 
 use iced::{Length, Renderer, Theme, advanced::graphics::core::Element, alignment::Horizontal, widget::{Id, Space, button, column, container, row}};
 
-use crate::{Message, tilesets::tileset::TilesetData, updating::dialog::{DialogEvent, TilesetDialogEvent}, widgets::{property_editor::{property::HasProperties as _, property_editor}, reorderable_list::reorderable_list::ReorderableList}};
+use crate::{Message, tilesets::tileset::TilesetData, updating::dialog::{DialogEvent, TilesetDialogEvent}, widgets::{property_editor::{property::HasProperties as _, property_editor}, reorderable_list::ReorderableList}};
 
 pub fn view<'a>(selected_index: usize, tilesets: &'a Vec<TilesetData>) -> Element<'a, Message, Theme, Renderer> {
 

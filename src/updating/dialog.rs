@@ -1,6 +1,6 @@
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, load_tileset, tilemap::layer_definition::{LayerDefinition, LayerType}, tilesets::tileset::TilesetData, updating::dialog::DialogEvent::{CloseDialogs, LayerDialog, OpenLayerDialog, OpenTilesetDialog, TilesetDialog}, utils::id, widgets::{dialog_panel::DialogState, property_editor::property::{HasProperties as _, Property}, reorderable_list::list_operations}};
+use crate::{Editor, Message, load_tileset, log, tilemap::layer_definition::{LayerDefinition, LayerType}, tilesets::tileset::TilesetData, updating::{dialog::DialogEvent::{CloseDialogs, LayerDialog, OpenLayerDialog, OpenTilesetDialog, TilesetDialog}, state::StateEvent}, utils::id, widgets::{dialog_panel::DialogState, operations::list_operations, property_editor::property::{HasProperties as _, Property}}};
 
 #[derive(Debug, Clone)]
 pub enum DialogEvent {
@@ -35,7 +35,7 @@ impl Editor {
 	
 		match event {
 			OpenTilesetDialog => {
-				println!("Openning Dialog!");
+				log!("Openning Tileset Dialog!");
 				let world = self.world.borrow();
 
 				let tilesets = world.tilesets.get_tileset_data();
@@ -43,7 +43,7 @@ impl Editor {
 				self.current_dialog = DialogState::TilesetDialog(0, tilesets);
 			},
 			OpenLayerDialog => {
-				println!("Openning Dialog!");
+				log!("Openning Layer Dialog!");
 				let world = self.world.borrow();
 				let layer_defs = world.layer_definitions.borrow();
 
@@ -87,7 +87,7 @@ impl Editor {
 					*selected_index = index;
 				},
 				TilesetDialogEvent::Save => {
-					println!("Updating Tilesets!");
+					log!("Updating Tilesets!");
 					let operation = list_operations::get_list_order(Id::new("tilesets"));
 
 					return Task::map(operate(operation), |order| Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::Saved(order))));
@@ -105,7 +105,7 @@ impl Editor {
 						tileset_collection.reorder_tilesets(order);
 					}
 
-					return inits.chain(self.update(Message::Dialog(DialogEvent::CloseDialogs)));
+					return inits.chain(self.update(Message::Dialog(DialogEvent::CloseDialogs))).chain(self.update(Message::State(StateEvent::SaveState)));
 				},
 				TilesetDialogEvent::UpdateProperty(id, property) => {
 					for tileset in tilesets {
@@ -142,7 +142,7 @@ impl Editor {
 					*selected_index = index;
 				}
 				LayerDialogEvent::Save => {
-					println!("Updating Layers!");
+					log!("Updating Layers!");
 
 					let operation = list_operations::get_list_order(Id::new("layers"));
 
@@ -161,7 +161,7 @@ impl Editor {
 						world.update_layers();
 					}
 
-					return self.update(Message::Dialog(DialogEvent::CloseDialogs));
+					return self.update(Message::Dialog(DialogEvent::CloseDialogs)).chain(self.update(Message::State(StateEvent::SaveState)));
 				},
 				LayerDialogEvent::UpdateProperty(id, property) => {
 					for layer in layers {

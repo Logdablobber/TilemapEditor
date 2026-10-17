@@ -2,7 +2,7 @@ use std::cmp::{max, min};
 use bitvec::{bitvec, order::Lsb0};
 use iced::{Point, Task, };
 
-use crate::{Editor, Message, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
+use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {
@@ -127,7 +127,7 @@ impl Editor {
 				let tileset = world.tilesets.get_tileset_by_id(id);
 
 				if tileset.is_none() {
-					println!("Tileset with id {} does not exist", id);
+					log_err!("Tileset with id {} does not exist", id);
 					return Task::none();				
 				}
 
@@ -161,7 +161,7 @@ impl Editor {
 			TilesetEvent::UpdateSelection => {
 				TilesetCanvas::update_selection_borders(&mut self.tileset_selection);
 
-				if self.selection_state.selection_enabled {
+				if self.tile_selection.selection_enabled {
 					return self.update(Message::Tileset(TilesetEvent::ResetTileSelection));
 				}
 
@@ -195,7 +195,7 @@ impl Editor {
 					task = task.chain(self.update(Message::Tileset(TilesetEvent::SetActiveTileset(tileset_id))));
 
 					if self.tileset_selection.selected_tiles.len() == 0 {
-						self.selection_state.selected_tiles = vec![];
+						self.tile_selection.selected_tiles = vec![];
 					}
 				}
 
@@ -231,26 +231,26 @@ impl Editor {
 					}
 				}).collect();
 
-				self.selection_state.selected_tiles = selection;
+				self.tile_selection.selected_tiles = selection;
 
-				if self.selection_state.random_enabled {
+				if self.tile_selection.random_enabled {
 					task = task.chain(self.update(Message::Tileset(TilesetEvent::RandomizeSelection)));
 				}
 
 				return task;
 			},
 			TilesetEvent::ResetTileSelection => {
-				self.selection_state.selected_tiles = vec![];
+				self.tile_selection.selected_tiles = vec![];
 			},
 			TilesetEvent::RandomizeSelection => {
-				let selection_count = self.selection_state.selected_tiles.len();
+				let selection_count = self.tile_selection.selected_tiles.len();
 
 				if selection_count <= 1 {
-					self.selection_state.random_index = 0;
+					self.tile_selection.random_index = 0;
 					return Task::none();
 				}
 
-				self.selection_state.random_index = rand::random_range(0..selection_count);
+				self.tile_selection.random_index = rand::random_range(0..selection_count);
 			},
 			
 		}
