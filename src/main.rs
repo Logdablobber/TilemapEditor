@@ -8,7 +8,9 @@ use std::fmt::Debug;
 use iced::advanced::Widget;
 use iced::window::Settings;
 use iced::{Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard};
-use iced::widget::{Id, container, stack, themer};
+use iced::widget::{Id, container, float, stack, themer};
+use iced_anim::{Animated, Easing, Motion};
+use iced_anim::animation::animation;
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
@@ -18,12 +20,14 @@ use crate::states::state_manager::StateManager;
 use crate::tile_selection::TileSelection;
 use crate::tilemap::tilemap_world::TilemapWorld;
 use crate::tilesets::tileset::TilesetData;
+use crate::updating::animation::AnimationEvent;
 use crate::updating::dialog::DialogEvent;
 use crate::updating::input::InputEvent;
 use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
+use crate::utils::assets::Assets;
 use crate::utils::{globals, id};
 use crate::widgets::dialog_panel::{self, DialogState};
 use crate::widgets::nav_area::nav_area;
@@ -44,6 +48,7 @@ mod updating;
 mod brush;
 
 static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(|| Arc::new(NamedArchive::load(include_dir!("./src/Assets/"))));
+static ASSETS: LazyLock<Arc<Assets>> = LazyLock::new(|| Arc::new(Assets::init()));
 
 fn main() -> iced::Result {
 
@@ -68,6 +73,7 @@ struct Editor {
 	sidebar_width: f32,
 	sidebar_padding: f32,
 	sidebar_open: bool,
+	sidebar_offset: Animated<f32>,
 	tile_selection: TileSelection,
 	tileset_selection: TilesetSelection,
 	map_selection: MapSelectionState,
@@ -84,6 +90,7 @@ impl Default for Editor {
 			sidebar_width: 300.0,
 			sidebar_padding: 10.0,
 			sidebar_open: true,
+			sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
 			tile_selection: Default::default(),
 			tileset_selection: Default::default(),
 			map_selection: Default::default(),
@@ -142,6 +149,7 @@ pub enum Message {
 	World(WorldEvent),
 	State(StateEvent),
 	Dialog(DialogEvent),
+	Animation(AnimationEvent),
 	None,
 }
 
@@ -172,6 +180,10 @@ impl Editor {
 
 			Message::World(event) => {
 				return self.update_world(event)
+			},
+
+			Message::Animation(event) => {
+				return self.update_animation(event)
 			}
 			_ => {}
 		}
@@ -183,49 +195,46 @@ impl Editor {
 
 		let tilemap_canvas = Box::new(TilemapCanvas::view(Id::new("tilemap canvas"), self.world.clone(), self.tile_selection.clone(), self.map_selection.clone(), self.editing_world));
 
-		let content_offset = if self.sidebar_open {
-			self.sidebar_width + self.sidebar_padding * 2.0
-		} else {
-			self.sidebar_padding
-		};
+		let content_offset = self.sidebar_width + self.sidebar_padding * 2.0;
 	
-		let world_display = 
-			container(
+		let content = animation(
+			&self.sidebar_offset,
+			stack!(container(
 			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
 				.id(Id::new("tilemap"))
 				.zoom_threshold(globals::ZOOM_THRESHOLD)
 				.on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
-				.additional_offset(Vector::new(content_offset, 0.0))
-		);
+				.additional_offset(Vector::new(content_offset + *self.sidebar_offset.value(), 0.0))
+				),
 
-		let mut content = vec![world_display.into()];
+				float(sidebar::view(
+							self.editing_world,
+							self.world.clone(), 
+							&self.map_selection, 
+							&self.tileset_selection,
+							self.sidebar_width,
+							self.sidebar_padding)).translate(|_,_| Vector::new(*self.sidebar_offset.value(), 0.0)),
 
-		if self.sidebar_open {
+				toolbar::view(&self.tile_selection, content_offset + *self.sidebar_offset.value(), self.sidebar_padding))
 
-			let side_bar = sidebar::view(
-															self.editing_world,
-															self.world.clone(), 
-															&self.map_selection, 
-															&self.tileset_selection,
-															self.sidebar_width,
-															self.sidebar_padding);
-
-			content.push(side_bar.into());
-		}
-
-		let tool_bar = toolbar::view(&self.tile_selection, content_offset, self.sidebar_padding);
-
-		content.push(tool_bar);
-
-		content.push(dialog_panel::view(&self.current_dialog));
+		).on_update(|event| Message::Animation(AnimationEvent::SidebarOffset(event)));
 
 		themer(Some(self.theme.clone()),
-			stack(content)).background(get_background).into()
+			content
+			).background(get_background).into()
 		
     }
 
 	fn toggle_sidebar(&mut self) {
 		self.sidebar_open = !self.sidebar_open;
+
+		if self.sidebar_open {
+			self.sidebar_offset.set_target(0.0);
+			log!("Opened Sidebar");
+		} else {
+			self.sidebar_offset.set_target(-(self.sidebar_width + self.sidebar_padding * 2.0));
+			log!("Closed Sidebar");
+		}
 	}
 
 	fn load_world(&mut self, world: TilemapWorld) -> Message {
