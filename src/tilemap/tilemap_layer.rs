@@ -218,11 +218,11 @@ impl TileLayer {
 		}
 
 		if height_dif < 0 {
-			self.data.drain((new_size.height * new_size.width)..(old_size.height * new_size.width));
+			self.data.drain(0..(height_dif.abs() as usize * new_size.width));
 			return;
 		}
 
-		self.data.append(&mut vec![0; height_dif as usize * new_size.width]);
+		self.data.splice(..0, vec![0; height_dif as usize * new_size.width]);
 	}
 
 	fn resize_bottom(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
@@ -233,11 +233,11 @@ impl TileLayer {
 		}
 
 		if height_dif < 0 {
-			self.data.drain(0..(height_dif.abs() as usize * new_size.width));
+			self.data.drain((new_size.height * new_size.width)..(old_size.height * new_size.width));
 			return;
 		}
 
-		self.data.splice(..0, vec![0; height_dif as usize * new_size.width]);
+		self.data.append(&mut vec![0; height_dif as usize * new_size.width]);
 	}
 
 	fn resize_left(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
@@ -248,7 +248,7 @@ impl TileLayer {
 		}
 
 		if width_dif < 0 {
-			for y in (0..new_size.height).rev() {
+			for y in (0..old_size.height).rev() {
 				let y1 = y * old_size.width;
 
 				self.data.drain((y1)..(y1 + width_dif.abs() as usize));
@@ -256,7 +256,7 @@ impl TileLayer {
 			return;
 		}
 
-		for y in (0..new_size.height).rev() {
+		for y in (0..old_size.height).rev() {
 			let y1 = y * old_size.width;
 
 			self.data.splice(y1..y1, vec![0; width_dif as usize]);
@@ -271,7 +271,7 @@ impl TileLayer {
 		}
 
 		if width_dif < 0 {
-			for y in (0..new_size.height).rev() {
+			for y in (0..old_size.height).rev() {
 				let y1 = (y + 1) * old_size.width;
 
 				self.data.drain((y1 - (width_dif.abs() as usize))..y1);
@@ -279,7 +279,7 @@ impl TileLayer {
 			return;
 		}
 
-		for y in (0..new_size.height).rev() {
+		for y in (0..old_size.height).rev() {
 			let y1 = (y + 1) * old_size.width;
 
 			self.data.splice(y1..y1, vec![0; width_dif as usize]);
