@@ -1,10 +1,17 @@
 use std::collections::HashSet;
 
-use iced::{Point, Rectangle, Size, Vector};
+use iced::{Point, Rectangle, Size, Vector, advanced::{image, svg}};
 
-use crate::{log, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::tilemap_layer::TileLayer, utils::extensions::rectangle::contains_pt};
+use crate::{ASSETS, log, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::tilemap_layer::TileLayer, utils::extensions::rectangle::contains_pt};
+
+pub enum BrushIcon {
+    Image(image::Handle),
+    Svg(svg::Handle),
+}
 
 pub trait TileBrush: Sync + Send + std::fmt::Debug {
+    fn new(&self) -> Box<dyn TileBrush>;
+
     fn draw(&mut self,
             layer: &mut TileLayer,
             layer_size: Size<usize>,
@@ -17,6 +24,8 @@ pub trait TileBrush: Sync + Send + std::fmt::Debug {
                 mouse_pos: Point<usize>,
                 mouse_down: bool,
                 state: &TileSelection) -> Vec<TileSelectionPoint>;
+
+    fn get_icon(&self) -> BrushIcon;
 
     fn mouse_down(&mut self,
             _layer: &mut TileLayer,
@@ -37,6 +46,10 @@ pub trait TileBrush: Sync + Send + std::fmt::Debug {
 pub struct DefaultBrush {}
 
 impl TileBrush for DefaultBrush {
+    fn new(&self) -> Box<dyn TileBrush> {
+        Box::new(DefaultBrush {})
+    }
+
     fn draw(&mut self,
             layer: &mut TileLayer,
             layer_size: Size<usize>,
@@ -110,6 +123,10 @@ impl TileBrush for DefaultBrush {
     }
 
     fn get_can_drag(&self) -> bool {true}
+
+    fn get_icon(&self) -> BrushIcon {
+        BrushIcon::Svg(ASSETS.svgs["paint"].clone())
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -141,6 +158,10 @@ impl FillBrush {
 }
 
 impl TileBrush for FillBrush {
+    fn new(&self) -> Box<dyn TileBrush> {
+        Box::new(FillBrush {})
+    }
+
     fn draw(&mut self,
             layer: &mut TileLayer,
             layer_size: Size<usize>,
@@ -236,5 +257,9 @@ impl TileBrush for FillBrush {
                 _mouse_down: bool,
                 _state: &TileSelection) -> Vec<TileSelectionPoint> {
         vec![]
+    }
+
+    fn get_icon(&self) -> BrushIcon {
+        BrushIcon::Svg(ASSETS.svgs["paint"].clone())
     }
 }

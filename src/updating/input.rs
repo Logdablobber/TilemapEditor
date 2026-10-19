@@ -1,8 +1,6 @@
-use std::sync::{Arc, Mutex};
-
 use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, brush::tile_brush::{DefaultBrush, FillBrush}, load, log, tilemap::tilemap_layer::TilemapLayer, updating::{state::StateEvent, tilemap::TilemapEvent, world::WorldEvent}};
+use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap_layer::TilemapLayer, updating::{state::StateEvent, world::WorldEvent}};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -45,15 +43,7 @@ impl Editor {
 									},
 									"m" => {
 										return self.update(Message::World(WorldEvent::AddTilemapAt(0, 0)));
-									},
-									"q" => {
-										log!("Set to fill brush");
-										return self.update(Message::Tilemap(TilemapEvent::SetBrush(Arc::new(Mutex::new(FillBrush {})))));
-									},
-									"e" => {
-										log!("Set to default brush");
-										return self.update(Message::Tilemap(TilemapEvent::SetBrush(Arc::new(Mutex::new(DefaultBrush {})))));
-									},
+									}
 									_ => {}
 								}
 							}

@@ -1,6 +1,6 @@
 use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
-use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, mouse, widget::{Id, canvas::{self, Path, Stroke, path::lyon_path::geom::Transform}}};
+use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke}}};
 
 use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _}, globals}} ;
 
@@ -88,97 +88,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 		let world = self.world.borrow();
 
-		// draw background
-		renderer.with_layer(*viewport, |renderer| {
-
-			let background_line_stroke = Stroke::default().with_color((self.style.background_line_color)(theme));
-
-			let mut frame = renderer.new_frame(*viewport);
-
-			let viewport_right = viewport.x + viewport.width;
-			let viewport_bottom = viewport.y + viewport.height;
-
-			let x_axis_line = Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
-			let y_axis_line = Path::line(Point::new(0.0, viewport.y), Point::new(0.0, viewport_bottom));
-
-			frame.stroke(&x_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
-			frame.stroke(&y_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
-
-			if let Some(selected_map_id) = self.map_selection.selected_map {
-				let selected_map = world.get_map(selected_map_id).unwrap();
-
-				let tile_width = selected_map.tile_width as f32;
-				let tile_height = selected_map.tile_height as f32;
-
-				// drawing infinite lines is bad :p
-				if tile_width >= 8.0 && tile_height >= 8.0 {
-
-					// TODO: make these lines dashed
-					// the problem is that dashed lines are super friggin' slow
-					// so maybe not, but a girl can dream
-					let grid_line_stroke = background_line_stroke.with_width(self.style.grid_line_width);
-
-					let horizontal_line = Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
-
-					let mut y_pos = tile_height;
-					loop { // positive horizontal lines
-
-						if y_pos > viewport_bottom {
-							break;
-						}
-
-						let ph_line = horizontal_line.transform(&Transform::translation(0.0, y_pos));
-
-						frame.stroke(&ph_line, grid_line_stroke);
-
-						y_pos += tile_height;
-					}
-
-					y_pos = -tile_height;
-					loop { // negative horizontal lines
-						if y_pos < viewport.x {
-							break;
-						}
-
-						let nh_line = horizontal_line.transform(&Transform::translation(0.0, y_pos));
-
-						frame.stroke(&nh_line, grid_line_stroke);
-
-						y_pos -= tile_height;
-					}
-
-					let vertical_line = Path::line(Point::new(0.0, viewport.y), Point::new(0.0, viewport_bottom));
-
-					let mut x_pos = tile_width;
-					loop { // positive veritical lines 
-						if x_pos > viewport_right {
-							break;
-						}
-
-						let pv_line = vertical_line.transform(&Transform::translation(x_pos, 0.0));
-
-						frame.stroke(&pv_line, grid_line_stroke);
-
-						x_pos += tile_width;
-					}
-
-					x_pos = -tile_width;
-					loop { // negative veritical lines 
-						if x_pos < viewport.x {
-							break;
-						}
-
-						let nv_line = vertical_line.transform(&Transform::translation(x_pos, 0.0));
-
-						frame.stroke(&nv_line, grid_line_stroke);
-
-						x_pos -= tile_width;
-					}
-				}
-			}
-
-			renderer.draw_geometry(frame.into_geometry());
-		});
+		self.draw_background(renderer, theme, viewport, &world);
 
 		// draw foreground
 		renderer.with_layer(*viewport, |renderer| {
@@ -645,6 +555,75 @@ impl<'a> TilemapCanvas {
 		self
 	}
 
+	fn draw_background(&self, 
+						renderer: &mut Renderer,
+						theme: &Theme,
+						viewport: &Rectangle,
+						world: &TilemapWorld) {
+
+		// draw background
+		renderer.with_layer(*viewport, |renderer| {
+
+			let background_line_stroke = Stroke::default().with_color((self.style.background_line_color)(theme));
+
+			let mut frame = renderer.new_frame(*viewport);
+
+			let viewport_right = viewport.x + viewport.width;
+			let viewport_bottom = viewport.y + viewport.height;
+
+			let x_axis_line = Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
+			let y_axis_line = Path::line(Point::new(0.0, viewport.y), Point::new(0.0, viewport_bottom));
+
+			frame.stroke(&x_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
+			frame.stroke(&y_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
+
+			if let Some(selected_map_id) = self.map_selection.selected_map {
+				let selected_map = world.get_map(selected_map_id).unwrap();
+
+				let tile_width = selected_map.tile_width as f32;
+				let tile_height = selected_map.tile_height as f32;
+
+				let h_gridline_count = (viewport.width / tile_width).ceil() as usize;
+				let v_gridline_count = (viewport.height / tile_height).ceil() as usize;
+
+				// drawing infinite lines is bad :p
+				if tile_width >= 8.0 && tile_height >= 8.0 && (h_gridline_count * v_gridline_count) <= self.style.max_grid_lines {
+					
+					let mut horizontal_stroke = background_line_stroke.with_width(self.style.grid_line_width);
+					let h_segments = [self.style.grid_line_length, tile_width - self.style.grid_line_length];
+					horizontal_stroke.line_dash = LineDash { segments: &h_segments, offset: 0 };
+
+					let mut vertical_stroke = background_line_stroke.with_width(self.style.grid_line_width);
+					let v_segments = [self.style.grid_line_length, tile_height - self.style.grid_line_length];
+					vertical_stroke.line_dash = LineDash { segments: &v_segments, offset: 0 };
+
+					let left = viewport.x - (viewport.x % tile_width);
+					let top = viewport.y - (viewport.y % tile_height);
+
+					let gridline_offset = -self.style.grid_line_length * 0.5;
+
+					for y in 0..v_gridline_count {
+						let y_pos = y as f32 * tile_height + top;
+
+						let line = Path::line(Point::new(left + gridline_offset, y_pos), Point::new(viewport_right, y_pos));
+
+						frame.stroke(&line, horizontal_stroke);
+					}
+
+					for x in 0..h_gridline_count {
+						let x_pos = x as f32 * tile_width + left;
+
+						let line = Path::line(Point::new(x_pos, top + gridline_offset), Point::new(x_pos, viewport_bottom));
+
+						frame.stroke(&line, vertical_stroke);
+					}
+				}
+			}
+
+			renderer.draw_geometry(frame.into_geometry());
+		});
+	}
+
 	fn draw_layer(&self,
 					renderer: &mut Renderer,
 					state: &TilemapState,
@@ -1071,6 +1050,8 @@ pub struct TilemapStyle {
 	overlap_border_color: Box<dyn Fn(&Theme) -> Color>,
 	axis_line_width: f32,
 	grid_line_width: f32,
+	grid_line_length: f32,
+	max_grid_lines: usize,
 	layer_gridline_width: f32,
 	drag_border_width: f32,
 	overlap_border_width: f32,
@@ -1091,8 +1072,10 @@ impl Default for TilemapStyle {
 			layer_gridline_color: Box::new(|theme| theme.extended_palette().background.weak.color), 
 			overlap_color: Box::new(|theme| theme.palette().warning.scale_alpha(0.3)),
 			overlap_border_color: Box::new(|theme| theme.extended_palette().warning.strong.color),
-			axis_line_width: 3.0, 
+			axis_line_width: 2.0, 
 			grid_line_width: 0.5, 
+			grid_line_length: 4.0,
+			max_grid_lines: 5000,
 			layer_gridline_width: 0.75, 
 			drag_border_width: 3.0,
 			overlap_border_width: 1.0,

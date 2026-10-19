@@ -1,8 +1,8 @@
-use std::{cmp::max, sync::{Arc, Mutex}};
+use std::{cell::RefCell, cmp::max, f32::consts::PI, rc::Rc};
 
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, brush::tile_brush::TileBrush, log_err, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
+use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -17,10 +17,14 @@ pub enum TilemapEvent {
 	PickupSelection,
 	MoveSelection(i32, i32),
 
-	SetBrush(Arc<Mutex<dyn TileBrush>>),
+	SetBrushIndex(usize),
+	SetBrush(Rc<RefCell<Box<dyn TileBrush>>>),
+	ToggleBrushSelector,
 
 	UpdateProperty(u32, Property)
 }
+
+unsafe impl Send for TilemapEvent {}
 
 impl Editor {
 	pub fn update_tilemap(&mut self, event: TilemapEvent) -> Task<Message> {
@@ -183,9 +187,28 @@ impl Editor {
 					self.tile_selection.selection_start_y = Some(y as usize);
 				}
 			},
+			TilemapEvent::SetBrushIndex(index) => {
+				self.selected_brush = index;
+
+				log!("Set brush index to {index}");
+
+				return self.update(Message::Tilemap(TilemapEvent::SetBrush(Rc::new(RefCell::new(self.brushes[index].new())))))
+			}
 			TilemapEvent::SetBrush(brush) => {
+				let brush = brush.borrow().new();
+
 				return operate(tilemap_operations::set_brush(Id::new("tilemap canvas"), brush)).map(|_| Message::None);
 			}
+			TilemapEvent::ToggleBrushSelector => {
+				self.brush_selector_open = !self.brush_selector_open;
+
+				if self.brush_selector_open {
+					self.brush_icon_rotation.set_target(PI);
+				} else {
+					self.brush_icon_rotation.set_target(0.0);
+				}
+			},
+
 			TilemapEvent::UpdateProperty(id, property) => {
 				let mut world = self.world.borrow_mut();
 

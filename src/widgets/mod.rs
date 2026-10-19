@@ -11,3 +11,4 @@ pub mod dialogs;
 pub mod property_editor;
 pub mod operations;
 pub mod reorderable_list;
+pub mod brush_selector;

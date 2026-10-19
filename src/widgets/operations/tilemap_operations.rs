@@ -1,13 +1,13 @@
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{self, Receiver};
 
 use iced::{advanced::widget::{Operation, operation::Outcome}, widget::Id};
 
 use crate::{brush::tile_brush::TileBrush, widgets::tilemap_canvas::TilemapState};
 
-pub fn set_brush(target: Id, brush: Arc<Mutex<dyn TileBrush>>) -> impl Operation<()> + Send {
+pub fn set_brush(target: Id, brush: Box<dyn TileBrush>) -> impl Operation<()> + Send {
 	struct GetBrush {
 		target: Id,
-		brush: Arc<Mutex<dyn TileBrush>>
+		reciever: Receiver<Box<dyn TileBrush>>
 	}
 
 	impl Operation<()> for GetBrush {
@@ -20,14 +20,11 @@ pub fn set_brush(target: Id, brush: Arc<Mutex<dyn TileBrush>>) -> impl Operation
 		{
 			if let Some(id) = id && *id == self.target {
 				if let Some(tilemap) = state.downcast_mut::<TilemapState>() {
-                    unsafe {
-                        // There will only ever be 1 reference to the brush
-                        // so instead of holding an Arc<Mutex<_>>, it can be converted to a Box<_>
-                        // it looks terrible, but it works
-                        let brush_ptr = &mut *self.brush.lock().unwrap();
+					let brush_res = self.reciever.try_recv();
 
-					    tilemap.brush = Some(Box::from_raw(brush_ptr));
-                    }
+					if let Ok(brush) = brush_res {
+						tilemap.brush = Some(brush);
+					}
 				}
 			}
 		}
@@ -41,8 +38,12 @@ pub fn set_brush(target: Id, brush: Arc<Mutex<dyn TileBrush>>) -> impl Operation
 		}
 	}
 
+	let (tx, rx) = mpsc::sync_channel(1);
+
+	let _ = tx.try_send(brush);
+
 	GetBrush {
 		target: target,
-		brush: brush
+		reciever: rx
 	}
 }

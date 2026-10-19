@@ -5,7 +5,8 @@ use crate::{Editor, Message};
 
 #[derive(Debug, Clone)]
 pub enum AnimationEvent {
-	SidebarOffset(Event<f32>)
+	SidebarOffset(Event<f32>),
+	BrushSelectorRotation(Event<f32>)
 }
 
 impl Editor {
@@ -13,6 +14,9 @@ impl Editor {
 		match event {
 			AnimationEvent::SidebarOffset(offset_event) => {
 				self.sidebar_offset.update(offset_event);
+			},
+			AnimationEvent::BrushSelectorRotation(rot_event) => {
+				self.brush_icon_rotation.update(rot_event);
 			}
 		}
 

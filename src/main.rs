@@ -2,19 +2,19 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock};
 use std::fmt::Debug;
 
 use iced::advanced::Widget;
 use iced::window::Settings;
 use iced::{Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard};
-use iced::widget::{Id, container, float, stack, themer};
-use iced_anim::{Animated, Easing, Motion};
+use iced::widget::{Id, Stack, container, float, themer};
+use iced_anim::{Animated, Easing};
 use iced_anim::animation::animation;
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
-use crate::brush::tile_brush::DefaultBrush;
+use crate::brush::tile_brush::{DefaultBrush, FillBrush, TileBrush};
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::TileSelection;
@@ -33,7 +33,7 @@ use crate::widgets::dialog_panel::{self, DialogState};
 use crate::widgets::nav_area::nav_area;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
 use crate::widgets::tileset_canvas::TilesetSelection;
-use crate::widgets::{sidebar, toolbar};
+use crate::widgets::{brush_selector, sidebar, toolbar};
 
 mod tilesets;
 mod utils;
@@ -70,16 +70,27 @@ fn main() -> iced::Result {
 struct Editor {
 	world: Rc<RefCell<TilemapWorld>>,
 	theme: Theme,
+
 	sidebar_width: f32,
 	sidebar_padding: f32,
 	sidebar_open: bool,
 	sidebar_offset: Animated<f32>,
+
+	toolbar_width: f32,
+
 	tile_selection: TileSelection,
 	tileset_selection: TilesetSelection,
 	map_selection: MapSelectionState,
+
 	state_manager: StateManager,
 	current_dialog: DialogState,
+
 	editing_world: bool,
+
+	brushes: Vec<Box<dyn TileBrush>>,
+	selected_brush: usize,
+	brush_selector_open: bool,
+	brush_icon_rotation: Animated<f32>,
 }
 
 impl Default for Editor {
@@ -91,12 +102,17 @@ impl Default for Editor {
 			sidebar_padding: 10.0,
 			sidebar_open: true,
 			sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
+			toolbar_width: 40.0,
 			tile_selection: Default::default(),
 			tileset_selection: Default::default(),
 			map_selection: Default::default(),
 			current_dialog: Default::default(),
 			state_manager: StateManager::new(100),
 			editing_world: false,
+			brushes: vec![Box::new(DefaultBrush {}), Box::new(FillBrush {})],
+			selected_brush: 0,
+			brush_selector_open: false,
+			brush_icon_rotation: Animated::transition(0.0, Easing::LINEAR).very_quick()
 		}
 	}
 }
@@ -196,31 +212,38 @@ impl Editor {
 		let tilemap_canvas = Box::new(TilemapCanvas::view(Id::new("tilemap canvas"), self.world.clone(), self.tile_selection.clone(), self.map_selection.clone(), self.editing_world));
 
 		let content_offset = self.sidebar_width + self.sidebar_padding * 2.0;
-	
-		let content = animation(
-			&self.sidebar_offset,
-			stack!(container(
-			nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
-				.id(Id::new("tilemap"))
-				.zoom_threshold(globals::ZOOM_THRESHOLD)
-				.on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
-				.additional_offset(Vector::new(content_offset + *self.sidebar_offset.value(), 0.0))
-				),
 
-				float(sidebar::view(
-							self.editing_world,
-							self.world.clone(), 
-							&self.map_selection, 
-							&self.tileset_selection,
-							self.sidebar_width,
-							self.sidebar_padding)).translate(|_,_| Vector::new(*self.sidebar_offset.value(), 0.0)),
+		let mut content = vec![
+			container(
+				nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
+					.id(Id::new("tilemap"))
+					.zoom_threshold(globals::ZOOM_THRESHOLD)
+					.on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
+					.additional_offset(Vector::new(content_offset + *self.sidebar_offset.value(), 0.0))
+					).into(),
 
-				toolbar::view(&self.tile_selection, content_offset + *self.sidebar_offset.value(), self.sidebar_padding))
+			float(sidebar::view(
+						self.editing_world,
+						self.world.clone(), 
+						&self.map_selection, 
+						&self.tileset_selection,
+						self.sidebar_width,
+						self.sidebar_padding)).translate(|_,_| Vector::new(*self.sidebar_offset.value(), 0.0)).into(),
 
-		).on_update(|event| Message::Animation(AnimationEvent::SidebarOffset(event)));
+			toolbar::view(&self.tile_selection, content_offset + *self.sidebar_offset.value(), self.sidebar_padding, &self.brush_icon_rotation, self.toolbar_width),
+		
+			dialog_panel::view(&self.current_dialog)
+		];
+
+		if self.brush_selector_open {
+			content.push(brush_selector::view(&self.brushes, self.selected_brush, content_offset + *self.sidebar_offset.value() + self.toolbar_width + self.sidebar_padding, self.sidebar_padding, self.toolbar_width));
+		}
 
 		themer(Some(self.theme.clone()),
-			content
+			animation(
+				&self.sidebar_offset,
+				Stack::from_vec(content))
+					.on_update(|value| Message::Animation(AnimationEvent::SidebarOffset(value))),
 			).background(get_background).into()
 		
     }
@@ -260,7 +283,7 @@ impl Editor {
 		self.sidebar_open = true;
 		self.tileset_selection = TilesetSelection::default();
 
-		Message::Tilemap(TilemapEvent::SetBrush(Arc::new(Mutex::new(DefaultBrush {}))))
+		Message::Tilemap(TilemapEvent::SetBrushIndex(0))
 	}
 
 	fn new_world(&mut self) -> Message {
