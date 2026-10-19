@@ -47,8 +47,9 @@ impl Editor {
 				}
 			},
 			WorldEvent::AddTilemap => {
+				// TODO: Update this
 
-				
+				return self.update(Message::World(WorldEvent::AddTilemapAt(0, 0)));
 			},
 			WorldEvent::AddTilemapAt(x, y) => {
 				let map_id;
