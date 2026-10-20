@@ -1,5 +1,7 @@
 use iced::Rectangle;
 
+use crate::utils::funcs;
+
 #[derive(Default, Clone)]
 pub struct TileSelection {
 	
@@ -60,19 +62,9 @@ impl TileSelectionPoint {
 	pub fn serialize(&self) -> [u8; DATA_BYTES] {
 		let mut res = [0; DATA_BYTES];
 
-		for i in 0..POS_BYTES {
-			let x_data = (self.x << (i * 8)) & 0b1111;
-			let y_data = (self.y << (i * 8)) & 0b1111;
-
-			res[i] = x_data as u8;
-			res[i + POS_BYTES] = y_data as u8;
-		}
-
-		for i in 0..ID_BYTES {
-			let data = (self.tile_id << (i * 8)) & 0b1111;
-
-			res[i + 2 * POS_BYTES] = data as u8;
-		}
+		res[..POS_BYTES].copy_from_slice(&funcs::encode_usize(self.x));
+		res[POS_BYTES..(POS_BYTES * 2)].copy_from_slice(&funcs::encode_usize(self.y));
+		res[(POS_BYTES * 2)..].copy_from_slice(&funcs::encode_u32(self.tile_id));
 
 		res
 	}
@@ -80,14 +72,9 @@ impl TileSelectionPoint {
 	pub fn deserialize(data: &[u8]) -> Self {
 		let mut new_pt = Self::new(0, 0, 0);
 
-		for i in 0..POS_BYTES {
-			new_pt.x += data[i] as usize >> (i * 8);
-			new_pt.y += data[i + POS_BYTES] as usize >> (i * 8);
-		}
-
-		for i in 0..ID_BYTES {
-			new_pt.tile_id += data[i + 2 * POS_BYTES] as u32 >> (i * 8);
-		}
+		new_pt.x = funcs::decode_usize(&data[..POS_BYTES]).unwrap();
+		new_pt.y = funcs::decode_usize(&data[POS_BYTES..(POS_BYTES * 2)]).unwrap();
+		new_pt.tile_id = funcs::decode_u32(&data[(POS_BYTES * 2)..]).unwrap();
 
 		new_pt
 	}
