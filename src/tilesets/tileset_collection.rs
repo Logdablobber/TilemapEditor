@@ -36,6 +36,42 @@ impl TilesetCollection {
 		return None;
 	}
 
+	pub fn get_tileset(&self, tile_id: u32) -> Option<&Tileset> {
+		if tile_id == 0 {
+			return None;
+		}
+
+		for i in 0..self.tilesets.len() {
+			let tileset = &self.tilesets[i];
+
+			if tileset.first_guid + tileset.count() <= tile_id as usize {
+				continue;
+			}
+
+			return Some(tileset);
+		}
+
+		return None;
+	}
+
+	pub fn get_name_first_guid(&self, tile_id: u32) -> Option<(Box<str>, u32)> {
+		if tile_id == 0 {
+			return Some(("".to_string().into_boxed_str(), 0));
+		}
+
+		for i in 0..self.tilesets.len() {
+			let tileset = &self.tilesets[i];
+
+			if tileset.first_guid + tileset.count() <= tile_id as usize {
+				continue;
+			}
+
+			return Some((tileset.text.clone(), tileset.first_guid as u32));
+		}
+
+		return None;
+	}
+
 	pub fn get_tileset_by_id(&self, id: u32) -> Option<&Tileset> {
 	
 		self.tilesets.iter().find(|x| x.id == id)

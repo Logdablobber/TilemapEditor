@@ -43,6 +43,11 @@ pub struct TileSelectionPoint {
 	pub tile_id: u32,
 }
 
+const POS_BYTES: usize = size_of::<usize>();
+const ID_BYTES: usize = size_of::<u32>();
+
+const DATA_BYTES: usize = POS_BYTES * 2 + ID_BYTES;
+
 impl TileSelectionPoint {
 	pub fn new(x: usize, y: usize, tile_id: u32) -> Self {
 		Self {
@@ -52,5 +57,38 @@ impl TileSelectionPoint {
 		}
 	}
 
-	
+	pub fn serialize(&self) -> [u8; DATA_BYTES] {
+		let mut res = [0; DATA_BYTES];
+
+		for i in 0..POS_BYTES {
+			let x_data = (self.x << (i * 8)) & 0b1111;
+			let y_data = (self.y << (i * 8)) & 0b1111;
+
+			res[i] = x_data as u8;
+			res[i + POS_BYTES] = y_data as u8;
+		}
+
+		for i in 0..ID_BYTES {
+			let data = (self.tile_id << (i * 8)) & 0b1111;
+
+			res[i + 2 * POS_BYTES] = data as u8;
+		}
+
+		res
+	}
+
+	pub fn deserialize(data: &[u8]) -> Self {
+		let mut new_pt = Self::new(0, 0, 0);
+
+		for i in 0..POS_BYTES {
+			new_pt.x += data[i] as usize >> (i * 8);
+			new_pt.y += data[i + POS_BYTES] as usize >> (i * 8);
+		}
+
+		for i in 0..ID_BYTES {
+			new_pt.tile_id += data[i + 2 * POS_BYTES] as u32 >> (i * 8);
+		}
+
+		new_pt
+	}
 }

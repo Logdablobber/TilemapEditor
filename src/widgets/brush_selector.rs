@@ -18,20 +18,20 @@ pub fn view<'a>(brushes: &Vec<Box<dyn TileBrush>>,
         let icon = brushes[i].get_icon();
 
         let button_content: Element<'a, Message> = match icon {
-            BrushIcon::Image(handle) => image(handle).into(),
-            BrushIcon::Svg(handle) => svg(handle).into()
+            BrushIcon::Image(handle) => image(handle).width(Length::Fixed(width)).height(Length::Fixed(width)).into(),
+            BrushIcon::Svg(handle) => svg(handle).width(Length::Fixed(width)).height(Length::Fixed(width)).into()
         };
 
         let selected = selected_brush == i;
 
         let button = Button::new(
-			container(button_content).width(Length::Fixed(width)).height(Length::Fixed(width))
+			container(button_content)
 				.align_x(Horizontal::Center)
 				.align_y(Vertical::Center)
 		)
 			.padding(Padding::new(2.0))
 			.on_press(Message::Tilemap(TilemapEvent::SetBrushIndex(i)))
-			.width(Length::Fill).height(Length::Fixed(30.0))
+			.height(Length::Fixed(30.0))
 			.style(move |theme: &Theme, _status| {
 				let palette = if selected {
 					theme.extended_palette().primary.weak

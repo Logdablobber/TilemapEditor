@@ -260,6 +260,6 @@ impl TileBrush for FillBrush {
     }
 
     fn get_icon(&self) -> BrushIcon {
-        BrushIcon::Svg(ASSETS.svgs["paint"].clone())
+        BrushIcon::Svg(ASSETS.svgs["fill"].clone())
     }
 }

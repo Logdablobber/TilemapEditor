@@ -6,3 +6,4 @@ pub mod id;
 pub mod extensions;
 pub mod debug;
 pub mod assets;
+pub mod clipboard;
