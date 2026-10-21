@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Point, Rectangle, Size};
 
-use crate::{Message, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{Layer as _, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::extensions::vec::find_pop, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
+use crate::{Message, tile_selection::TileSelectionPoint, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{Layer as _, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::extensions::vec::find_pop, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
 
 #[derive(Debug, Default, Clone)]
 pub struct Tilemap {
@@ -114,6 +114,27 @@ impl Tilemap {
 
 	fn on_modified(id: u32, value: Property) -> Message {
 		Message::Tilemap(TilemapEvent::UpdateProperty(id, value))
+	}
+
+	pub fn get_tiles(&mut self, 
+					layer_id: u32,
+					x: usize,
+					y: usize,
+					width: usize,
+					height: usize,
+					replace: Option<u32>) -> Option<Vec<TileSelectionPoint>> {
+
+		let cols = self.cols;
+		let rows = self.rows;
+
+		let layer_maybe = self.get_layer_mut(layer_id);
+
+		if let Some(layer) = layer_maybe &&
+			let TilemapLayer::TileLayer(tile_layer) = layer {
+			return Some(tile_layer.get_tiles(x, y, width, height, cols, rows, replace));
+		}
+
+		None
 	}
 }
 

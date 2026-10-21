@@ -41,9 +41,6 @@ impl Editor {
 
 										return self.update(msg);
 									},
-									"m" => {
-										return self.update(Message::World(WorldEvent::AddTilemapAt(0, 0)));
-									}
 									_ => {}
 								}
 							}

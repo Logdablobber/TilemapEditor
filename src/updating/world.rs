@@ -1,6 +1,6 @@
 use iced::{Point, Rectangle, Size, Task, };
 
-use crate::{Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{state::StateEvent::{self}, tileset::TilesetEvent}, utils::{extensions::rectangle::overlaps, globals, id}, widgets::tilemap_canvas::ResizeDrag};
+use crate::{Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{state::StateEvent::{self}, tilemap::TilemapEvent, tileset::TilesetEvent}, utils::{extensions::rectangle::overlaps, globals, id}, widgets::tilemap_canvas::ResizeDrag};
 
 #[derive(Debug, Clone)]
 pub enum WorldEvent {
@@ -114,7 +114,58 @@ impl Editor {
 						return Task::none();
 					}
 
+					let delta_pos = Point::new(new_pos.x as i32 - map.x, new_pos.y as i32 - map.y);
+
 					map.update_size(anchor, new_pos, new_size);
+
+					if !matches!(anchor, ResizeDrag::Center | ResizeDrag::None) &&
+						let Some(x) = self.tile_selection.selection_start_x &&
+						let Some(y) = self.tile_selection.selection_start_y &&
+						let Some(width) = self.tile_selection.selection_width &&
+						let Some(height) = self.tile_selection.selection_height {
+
+						let x_i32 = x as i32;
+						let y_i32 = y as i32;
+						let width_i32 = width as i32;
+						let height_i32 = height as i32;
+						
+						if delta_pos.x >= x_i32 + width_i32 || delta_pos.y >= y_i32 + height_i32 {
+							drop(world);
+							return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+						}
+
+						if delta_pos.x > x_i32 { // resizing from the left
+							self.tile_selection.trim_left((x_i32 - delta_pos.x) as usize);
+							self.tile_selection.selection_start_x = Some(0);
+						} else if delta_pos.x != 0 {
+							self.tile_selection.selection_start_x = Some(x - delta_pos.x as usize);
+						} else { // resizing from the right
+							let new_width_i32 = new_size.width as i32;
+
+							if new_width_i32 <= x_i32 {
+								drop(world);
+								return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+							} else if new_width_i32 <= x_i32 + width_i32 {
+								self.tile_selection.trim_right((x_i32 + width_i32 - new_width_i32) as usize);
+							}
+						}
+
+						if delta_pos.y > y_i32 { // resizing from the top
+							self.tile_selection.trim_top((y_i32 - delta_pos.y) as usize);
+							self.tile_selection.selection_start_y = Some(0);
+						} else if delta_pos.y != 0 {
+							self.tile_selection.selection_start_y = Some(y - delta_pos.y as usize);
+						} else { // resizing from the bottom
+							let new_height_i32 = new_size.height as i32;
+
+							if new_height_i32 <= y_i32 {
+								drop(world);
+								return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+							} else if new_height_i32 <= y_i32 + height_i32 {
+								self.tile_selection.trim_bottom((y_i32 + height_i32 - new_height_i32) as usize);
+							}
+						}
+					}
 				}
 			}
 		}

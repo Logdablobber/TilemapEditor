@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
 use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke}}};
 
-use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _}, globals}} ;
+use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, log, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _}, globals}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
@@ -292,7 +292,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 		_layout: layout::Layout<'_>,
 		cursor: iced::advanced::mouse::Cursor,
 		_renderer: &iced::Renderer,
-		_clipboard: &mut dyn iced::advanced::Clipboard,
+		clipboard: &mut dyn iced::advanced::Clipboard,
 		shell: &mut iced::advanced::Shell<'_, Message>,
 		_viewport: &Rectangle,
 	)
@@ -351,7 +351,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 											Self::is_in_selection(mouse_x as usize, mouse_y as usize, &self.tile_selection) {
 											
 											state.dragging_selection = true;
-											shell.publish(Message::Tilemap(TilemapEvent::PickupSelection));
+											if self.tile_selection.selected_tiles.is_empty() {
+												shell.publish(Message::Tilemap(TilemapEvent::PickupSelection));
+											}
 											return;
 										}
 
@@ -374,7 +376,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 								if state.over_map &&
 									let Some(mouse_x) = state.mouse_tile_x &&
 									let Some(mouse_y) = state.mouse_tile_y && 
-									!state.dragging_selection {
+									!self.tile_selection.selection_enabled {
 
 									self.update_brush_state(state, |brush, layer, layer_size, mouse_pos, selection| {
 										brush.mouse_up(layer, layer_size, mouse_pos, selection);
@@ -508,6 +510,72 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						state.mouse_tile_x = None;
 						state.mouse_tile_y = None;
 						shell.request_redraw();
+					},
+					_ => {}
+				}	
+			},
+			iced::Event::Keyboard(keyboard_event) => {
+				match keyboard_event {
+					iced::keyboard::Event::KeyPressed { key, modified_key: _, physical_key: _, location: _, modifiers, text: _, repeat: _ } => {
+						match key {
+							iced::keyboard::key::Key::Character(c) => {
+								match c.as_str() {
+									"c" if modifiers.control() => {
+										if self.tile_selection.selection_enabled && 
+											!state.dragging_selection &&
+											let Some(selected_map_id) = self.map_selection.selected_map &&
+											let Some(selected_layer_id) = self.map_selection.selected_layer &&
+											let Some(start_x) = self.tile_selection.selection_start_x && 
+											let Some(start_y) = self.tile_selection.selection_start_y &&
+											let Some(width) = self.tile_selection.selection_width &&
+											let Some(height) = self.tile_selection.selection_height
+										{
+
+											let mut world = self.world.borrow_mut();
+
+											let selected_tiles = world.get_tiles(selected_map_id, selected_layer_id, start_x, start_y, width, height, None);
+
+											if let Some(tiles) = selected_tiles {
+												clipboard_funcs::save_tiles(clipboard, &tiles, &world.tilesets);
+											}
+										}
+									},
+									"x" if modifiers.control() => {
+										if self.tile_selection.selection_enabled && 
+											!state.dragging_selection &&
+											let Some(selected_map_id) = self.map_selection.selected_map &&
+											let Some(selected_layer_id) = self.map_selection.selected_layer &&
+											let Some(start_x) = self.tile_selection.selection_start_x && 
+											let Some(start_y) = self.tile_selection.selection_start_y &&
+											let Some(width) = self.tile_selection.selection_width &&
+											let Some(height) = self.tile_selection.selection_height
+										{
+
+											let mut world = self.world.borrow_mut();
+
+											let selected_tiles = world.get_tiles(selected_map_id, selected_layer_id, start_x, start_y, width, height, None);
+
+											if let Some(tiles) = selected_tiles {
+												clipboard_funcs::save_tiles(clipboard, &tiles, &world.tilesets);
+
+												shell.publish(Message::Tilemap(TilemapEvent::ClearTiles(start_x, start_y, width, height)));
+											}
+										}
+									},
+									"v" if modifiers.control() => {
+										if !state.dragging_selection {
+											let clipboard_items = clipboard_funcs::read_tiles(clipboard);
+
+											if let Some(new_selection) = clipboard_items {
+												shell.publish(Message::Tileset(TilesetEvent::LoadTiles(new_selection)));
+											};
+										}
+									}
+									_ => {}
+								}
+							},
+							_ => {}
+						}
 					},
 					_ => {}
 				}

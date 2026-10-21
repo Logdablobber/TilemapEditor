@@ -3,7 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 use enum_dispatch::enum_dispatch;
 use iced::Size;
 
-use crate::{tilemap::layer_definition::LayerDefinitionCollection, widgets::tilemap_canvas::ResizeDrag};
+use crate::{tile_selection::TileSelectionPoint, tilemap::layer_definition::LayerDefinitionCollection, widgets::tilemap_canvas::ResizeDrag};
 
 #[enum_dispatch]
 pub trait Layer {
@@ -284,5 +284,35 @@ impl TileLayer {
 
 			self.data.splice(y1..y1, vec![0; width_dif as usize]);
 		}
+	}
+
+	pub fn get_tiles(&mut self, 
+						x: usize, 
+						y: usize, 
+						width: usize, 
+						height: usize, 
+						map_width: usize,
+						map_height: usize,
+						replace: Option<u32>) -> Vec<TileSelectionPoint> {
+		let mut selection = Vec::with_capacity(width * height);
+
+		for y1 in y..(y + height) {
+			for x1 in x..(x + width) {
+				if x1 >= map_width || y1 >= map_height {
+					selection.push(TileSelectionPoint::new(x1 - x, y1 - y, 0));
+					continue;
+				}
+
+				let index = y1 * map_width + x1;
+
+				selection.push(TileSelectionPoint::new(x1 - x, y1 - y, self.data[index]));
+
+				if let Some(replace_index) = replace {
+					self.set_tile(index, replace_index);
+				}
+			}
+		}
+
+		selection
 	}
 }

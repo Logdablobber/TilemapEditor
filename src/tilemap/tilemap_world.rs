@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Point, Rectangle, Size};
 
-use crate::{tile_selection::TileSelection, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id, widgets::tilemap_canvas::TilemapCanvas};
+use crate::{tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id, widgets::tilemap_canvas::TilemapCanvas};
 
 // TODO: Get rid of serializable classes?
 #[derive(Debug, Default, Clone)]
@@ -141,6 +141,35 @@ impl TilemapWorld {
 		}
 	}
 
+	pub fn clear_tiles(&mut self, map_id: u32, layer_id: u32, x: usize, y: usize, width: usize, height: usize) {
+		let map = self.get_map_mut(map_id);
+
+		if map.is_none() {
+			return;
+		}
+
+		let map = map.unwrap();
+		let cols = map.cols;
+
+		let layer = map.get_layer_mut(layer_id);
+		
+		if layer.is_none() {
+			return;
+		}
+
+		let layer = layer.unwrap();
+
+		if let TilemapLayer::TileLayer(tile_layer) = layer {
+			for y1 in y..(y + height) {
+				for x1 in x..(x + width) {
+					let index = y1 * cols + x1;
+
+					tile_layer.set_tile(index, 0);
+				}
+			}
+		}
+	}
+
 	// updates layers on all maps based on layer definitions
 	pub fn update_layers(&mut self) {
 
@@ -161,5 +190,22 @@ impl TilemapWorld {
 
 	pub fn add_map(&mut self, map: Tilemap) {
 		self.tilemaps.push(map);
+	}
+
+	pub fn get_tiles(&mut self,
+					map_id: u32,
+					layer_id: u32,
+					x: usize,
+					y: usize,
+					width: usize,
+					height: usize,
+					replace: Option<u32>) -> Option<Vec<TileSelectionPoint>> {
+		let map_maybe = self.get_map_mut(map_id);
+
+		if let Some(map) = map_maybe {
+			return map.get_tiles(layer_id, x, y, width, height, replace);
+		}			
+
+		None
 	}
 }

@@ -36,6 +36,54 @@ impl TileSelection {
 
 		None
 	}
+
+	pub fn trim_top(&mut self, amount: usize) {
+		self.selection_width = self.selection_width.map(|width| width - amount);
+
+		self.selected_tiles = self.selected_tiles.iter().filter_map(|item| {
+			if item.y < amount {
+				return None;
+			}
+
+			return Some(TileSelectionPoint::new(item.x, item.y - amount, item.tile_id));
+		}).collect();
+	}
+
+	pub fn trim_bottom(&mut self, amount: usize) {
+		let max_y = self.selection_height.unwrap() - amount;
+
+		self.selected_tiles = self.selected_tiles.iter().filter(|item| {
+			if item.y >= max_y {
+				return false;
+			}
+
+			return true;
+		}).cloned().collect();
+	}
+
+	pub fn trim_left(&mut self, amount: usize) {
+		self.selection_height = self.selection_height.map(|height| height - amount);
+
+		self.selected_tiles = self.selected_tiles.iter().filter_map(|item| {
+			if item.x < amount {
+				return None;
+			}
+
+			return Some(TileSelectionPoint::new(item.x - amount, item.y, item.tile_id));
+		}).collect();
+	}
+
+	pub fn trim_right(&mut self, amount: usize) {
+		let max_x = self.selection_width.unwrap() - amount;
+
+		self.selected_tiles = self.selected_tiles.iter().filter(|item| {
+			if item.x >= max_x {
+				return false;
+			}
+
+			return true;
+		}).cloned().collect();
+	}
 }
 
 #[derive(Default, Debug, Clone)]

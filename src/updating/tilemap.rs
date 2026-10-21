@@ -9,6 +9,8 @@ pub enum TilemapEvent {
 	SetTile(usize, usize),
 	EraseTile(usize, usize),
 
+	ClearTiles(usize, usize, usize, usize),
+
 	SetActiveLayer(u32),
 	SetActiveLayerEnabled(bool),
 
@@ -57,6 +59,14 @@ impl Editor {
 					self.world.borrow_mut().set_tile(selected_map, selected_layer, x, y, 0);
 				}
 			},
+
+			TilemapEvent::ClearTiles(x, y, width, height) => {
+				if let Some(selected_map_id) = self.map_selection.selected_map &&
+					let Some(selected_layer_id) = self.map_selection.selected_layer {
+
+					self.world.borrow_mut().clear_tiles(selected_map_id, selected_layer_id, x, y, width, height);
+				}
+			}
 			
 			TilemapEvent::SetActiveLayer(id) => {
 				if self.map_selection.selected_map.is_none() {
@@ -133,47 +143,18 @@ impl Editor {
 
 				let mut world = self.world.borrow_mut();
 
-				let map = world.get_map_mut(self.map_selection.selected_map.unwrap());
-
-				if map.is_none() {
-					return Task::none();
-				}
-
-				let map = map.unwrap();
-
-				let map_width = map.cols;
-				let map_height = map.rows;
-
-				let layer = map.get_layer_mut(self.map_selection.selected_layer.unwrap());
-
-				if layer.is_none() {
-					return Task::none();
-				}
-
-				if let TilemapLayer::TileLayer(layer) = layer.unwrap() &&
+				if let Some(selected_map_id) = self.map_selection.selected_map &&
+					let Some(selected_layer_id) = self.map_selection.selected_layer &&
 					let Some(start_x) = self.tile_selection.selection_start_x &&
 					let Some(start_y) = self.tile_selection.selection_start_y &&
 					let Some(width) = self.tile_selection.selection_width &&
 					let Some(height) = self.tile_selection.selection_height {
 
-					let mut selection = Vec::with_capacity(width * height);
+					let new_selection =  world.get_tiles(selected_map_id, selected_layer_id, start_x, start_y, width, height, Some(0));
 
-					for y in start_y..(start_y + height) {
-						for x in start_x..(start_x + width) {
-							if x >= map_width || y >= map_height {
-								selection.push(TileSelectionPoint::new(x - start_x, y - start_y, 0));
-								continue;
-							}
-
-							let index = y * map_width + x;
-
-							selection.push(TileSelectionPoint::new(x - start_x, y - start_y, layer.data[index]));
-
-							layer.set_tile(index, 0);
-						}
+					if let Some(selection) = new_selection {
+						self.tile_selection.selected_tiles = selection;
 					}
-
-					self.tile_selection.selected_tiles = selection;
 				}
 			},
 			TilemapEvent::MoveSelection(dx, dy) => {

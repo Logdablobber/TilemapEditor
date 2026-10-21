@@ -1,21 +1,27 @@
-use std::cmp::{max, min};
+use std::{cmp::{max, min}, collections::HashMap};
 use bitvec::{bitvec, order::Lsb0};
 use iced::{Point, Task, };
 
-use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, widgets::tileset_canvas::TilesetCanvas};
+use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, utils::clipboard_funcs::MiniTilesetData, widgets::tileset_canvas::TilesetCanvas};
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {
 	ToggleSidebar,
+
 	ClearTilesetSelection(bool),
 	SetTilesetSelection(Point<usize>, bool),
 	ToggleTilesetSelection(Point<usize>),
+
 	SetTilesetRect(Point<usize>, Point<usize>, bool),
+
 	SetActiveTileset(u32),
 	SetActiveTilesetName(String),
+
 	UpdateSelection,
 	RandomizeSelection,
 	ResetTileSelection,
+
+	LoadTiles(HashMap<MiniTilesetData, Vec<TileSelectionPoint>>)
 }
 
 impl Editor {
@@ -252,7 +258,49 @@ impl Editor {
 
 				self.tile_selection.random_index = rand::random_range(0..selection_count);
 			},
-			
+			TilesetEvent::LoadTiles(tile_selection) => {
+				let world = self.world.borrow();
+
+				let mut new_selection = vec![];
+				let mut width = 1_usize;
+				let mut height = 1_usize;
+
+				for (tileset_data, tiles) in tile_selection {
+					let tileset_maybe = world.tilesets.get_tileset_by_name(tileset_data.name.into_string());
+					let tileset;
+
+					if let Some(existing_tileset) = tileset_maybe {
+						tileset = existing_tileset;
+					} else {
+						todo!();
+					}
+
+					for tile in tiles {
+						if tile.x >= width {
+							width = tile.x + 1;
+						}
+
+						if tile.y >= height {
+							height = tile.y + 1;
+						}
+
+						new_selection.push(TileSelectionPoint::new(tile.x, tile.y, tile.tile_id + tileset.first_guid as u32));
+					}
+				}
+
+				self.tile_selection.selected_tiles = new_selection;
+				self.tile_selection.selection_width = Some(width);
+				self.tile_selection.selection_height = Some(height);
+
+				if self.tile_selection.selection_start_x.is_none() ||
+					self.tile_selection.selection_start_y.is_none() {
+
+					self.tile_selection.selection_start_x = Some(0);
+					self.tile_selection.selection_start_y = Some(0);
+				}
+
+				self.tile_selection.selection_enabled = true;
+			}
 		}
 
 		Task::none()
