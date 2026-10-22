@@ -4,9 +4,9 @@ use iced::{Color, Point, Rectangle, Size, Task, Vector, widget::{canvas::{Frame,
 use image::Pixel;
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, log_err, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TilesetData {
 	pub text: String,
 	pub id: u32,
@@ -17,7 +17,7 @@ pub struct TilesetData {
 
 impl TilesetData {
 	fn on_modified(id: u32, value: Property) -> Message {
-		Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::UpdateProperty(id, value)))
+		Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::UpdateProperty(id, value))))
 	}
 }
 
@@ -64,25 +64,25 @@ impl HasProperties for TilesetData {
 		]
 	}
 
-	fn update_property(&mut self, value: Property) {
+	fn update_property(&mut self, value: &Property) {
 		match value.name.as_str() {
 			"Name" => {
-				if let PropertyType::String(name) = value.value {
-					self.text = name;
+				if let PropertyType::String(name) = &value.value {
+					self.text = name.clone();
 				}
 			},
 			"File" => {
-				if let PropertyType::String(file) = value.value {
-					self.source_file = file;
+				if let PropertyType::String(file) = &value.value {
+					self.source_file = file.clone();
 				}
 			},
 			"Tile Width" => {
-				if let PropertyType::Uint(width) = value.value {
+				if let PropertyType::Uint(width) = &value.value {
 					self.tile_width = width.parse().unwrap();
 				}
 			},
 			"Tile Height" => {
-				if let PropertyType::Uint(height) = value.value {
+				if let PropertyType::Uint(height) = &value.value {
 					self.tile_height = height.parse().unwrap();
 				}
 			},

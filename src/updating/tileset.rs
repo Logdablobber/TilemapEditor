@@ -2,7 +2,7 @@ use std::{cmp::{max, min}, collections::HashMap};
 use bitvec::{bitvec, order::Lsb0};
 use iced::{Point, Task, };
 
-use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, utils::clipboard_funcs::MiniTilesetData, widgets::tileset_canvas::TilesetCanvas};
+use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, utils::clipboard_funcs::MiniTilesetData, widgets::{dialogs::tileset_binding_dialog::TilesetBindingDialog, tileset_canvas::TilesetCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {
@@ -21,7 +21,8 @@ pub enum TilesetEvent {
 	RandomizeSelection,
 	ResetTileSelection,
 
-	LoadTiles(HashMap<MiniTilesetData, Vec<TileSelectionPoint>>)
+	LoadTiles(HashMap<MiniTilesetData, Vec<TileSelectionPoint>>),
+	FinishLoadingTiles(HashMap<TilesetData, Vec<TileSelectionPoint>>),
 }
 
 impl Editor {
@@ -265,14 +266,18 @@ impl Editor {
 				let mut width = 1_usize;
 				let mut height = 1_usize;
 
+				let mut tilesets_to_bind = HashMap::new();
+
 				for (tileset_data, tiles) in tile_selection {
-					let tileset_maybe = world.tilesets.get_tileset_by_name(tileset_data.name.into_string());
-					let tileset;
+					let tileset_maybe = world.tilesets.get_tileset_by_name(tileset_data.name.to_owned().into_string());
+					let mut tileset = None;
 
 					if let Some(existing_tileset) = tileset_maybe {
-						tileset = existing_tileset;
+						tileset = Some(existing_tileset);
 					} else {
-						todo!();
+						if !tilesets_to_bind.contains_key(&tileset_data) {
+							tilesets_to_bind.insert(tileset_data.clone(), vec![]);
+						}
 					}
 
 					for tile in tiles {
@@ -284,10 +289,82 @@ impl Editor {
 							height = tile.y + 1;
 						}
 
-						new_selection.push(TileSelectionPoint::new(tile.x, tile.y, tile.tile_id + tileset.first_guid as u32));
+						if let Some(tileset) = tileset {
+							new_selection.push(TileSelectionPoint::new(tile.x, tile.y, tile.tile_id + tileset.first_guid as u32));
+						} else {
+							tilesets_to_bind.get_mut(&tileset_data).unwrap().push(tile);
+						}
 					}
 				}
 
+				if tilesets_to_bind.len() != 0 {
+					self.copy_buffer = new_selection;
+
+					let tileset_len = tilesets_to_bind.len();
+
+					self.current_dialog = Some(Box::new(TilesetBindingDialog {
+						tilesets_to_bind: tilesets_to_bind,
+						bound_tilesets: vec![None; tileset_len],
+						existing_tilesets: world.tilesets.get().iter().map(|item| item.into()).collect()
+					}));
+
+					return Task::none();
+				}
+
+				self.tile_selection.selected_tiles = new_selection;
+				self.tile_selection.selection_width = Some(width);
+				self.tile_selection.selection_height = Some(height);
+
+				if self.tile_selection.selection_start_x.is_none() ||
+					self.tile_selection.selection_start_y.is_none() {
+
+					self.tile_selection.selection_start_x = Some(0);
+					self.tile_selection.selection_start_y = Some(0);
+				}
+
+				self.tile_selection.selection_enabled = true;
+			},
+			TilesetEvent::FinishLoadingTiles(tile_bindings) => {
+				let mut new_selection = Vec::with_capacity(self.copy_buffer.len());
+
+				let cached = &self.copy_buffer;
+
+				let mut width = 1_usize;
+				let mut height = 1_usize;
+
+				let world = self.world.borrow_mut();
+
+				for tile in cached {
+					if tile.x >= width {
+						width = tile.x + 1;
+					}
+
+					if tile.y >= height {
+						height = tile.y + 1;
+					}
+
+					new_selection.push(tile.clone());
+				}
+
+				for (tileset_data, tiles) in tile_bindings {
+					let tileset = &world.tilesets.get_tileset_by_name(tileset_data.text).unwrap();
+
+					for tile in tiles {
+						let tile_id = tile.tile_id + tileset.first_guid as u32;
+
+						if tile.x >= width {
+							width = tile.x + 1;
+						}
+
+						if tile.y >= height {
+							height = tile.y + 1;
+						}
+
+						new_selection.push(TileSelectionPoint::new(tile.x, tile.y, tile_id));
+					}
+				}
+
+				self.copy_buffer = vec![];
 				self.tile_selection.selected_tiles = new_selection;
 				self.tile_selection.selection_width = Some(width);
 				self.tile_selection.selection_height = Some(height);

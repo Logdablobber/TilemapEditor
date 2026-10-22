@@ -1,8 +1,8 @@
-use std::fmt::Display;
+use std::{fmt::Display, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogsEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub enum LayerType {
@@ -57,7 +57,7 @@ impl HasProperties for LayerDefinition {
 						"Name", 
 						PropertyType::String(self.name.clone()), 
 						Some(Box::new(|id, new_value| {
-							Message::Dialog(DialogEvent::LayerDialog(LayerDialogEvent::UpdateProperty(id, new_value)))
+							Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::UpdateProperty(id, new_value))))
 						}))
 					),
 					Property::new(
@@ -71,11 +71,11 @@ impl HasProperties for LayerDefinition {
 		]
 	}
 	
-	fn update_property(&mut self, value: Property) {
+	fn update_property(&mut self, value: &Property) {
 		match value.name.as_str() {
 			"Name" => {
-				if let PropertyType::String(new_name) = value.value {
-					self.name = new_name;
+				if let PropertyType::String(new_name) = &value.value {
+					self.name = new_name.clone();
 				}
 			},
 			_ => {
@@ -130,7 +130,7 @@ impl LayerDefinitionCollection {
 		self.layers = layers;
 	}
 
-	pub fn reorder_layers(&mut self, order: Vec<usize>) {
+	pub fn reorder_layers(&mut self, order: &Vec<usize>) {
 		self.layers.reorder(order);
 	}
 

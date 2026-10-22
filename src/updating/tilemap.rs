@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::max, f32::consts::PI, rc::Rc};
 
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, tile_selection::TileSelectionPoint, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
+use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, tilemap::tilemap_layer::Layer as _, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -194,7 +194,7 @@ impl Editor {
 				let mut world = self.world.borrow_mut();
 
 				if let Some(map) = world.get_map_mut(id) {
-					map.update_property(property);
+					map.update_property(&property);
 				} else {
 					log_err!("Tried to update map '{id}' but it doesn't exist");
 				}

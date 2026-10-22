@@ -1,33 +1,23 @@
 
-use iced::{Background, Element, Length, Rectangle, Renderer, Theme, Vector, widget::{Space, container, float, mouse_area}};
+use std::any;
 
-use crate::{Message, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, widgets::dialogs::{layer_dialog, tileset_dialog}};
+use iced::{Background, Element, Length, Rectangle, Renderer, Task, Theme, Vector, widget::{container, float, mouse_area}};
 
-#[derive(Default)]
-pub enum DialogState {
-	#[default]
-	None,
-	TilesetDialog(usize, Vec<TilesetData>),
-	LayerDialog(usize, Vec<LayerDefinition>),
+use crate::Message;
+
+pub trait Dialog {
+	fn view<'a>(&'a self) -> Element<'a, Message, Theme, Renderer>;
+
+	fn update(&mut self, event: &dyn any::Any) -> Task<Message>;
 }
 
-impl DialogState {
-	pub fn is_none(&self) -> bool {
-		matches!(*self, DialogState::None)
-	}
-}
-
-pub fn view<'a>(state: &'a DialogState) -> Element<'a, Message, Theme, Renderer> {
-
-	if matches!(state, DialogState::None) {
-		return Space::new().into()
-	}
+pub fn view<'a>(dialog: &'a dyn Dialog) -> Element<'a, Message, Theme, Renderer> {
 				
 	const LIGHT_GRAY: Background = Background::Color(iced::Color {r:0.0, g:0.0, b:0.0, a:0.5});
 
 	mouse_area(container(
 	
-		float(container(get_dialog(state)).style(|theme: &Theme| {
+		float(container(dialog.view()).style(|theme: &Theme| {
 			container::rounded_box(theme)
 		}).width(Length::Shrink).height(Length::Shrink)
 		).translate(center)
@@ -52,18 +42,4 @@ fn center(bounds: Rectangle, viewport: Rectangle) -> Vector {
 	let y = (viewport.height - bounds.height) * 0.5;
 
 	return Vector { x, y }
-}
-
-fn get_dialog<'a>(state: &'a DialogState) -> Element<'a, Message> {
-	match state {
-		DialogState::TilesetDialog(selected_index, tilesets) => {
-		
-			tileset_dialog::view(*selected_index, tilesets)
-		},
-		DialogState::LayerDialog(selected_index, layers) => {
-		
-			layer_dialog::view(*selected_index, layers)
-		},
-		_ => Space::new().into()
-	}
 }

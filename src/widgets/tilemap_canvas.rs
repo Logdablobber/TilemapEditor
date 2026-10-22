@@ -441,6 +441,14 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 										if state.dragging_selection {
 											shell.publish(Message::Tilemap(TilemapEvent::SetTile(self.tile_selection.selection_start_x.unwrap(), self.tile_selection.selection_start_y.unwrap())));
 											shell.publish(Message::Tileset(TilesetEvent::ResetTileSelection));
+
+											if state.just_pasted && 
+												mouse_x >= 0 && mouse_y >= 0 &&
+												!Self::is_in_selection(mouse_x as usize, mouse_y as usize, &self.tile_selection) {
+
+												shell.publish(Message::Tilemap(TilemapEvent::ResetDragSelection));
+											}
+
 											state.dragging_selection = false;
 
 											shell.publish(Message::State(StateEvent::SaveState));
@@ -477,6 +485,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 								state.pressed_tile_x = None;
 								state.pressed_tile_y = None;
+								state.just_pasted = false;
 								shell.request_redraw();
 								return;
 							},
@@ -563,8 +572,11 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 										}
 									},
 									"v" if modifiers.control() => {
-										if !state.dragging_selection {
+										if !state.dragging_selection && self.map_selection.selected_map.is_some() && self.map_selection.selected_layer.is_some() {
 											let clipboard_items = clipboard_funcs::read_tiles(clipboard);
+
+											state.dragging_selection = true;
+											state.just_pasted = true;
 
 											if let Some(new_selection) = clipboard_items {
 												shell.publish(Message::Tileset(TilesetEvent::LoadTiles(new_selection)));
@@ -1099,7 +1111,8 @@ pub struct TilemapState {
 	pub brush: Option<Box<dyn TileBrush>>,
 	pub dragging_selection: bool,
 	dragging_map: ResizeDrag,
-	over_map: bool
+	over_map: bool,
+	just_pasted: bool,
 }
 
 #[derive(Debug, Clone, Default)]

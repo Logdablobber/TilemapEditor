@@ -17,11 +17,11 @@ use include_assets::{NamedArchive, include_dir};
 use crate::brush::tile_brush::{DefaultBrush, FillBrush, TileBrush};
 use crate::serialization::tilemap_serializer::TilemapSerializer;
 use crate::states::state_manager::StateManager;
-use crate::tile_selection::TileSelection;
+use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap_world::TilemapWorld;
 use crate::tilesets::tileset::TilesetData;
 use crate::updating::animation::AnimationEvent;
-use crate::updating::dialog::DialogEvent;
+use crate::updating::dialog::DialogsEvent;
 use crate::updating::input::InputEvent;
 use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
@@ -29,7 +29,7 @@ use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
 use crate::utils::{globals, id};
-use crate::widgets::dialog_panel::{self, DialogState};
+use crate::widgets::dialog_panel::{self, Dialog};
 use crate::widgets::nav_area::nav_area;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
 use crate::widgets::tileset_canvas::TilesetSelection;
@@ -83,7 +83,7 @@ struct Editor {
 	map_selection: MapSelectionState,
 
 	state_manager: StateManager,
-	current_dialog: DialogState,
+	current_dialog: Option<Box<dyn Dialog>>,
 
 	editing_world: bool,
 
@@ -91,6 +91,8 @@ struct Editor {
 	selected_brush: usize,
 	brush_selector_open: bool,
 	brush_icon_rotation: Animated<f32>,
+
+	copy_buffer: Vec<TileSelectionPoint>
 }
 
 impl Default for Editor {
@@ -112,7 +114,8 @@ impl Default for Editor {
 			brushes: vec![Box::new(DefaultBrush {}), Box::new(FillBrush {})],
 			selected_brush: 0,
 			brush_selector_open: false,
-			brush_icon_rotation: Animated::transition(0.0, Easing::LINEAR).very_quick()
+			brush_icon_rotation: Animated::transition(0.0, Easing::LINEAR).very_quick(),
+			copy_buffer: vec![]
 		}
 	}
 }
@@ -164,7 +167,7 @@ pub enum Message {
 	Tilemap(TilemapEvent),
 	World(WorldEvent),
 	State(StateEvent),
-	Dialog(DialogEvent),
+	Dialog(DialogsEvent),
 	Animation(AnimationEvent),
 	None,
 }
@@ -231,9 +234,11 @@ impl Editor {
 						self.sidebar_padding)).translate(|_,_| Vector::new(*self.sidebar_offset.value(), 0.0)).into(),
 
 			toolbar::view(&self.tile_selection, content_offset + *self.sidebar_offset.value(), self.sidebar_padding, &self.brush_icon_rotation, self.toolbar_width),
-		
-			dialog_panel::view(&self.current_dialog)
 		];
+
+		if let Some(current_dialog) = &self.current_dialog {
+			content.push(dialog_panel::view(current_dialog.as_ref()));
+		}
 
 		if self.brush_selector_open {
 			content.push(brush_selector::view(&self.brushes, self.selected_brush, content_offset + *self.sidebar_offset.value() + self.toolbar_width + self.sidebar_padding, self.sidebar_padding, self.toolbar_width));
@@ -279,7 +284,7 @@ impl Editor {
 
 		self.map_selection = MapSelectionState { selected_map: selected_id, selected_layer: None };
 		self.tile_selection = TileSelection::default();
-		self.current_dialog = DialogState::None;
+		self.current_dialog = None;
 		self.sidebar_open = true;
 		self.tileset_selection = TilesetSelection::default();
 

@@ -1,6 +1,6 @@
 use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap_layer::TilemapLayer, updating::{state::StateEvent, world::WorldEvent}};
+use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap_layer::TilemapLayer, updating::state::StateEvent};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {

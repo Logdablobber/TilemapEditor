@@ -13,7 +13,7 @@ pub mod vec {
 	}
 
 	#[extfn]
-	pub fn reorder<T>(mut self: &mut Vec<T>, order: Vec<usize>) -> Vec<usize>
+	pub fn reorder<T>(mut self: &mut Vec<T>, order: &Vec<usize>) -> Vec<usize>
 		where T: Default + Clone {
 		if self.len() != order.len() {
 			panic!("Array and order array had differing lengths");

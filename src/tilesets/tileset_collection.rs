@@ -16,6 +16,10 @@ impl TilesetCollection {
 		}
 	}
 
+	pub fn get(&self) -> &Vec<Tileset> {
+		&self.tilesets
+	}
+
 	// returns the index of the tileset containing the tile_id
 	// and the first guid of that tileset
 	pub fn get_index_first_guid(&self, tile_id: u32) -> Option<(i32, u32)> {
@@ -49,24 +53,6 @@ impl TilesetCollection {
 			}
 
 			return Some(tileset);
-		}
-
-		return None;
-	}
-
-	pub fn get_name_first_guid(&self, tile_id: u32) -> Option<(Box<str>, u32)> {
-		if tile_id == 0 {
-			return Some(("".to_string().into_boxed_str(), 0));
-		}
-
-		for i in 0..self.tilesets.len() {
-			let tileset = &self.tilesets[i];
-
-			if tileset.first_guid + tileset.count() <= tile_id as usize {
-				continue;
-			}
-
-			return Some((tileset.text.clone(), tileset.first_guid as u32));
 		}
 
 		return None;
@@ -191,7 +177,7 @@ impl TilesetCollection {
 
 	returns None if no changes in order have been made
 	*/
-	pub fn reorder_tilesets(&mut self, order: Vec<usize>) -> Option<Vec<u32>> {
+	pub fn reorder_tilesets(&mut self, order: &Vec<usize>) -> Option<Vec<u32>> {
 		if order.len() != self.tilesets.len() {
 			panic!("Order length does not match tileset length");
 		}

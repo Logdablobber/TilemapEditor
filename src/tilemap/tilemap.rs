@@ -201,37 +201,37 @@ impl HasProperties for Tilemap {
 		]
 	}
 
-	fn update_property(&mut self, value: Property) {
+	fn update_property(&mut self, value: &Property) {
 		match value.name.as_str() {
-			"Name" if let PropertyType::String(name) = value.value => {
-				self.name = name;
+			"Name" if let PropertyType::String(name) = &value.value => {
+				self.name = name.clone();
 			},
-			"Id" if let PropertyType::Uint(id) = value.value => {
+			"Id" if let PropertyType::Uint(id) = &value.value => {
 				self.id = id.parse().unwrap_or(self.id);
 			},
-			"X" if let PropertyType::Int(x) = value.value => {
+			"X" if let PropertyType::Int(x) = &value.value => {
 				self.x = x.parse().unwrap_or_default();
 			},
-			"Y" if let PropertyType::Int(y) = value.value => {
+			"Y" if let PropertyType::Int(y) = &value.value => {
 				self.y = y.parse().unwrap_or_default();
 			},
-			"Columns" if let PropertyType::Uint(cols) = value.value => {
+			"Columns" if let PropertyType::Uint(cols) = &value.value => {
 				self.cols = cols.parse().unwrap_or_default();
 			},
-			"Rows" if let PropertyType::Uint(rows) = value.value => {
+			"Rows" if let PropertyType::Uint(rows) = &value.value => {
 				self.rows = rows.parse().unwrap_or_default();
 			},
-			"Tile Width" if let PropertyType::Uint(tile_width) = value.value => {
+			"Tile Width" if let PropertyType::Uint(tile_width) = &value.value => {
 				self.tile_width = tile_width.parse().unwrap_or_default();
 			},
-			"Tile Height" if let PropertyType::Uint(tile_height) = value.value => {
+			"Tile Height" if let PropertyType::Uint(tile_height) = &value.value => {
 				self.tile_height = tile_height.parse().unwrap_or_default();
 			},
 			_ => {
 				let property_maybe = self.properties.iter_mut().find(|property| property.name == value.name);
 
 				if let Some(property) = property_maybe {
-					property.value = value.value;
+					property.value = value.value.clone();
 				}
 			}
 		}

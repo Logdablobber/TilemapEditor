@@ -1,30 +1,85 @@
 
-use iced::{Length, Renderer, Theme, advanced::graphics::core::Element, alignment::Horizontal, widget::{Id, Space, button, column, container, row}};
+use std::{collections::HashMap, sync::Arc};
 
-use crate::{Message, tilesets::tileset::TilesetData, updating::dialog::{DialogEvent, TilesetDialogEvent}, utils::clipboard_funcs::MiniTilesetData, widgets::{property_editor::{property::HasProperties as _, property_editor}, reorderable_list::ReorderableList}};
+use iced::{Length, Renderer, Task, Theme, alignment::Horizontal, widget::{button, column, container, pick_list, row, scrollable, text}};
 
-pub fn view<'a>(tilesets: &'a Vec<TilesetData>, tilesets_to_bind: Vec<MiniTilesetData>) -> Element<'a, Message, Theme, Renderer> {
+use crate::{Message, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{dialog::{DialogEvent, DialogsEvent}, tileset::TilesetEvent}, utils::clipboard_funcs::MiniTilesetData, widgets::dialog_panel::Dialog };
 
-	let mut items = Vec::with_capacity(tilesets.len());
+#[derive(Debug, Clone)]
+pub enum TilesetBindingDialogEvent {
+	Save,
+	BindTileset(usize, TilesetData)
+}
 
-	container(
-		column![
-			"Bind Tilesets",
+impl DialogEvent for TilesetBindingDialogEvent {}
 
-			row![
-				container(
-					ReorderableList::new(tilesets, 30.0, 30.0, Id::new("tilesets"))
-						.selected_index(selected_index)
-						.on_selected(|index| Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::SelectItem(index))))
-				).width(Length::FillPortion(1)).height(Length::Fill),	
+pub struct TilesetBindingDialog {
+	pub tilesets_to_bind: HashMap<MiniTilesetData, Vec<TileSelectionPoint>>,
+	pub bound_tilesets: Vec<Option<TilesetData>>,
+	pub existing_tilesets: Vec<TilesetData>
+}
 
-				Space::new().width(5.0),
+impl Dialog for TilesetBindingDialog {
+	fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
+		let mut items = Vec::with_capacity(self.tilesets_to_bind.len());
 
-				container(property_editor::view(selected_tileset.map(|l| l.get_properties()))).width(Length::FillPortion(1)).height(Length::Fill)
-			],
+		for (tileset, i) in self.tilesets_to_bind.keys().zip(0..self.tilesets_to_bind.len()) {
+			items.push(row![
+				container(text!("{} ({} tiles)", tileset.name, tileset.tile_count)).align_left(Length::FillPortion(1)),
+				container(pick_list(self.existing_tilesets.clone(), 
+									self.bound_tilesets[i].clone(), 
+									move |item| Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetBindingDialogEvent::BindTileset(i, item)))))).align_right(Length::FillPortion(1))
 
-			button("Confirm").on_press(Message::Dialog(DialogEvent::TilesetDialog(TilesetDialogEvent::Save))),
-			button("Cancel").on_press(Message::Dialog(DialogEvent::CloseDialogs))
-		].align_x(Horizontal::Center)
-	).width(Length::Fixed(600.0)).height(Length::Fixed(400.0)).into()
+			].into())
+		}
+
+		let confirm_message =  if self.bound_tilesets.iter().all(|tileset| tileset.is_some()) {
+			Some(Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetBindingDialogEvent::Save))))
+		} else {
+			None
+		};
+
+		container(
+			column![
+				"Missing Tileset!",
+				"Manual Binding Required",
+				scrollable(
+					column(
+						items
+					)
+				).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new())),
+				button("Confirm").on_press_maybe(confirm_message),
+				button("Cancel").on_press(Message::Dialog(DialogsEvent::CloseDialogs))
+			].align_x(Horizontal::Center)
+		).width(Length::Fixed(600.0)).height(Length::Fixed(400.0)).into()
+	}
+
+	fn update(&mut self, event: &dyn std::any::Any) -> iced::Task<Message> {
+		let binding_event_maybe = event.downcast_ref::<TilesetBindingDialogEvent>();
+
+		if let Some(binding_event) = binding_event_maybe {
+			match binding_event {
+				TilesetBindingDialogEvent::Save => {
+					let mut res: HashMap<TilesetData, Vec<TileSelectionPoint>> = HashMap::new();
+
+					for ((_tileset, tiles), bound_tileset_maybe) in self.tilesets_to_bind.iter().zip(&self.bound_tilesets) {
+						if let Some(bound_tileset) = bound_tileset_maybe {
+							if let Some(existing_tiles) = res.get_mut(bound_tileset) {
+								existing_tiles.append(&mut tiles.clone());
+							} else {
+								res.insert(bound_tileset.clone(), tiles.clone());
+							}
+						}
+					}
+
+					return Task::done(Message::Tileset(TilesetEvent::FinishLoadingTiles(res))).chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs)));
+				},
+				TilesetBindingDialogEvent::BindTileset(index, tileset) => {
+					self.bound_tilesets[*index] = Some(tileset.clone());
+				}
+			}
+		}
+
+		Task::none()
+	}
 }

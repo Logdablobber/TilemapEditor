@@ -20,6 +20,9 @@ pub struct Property {
 	pub on_modified: Option<Box<dyn Fn(PropertyType) -> Message>>
 }
 
+unsafe impl Send for Property {}
+unsafe impl Sync for Property {}
+
 impl Property {
 	pub fn new(parent_id: u32, name: &str, value: PropertyType, on_modified: Option<Box<dyn Fn(u32, Property) -> Message + 'static>>) -> Self {
 
@@ -48,8 +51,6 @@ impl Debug for Property {
 	}
 }
 
-unsafe impl Send for Property {}
-
 impl Clone for Property {
 	fn clone(&self) -> Self {
 		Self { 
@@ -68,5 +69,5 @@ pub struct PropertyGroup {
 pub trait HasProperties {
 	fn get_properties(&self) -> Vec<PropertyGroup>;
 
-	fn update_property(&mut self, value: Property);
+	fn update_property(&mut self, value: &Property);
 }

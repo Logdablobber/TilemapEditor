@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{Button, Space, column, container, row, svg}};
 
-use crate::{ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{dialog::DialogEvent::{OpenLayerDialog, OpenTilesetDialog}, world::WorldEvent}, widgets::{layer_selector, nav_area::nav_area, panel::panel, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
+use crate::{ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{dialog::DialogsEvent::{OpenLayerDialog, OpenTilesetDialog}, world::WorldEvent}, widgets::{layer_selector, nav_area::nav_area, panel::panel, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
 
 pub fn view<'a>(editing_world: bool,
 				world: Rc<RefCell<TilemapWorld>>, 
