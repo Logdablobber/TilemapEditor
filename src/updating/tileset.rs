@@ -1,8 +1,8 @@
 use std::{cmp::{max, min}, collections::HashMap};
 use bitvec::{bitvec, order::Lsb0};
-use iced::{Point, Task, };
+use iced::{Point, Task, advanced::widget::operate, widget::Id, };
 
-use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, utils::clipboard_funcs::MiniTilesetData, widgets::{dialogs::tileset_binding_dialog::TilesetBindingDialog, tileset_canvas::TilesetCanvas}};
+use crate::{Editor, Message, log_err, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, utils::clipboard_funcs::MiniTilesetData, widgets::{dialogs::tileset_binding_dialog::TilesetBindingDialog, operations::tilemap_operations, tileset_canvas::TilesetCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {
@@ -323,6 +323,8 @@ impl Editor {
 				}
 
 				self.tile_selection.selection_enabled = true;
+
+				return operate(tilemap_operations::successful_paste(Id::new("tilemap canvas"))).map(|_| Message::None);
 			},
 			TilesetEvent::FinishLoadingTiles(tile_bindings) => {
 				let mut new_selection = Vec::with_capacity(self.copy_buffer.len());
@@ -377,6 +379,8 @@ impl Editor {
 				}
 
 				self.tile_selection.selection_enabled = true;
+
+				return operate(tilemap_operations::successful_paste(Id::new("tilemap canvas"))).map(|_| Message::None);
 			}
 		}
 

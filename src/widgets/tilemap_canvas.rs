@@ -1112,7 +1112,7 @@ pub struct TilemapState {
 	pub dragging_selection: bool,
 	dragging_map: ResizeDrag,
 	over_map: bool,
-	just_pasted: bool,
+	pub just_pasted: bool,
 }
 
 #[derive(Debug, Clone, Default)]

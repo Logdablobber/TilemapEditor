@@ -1,7 +1,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use iced::{Length, Renderer, Task, Theme, alignment::Horizontal, widget::{button, column, container, pick_list, row, scrollable, text}};
+use iced::{Length, Padding, Renderer, Task, Theme, alignment::Horizontal, widget::{button, column, container, pick_list, row, scrollable, text}};
 
 use crate::{Message, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{dialog::{DialogEvent, DialogsEvent}, tileset::TilesetEvent}, utils::clipboard_funcs::MiniTilesetData, widgets::dialog_panel::Dialog };
 
@@ -50,7 +50,7 @@ impl Dialog for TilesetBindingDialog {
 				).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new())),
 				button("Confirm").on_press_maybe(confirm_message),
 				button("Cancel").on_press(Message::Dialog(DialogsEvent::CloseDialogs))
-			].align_x(Horizontal::Center)
+			].align_x(Horizontal::Center).padding(Padding::new(10.0))
 		).width(Length::Fixed(600.0)).height(Length::Fixed(400.0)).into()
 	}
 

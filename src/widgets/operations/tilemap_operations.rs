@@ -47,3 +47,39 @@ pub fn set_brush(target: Id, brush: Box<dyn TileBrush>) -> impl Operation<()> + 
 		reciever: rx
 	}
 }
+
+pub fn successful_paste(target: Id) -> impl Operation<()> + Send {
+	struct SuccessfulPaste {
+		target: Id,
+	}
+
+	impl Operation<()> for SuccessfulPaste {
+		fn custom(
+			&mut self,
+			id: Option<&Id>,
+			_bounds: iced::Rectangle,
+			state: &mut dyn std::any::Any,
+		)
+		{
+			if let Some(id) = id && *id == self.target {
+				if let Some(tilemap) = state.downcast_mut::<TilemapState>() {
+					tilemap.dragging_selection = true;
+					tilemap.just_pasted = true;
+				}
+			}
+		}
+
+		fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+			operate(self);
+		}
+
+		fn finish(&self) -> Outcome<()> {
+			Outcome::None
+		}
+	}
+
+	SuccessfulPaste {
+		target: target,
+	}
+
+}
