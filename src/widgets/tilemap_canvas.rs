@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
 use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke}}};
 
-use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, log, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _}, globals}} ;
+use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _}, globals}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {

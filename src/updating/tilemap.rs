@@ -198,7 +198,6 @@ impl Editor {
 				} else {
 					log_err!("Tried to update map '{id}' but it doesn't exist");
 				}
-				
 			}
 		}
 
