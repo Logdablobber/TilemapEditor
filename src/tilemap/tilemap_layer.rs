@@ -3,13 +3,13 @@ use std::{cell::RefCell, rc::Rc};
 use enum_dispatch::enum_dispatch;
 use iced::Size;
 
-use crate::{tile_selection::TileSelectionPoint, tilemap::layer_definition::LayerDefinitionCollection, widgets::tilemap_canvas::ResizeDrag};
+use crate::{tile_selection::TileSelectionPoint, tilemap::layer_definition::LayerDefinitionCollection, utils::id::ID, widgets::tilemap_canvas::ResizeDrag};
 
 #[enum_dispatch]
 pub trait Layer {
 	fn get_name(&self) -> String;
 
-	fn get_id(&self) -> u32;
+	fn get_id(&self) -> ID;
 
 	fn is_tile_layer(&self) -> bool;
 
@@ -25,45 +25,11 @@ pub trait Layer {
 	fn set_visible(&mut self, visible: bool);
 }
 
-impl Layer for TileLayer {
-	fn get_name(&self) -> String {
-		return self.layer_defs.borrow().get_layer_name(self.id).unwrap().clone();
-	}
-
-	fn get_id(&self) -> u32 {
-		self.id
-	}
-
-	fn is_tile_layer(&self) -> bool {
-		true
-	}
-
-	fn is_object_layer(&self) -> bool {
-		false
-	}
-
-	fn get_enabled(&self) -> bool {
-		self.enabled
-	}
-
-	fn set_enabled(&mut self, enabled: bool) {
-		self.enabled = enabled;
-	}
-
-	fn get_visible(&self) -> bool {
-		self.visible
-	}
-
-	fn set_visible(&mut self, visible: bool) {
-		self.visible = visible;
-	}
-}
-
 #[enum_dispatch(Layer)]
 #[derive(Debug, Clone)]
 pub enum TilemapLayer {
 	None(NoneLayer),
-	TileLayer
+	TileLayer(TileLayer)
 }
 
 impl Default for TilemapLayer {
@@ -110,7 +76,7 @@ impl Layer for NoneLayer {
 		panic!("Layer doesn't exist")
 	}
 
-	fn get_id(&self) -> u32 {
+	fn get_id(&self) -> ID {
 		panic!("Layer doesn't exist")
 	}
 
@@ -142,76 +108,94 @@ impl Layer for NoneLayer {
 #[derive(Debug, Clone)]
 pub struct TileLayer {
 	pub layer_defs: Rc<RefCell<LayerDefinitionCollection>>,
-	pub id: u32,
+	pub id: ID,
 	pub enabled: bool,
 	#[allow(dead_code)]
 	pub visible: bool,
 
+	pub cols: usize,
+	pub rows: usize,
+	pub tile_width: usize,
+	pub tile_height: usize,
 	pub data: Vec<u32>,
 }
 
 impl TileLayer {
-	pub fn set_tile(&mut self, index: usize, tile_id: u32) {
-	
-		self.data[index] = tile_id;
+	pub fn set_tile(&mut self, x: usize, y: usize, tile_id: u32) {
+		if x >= self.cols || y >= self.rows {
+			panic!("Index out of range!");
+		}
+
+		self.data[y * self.cols + x] = tile_id;
 	}
 
-	pub fn update_size(&mut self, anchor: ResizeDrag, old_size: Size<usize>, new_size: Size<usize>) {
+	pub fn get_tile(&self, x: usize, y: usize) -> u32 {
+		if x >= self.cols || y >= self.rows {
+			panic!("Index out of range!");
+		}
+
+		self.data[y * self.cols + x]
+	}
+
+	pub fn update_size(&mut self, anchor: ResizeDrag, new_size: Size) {
+		let new_size_tiles = Size::new((new_size.width / self.tile_width as f32).ceil() as usize,
+													(new_size.height / self.tile_height as f32).ceil() as usize);
+
 		match anchor {
 			ResizeDrag::None | ResizeDrag::Center => {},
 
 			ResizeDrag::Top => {
-				assert!(old_size.width == new_size.width, "Width must be the same when vertically resizing");
+				assert!(self.cols == new_size_tiles.width, "Width must be the same when vertically resizing");
 
-				self.resize_top(new_size, old_size);
+				self.resize_top(new_size_tiles);
 			},
 
 			ResizeDrag::TopLeft => {
-				self.resize_left(new_size, old_size);
+				self.resize_left(new_size_tiles);
 
-				self.resize_top(new_size, old_size);
+				self.resize_top(new_size_tiles);
 			},
 
 			ResizeDrag::TopRight => {
-				self.resize_right(new_size, old_size);
+				self.resize_right(new_size_tiles);
 
-				self.resize_top(new_size, old_size);
+				self.resize_top(new_size_tiles);
 			}
 
 			ResizeDrag::Bottom => {
-				assert!(old_size.width == new_size.width, "Width must be the same when vertically resizing");
+				assert!(self.cols == new_size_tiles.width, "Width must be the same when vertically resizing");
 
-				self.resize_bottom(new_size, old_size);
+				self.resize_bottom(new_size_tiles);
 			},
 
 			ResizeDrag::BottomLeft => {
-				self.resize_left(new_size, old_size);
+				self.resize_left(new_size_tiles);
 
-				self.resize_bottom(new_size, old_size);
+				self.resize_bottom(new_size_tiles);
 			},
 
 			ResizeDrag::BottomRight => {
-				self.resize_right(new_size, old_size);
+				self.resize_right(new_size_tiles);
 
-				self.resize_bottom(new_size, old_size);
+				self.resize_bottom(new_size_tiles);
 			}
 
 			ResizeDrag::Left => {
-				assert!(old_size.height == new_size.height, "Height must be the same when horizontally resizing");
+				assert!(self.rows == new_size_tiles.height, "Height must be the same when horizontally resizing");
 
-				self.resize_left(new_size, old_size);
+				self.resize_left(new_size_tiles);
 			},
 
 			ResizeDrag::Right => {
-				assert!(old_size.height == new_size.height, "Height must be the same when horizontally resizing");
+				assert!(self.rows == new_size_tiles.height, "Height must be the same when horizontally resizing");
 
-				self.resize_right(new_size, old_size);
+				self.resize_right(new_size_tiles);
 			}
 		}
 	}
 
-	fn resize_top(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
-		let height_dif = new_size.height as i32 - old_size.height as i32;
+	fn resize_top(&mut self, new_size: Size<usize>) {
+		let height_dif = new_size.height as i32 - self.rows as i32;
 
 		if height_dif == 0 {
 			return;
@@ -219,71 +203,82 @@ impl TileLayer {
 
 		if height_dif < 0 {
 			self.data.drain(0..(height_dif.abs() as usize * new_size.width));
+
+			self.rows = new_size.height;
 			return;
 		}
 
 		self.data.splice(..0, vec![0; height_dif as usize * new_size.width]);
+		self.rows = new_size.height;
 	}
 
-	fn resize_bottom(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
-		let height_dif = new_size.height as i32 - old_size.height as i32;
+	fn resize_bottom(&mut self, new_size: Size<usize>) {
+		let height_dif = new_size.height as i32 - self.rows as i32;
 
 		if height_dif == 0 {
 			return;
 		}
 
 		if height_dif < 0 {
-			self.data.drain((new_size.height * new_size.width)..(old_size.height * new_size.width));
+			self.data.drain((new_size.height * new_size.width)..(self.rows * new_size.width));
+
+			self.rows = new_size.height;
 			return;
 		}
 
 		self.data.append(&mut vec![0; height_dif as usize * new_size.width]);
+		self.rows = new_size.height;
 	}
 
-	fn resize_left(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
-		let width_dif = new_size.width as i32 - old_size.width as i32;
+	fn resize_left(&mut self, new_size: Size<usize>) {
+		let width_dif = new_size.width as i32 - self.cols as i32;
 
 		if width_dif == 0 {
 			return;
 		}
 
 		if width_dif < 0 {
-			for y in (0..old_size.height).rev() {
-				let y1 = y * old_size.width;
+			for y in (0..self.rows).rev() {
+				let y1 = y * self.cols;
 
 				self.data.drain((y1)..(y1 + width_dif.abs() as usize));
 			}
+
+			self.cols = new_size.width;
 			return;
 		}
 
-		for y in (0..old_size.height).rev() {
-			let y1 = y * old_size.width;
+		for y in (0..self.rows).rev() {
+			let y1 = y * self.cols;
 
 			self.data.splice(y1..y1, vec![0; width_dif as usize]);
 		}
+		self.cols = new_size.width
 	}
 
-	fn resize_right(&mut self, new_size: Size<usize>, old_size: Size<usize>) {
-		let width_dif = new_size.width as i32 - old_size.width as i32;
+	fn resize_right(&mut self, new_size: Size<usize>) {
+		let width_dif = new_size.width as i32 - self.cols as i32;
 
 		if width_dif == 0 {
 			return;
 		}
 
 		if width_dif < 0 {
-			for y in (0..old_size.height).rev() {
-				let y1 = (y + 1) * old_size.width;
+			for y in (0..self.rows).rev() {
+				let y1 = (y + 1) * self.cols;
 
 				self.data.drain((y1 - (width_dif.abs() as usize))..y1);
 			}
+			self.cols = new_size.width;
 			return;
 		}
 
-		for y in (0..old_size.height).rev() {
-			let y1 = (y + 1) * old_size.width;
+		for y in (0..self.rows).rev() {
+			let y1 = (y + 1) * self.cols;
 
 			self.data.splice(y1..y1, vec![0; width_dif as usize]);
 		}
+		self.cols = new_size.width;
 	}
 
 	pub fn get_tiles(&mut self, 
@@ -291,28 +286,58 @@ impl TileLayer {
 						y: usize, 
 						width: usize, 
 						height: usize, 
-						map_width: usize,
-						map_height: usize,
 						replace: Option<u32>) -> Vec<TileSelectionPoint> {
 		let mut selection = Vec::with_capacity(width * height);
 
 		for y1 in y..(y + height) {
 			for x1 in x..(x + width) {
-				if x1 >= map_width || y1 >= map_height {
+				if x1 >= self.cols || y1 >= self.rows {
 					selection.push(TileSelectionPoint::new(x1 - x, y1 - y, 0));
 					continue;
 				}
 
-				let index = y1 * map_width + x1;
-
-				selection.push(TileSelectionPoint::new(x1 - x, y1 - y, self.data[index]));
+				selection.push(TileSelectionPoint::new(x1 - x, y1 - y, self.get_tile(x1, y1)));
 
 				if let Some(replace_index) = replace {
-					self.set_tile(index, replace_index);
+					self.set_tile(x1, y1, replace_index);
 				}
 			}
 		}
 
 		selection
+	}
+}
+
+impl Layer for TileLayer {
+	fn get_name(&self) -> String {
+		return self.layer_defs.borrow().get_layer_name(self.id).unwrap().clone();
+	}
+
+	fn get_id(&self) -> ID {
+		self.id
+	}
+
+	fn is_tile_layer(&self) -> bool {
+		true
+	}
+
+	fn is_object_layer(&self) -> bool {
+		false
+	}
+
+	fn get_enabled(&self) -> bool {
+		self.enabled
+	}
+
+	fn set_enabled(&mut self, enabled: bool) {
+		self.enabled = enabled;
+	}
+
+	fn get_visible(&self) -> bool {
+		self.visible
+	}
+
+	fn set_visible(&mut self, visible: bool) {
+		self.visible = visible;
 	}
 }

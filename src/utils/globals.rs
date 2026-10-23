@@ -11,5 +11,8 @@ pub const DEFAULT_MAP_COLS: usize = 10;
 pub const DEFAULT_TILE_WIDTH: usize = 16;
 pub const DEFAULT_TILE_HEIGHT: usize = 16;
 
+pub const DEFAULT_MAP_WIDTH: usize = 160;
+pub const DEFAULT_MAP_HEIGHT: usize = 160;
+
 #[allow(dead_code)]
 pub static MAP_BLANK_TO_ERASE: bool = true; // TODO: Implement this

@@ -4,19 +4,19 @@ use iced::{Color, Point, Rectangle, Size, Task, Vector, widget::{canvas::{Frame,
 use image::Pixel;
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, log_err, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, id::ID, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TilesetData {
 	pub text: String,
-	pub id: u32,
+	pub id: ID,
 	pub source_file: String,
 	pub tile_height: u32,
 	pub tile_width: u32
 }
 
 impl TilesetData {
-	fn on_modified(id: u32, value: Property) -> Message {
+	fn on_modified(id: ID, value: Property) -> Message {
 		Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::UpdateProperty(id, value))))
 	}
 }
@@ -41,7 +41,8 @@ impl HasProperties for TilesetData {
 						self.id.clone(),
 						"File",
 						PropertyType::String(self.source_file.clone()),
-						None)
+						None),
+					// TODO: add tileset image preview
 				]
 			},
 			PropertyGroup {
@@ -103,7 +104,7 @@ pub struct TilesetImage {
 #[derive(Debug, Default, Clone)]
 pub struct Tileset {
 	pub text: Box<str>,
-	pub id: u32,
+	pub id: ID,
 	pub cols: u32,
 	pub rows: u32,
 	pub image: TilesetImage,

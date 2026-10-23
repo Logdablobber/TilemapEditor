@@ -144,7 +144,7 @@ fn load_tileset<'a>() -> Option<TilesetData> {
 	if let Some(load_file) = file {
 		let data = TilesetData {
 			text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
-			id: id::bump_id(),
+			id: id::unique(),
 			source_file: load_file.into_string().unwrap(),
 			tile_height: 16,
 			tile_width: 16
@@ -169,6 +169,7 @@ pub enum Message {
 	State(StateEvent),
 	Dialog(DialogsEvent),
 	Animation(AnimationEvent),
+	Custom(String, String),
 	None,
 }
 
@@ -292,7 +293,7 @@ impl Editor {
 	}
 
 	fn new_world(&mut self) -> Message {
-		let world = TilemapWorld::new(globals::DEFAULT_MAP_ROWS, globals::DEFAULT_MAP_COLS, globals::DEFAULT_TILE_WIDTH, globals::DEFAULT_TILE_HEIGHT);
+		let world = TilemapWorld::new(globals::DEFAULT_MAP_WIDTH, globals::DEFAULT_MAP_HEIGHT);
 
 		self.load_world(world)
 	}

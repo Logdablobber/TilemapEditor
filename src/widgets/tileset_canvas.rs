@@ -4,7 +4,7 @@ use std::{cell::RefCell, cmp::{max, min}, ops::{BitAndAssign, BitOr, Not}, rc::R
 use bitvec::{bitvec, order::Lsb0, vec::BitVec};
 use iced::{Event, Length, Point, Rectangle, Size, Theme, Vector, advanced::{Renderer, Widget, graphics::geometry::Renderer as _, layout, widget}, keyboard, mouse, widget::canvas};
 
-use crate::{Message, TilesetEvent, primatives::line::Line, tilemap::tilemap_world::TilemapWorld};
+use crate::{Message, TilesetEvent, primatives::line::Line, tilemap::tilemap_world::TilemapWorld, utils::id::ID};
 
 pub struct TilesetCanvas {
 	world: Rc<RefCell<TilemapWorld>>,
@@ -22,7 +22,7 @@ pub struct TilesetState {
 
 #[derive(Debug, Clone, Default)]
 pub struct TilesetSelection {
-	pub selected_tileset: u32,
+	pub selected_tileset: ID,
 	pub selected_tiles: Vec<BitVec<u8>>,
 	pub tile_borders: Vec<Line>
 }

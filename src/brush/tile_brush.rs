@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use iced::{Point, Rectangle, Size, Vector, advanced::{image, svg}};
+use iced::{Point, Rectangle, Vector, advanced::{image, svg}};
 
 use crate::{ASSETS, log, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::tilemap_layer::TileLayer, utils::extensions::rectangle::contains_pt};
 
@@ -14,13 +14,11 @@ pub trait TileBrush: Sync + Send + std::fmt::Debug {
 
     fn draw(&mut self,
             layer: &mut TileLayer,
-            layer_size: Size<usize>,
             mouse_pos: Point<usize>,
             state: &TileSelection);
 
     fn preview(&self, 
                 layer: &TileLayer,
-                layer_size: Size<usize>,
                 mouse_pos: Point<usize>,
                 mouse_down: bool,
                 state: &TileSelection) -> Vec<TileSelectionPoint>;
@@ -29,13 +27,11 @@ pub trait TileBrush: Sync + Send + std::fmt::Debug {
 
     fn mouse_down(&mut self,
             _layer: &mut TileLayer,
-            _layer_size: Size<usize>,
             _mouse_pos: Point<usize>,
             _state: &TileSelection) {}
 
     fn mouse_up(&mut self,
             _layer: &mut TileLayer,
-            _layer_size: Size<usize>,
             _mouse_pos: Point<usize>,
             _state: &TileSelection) {}
     
@@ -52,7 +48,6 @@ impl TileBrush for DefaultBrush {
 
     fn draw(&mut self,
             layer: &mut TileLayer,
-            layer_size: Size<usize>,
             mouse_pos: Point<usize>,
             state: &TileSelection) {
 
@@ -67,9 +62,8 @@ impl TileBrush for DefaultBrush {
             }
 
             let tile = &state.selected_tiles[state.random_index];
-            let index = mouse_pos.y * layer_size.width + mouse_pos.x;
 
-            layer.set_tile(index, tile.tile_id);
+            layer.set_tile(mouse_pos.x, mouse_pos.y, tile.tile_id);
             return;
         }
 
@@ -81,16 +75,13 @@ impl TileBrush for DefaultBrush {
 
                 continue;
             }
-
-            let index = tile_pos.y * layer_size.width + tile_pos.x;
             
-            layer.set_tile(index, tile.tile_id);
+            layer.set_tile(tile_pos.x, tile_pos.y, tile.tile_id);
         }
     }
 
     fn preview(&self, 
                 _layer: &TileLayer,
-                _layer_size: Size<usize>,
                 mouse_pos: Point<usize>,
                 _mouse_down: bool,
                 state: &TileSelection) -> Vec<TileSelectionPoint> {
@@ -144,16 +135,27 @@ impl FillBrush {
         return state.selected_tiles[0].tile_id;
     }
 
-    fn bounds_contain_pt(tile: Option<Point<i32>>,
-                        offset: Vector<i32>,
-                        bounds_maybe: Option<Rectangle<i32>>) -> bool {
+    fn try_add_pt(pt: (usize, usize),
+                    state: &TileSelection,
+                    bounds_maybe: Option<Rectangle<i32>>,
+                    layer: &mut TileLayer,
+                    start_id: u32,
+                    filled_tiles: &mut HashSet<(usize, usize)>) -> bool {
 
-        if let Some(bounds) = bounds_maybe {
-            let tile_pos = tile.unwrap() + offset;
+        if let Some(bounds) = bounds_maybe &&
+            !bounds.contains_pt(Point::new(pt.0 as i32, pt.1 as i32)){
 
-            return bounds.contains_pt(tile_pos);
+            return false;
         }
-        true
+
+        if layer.get_tile(pt.0, pt.1) == start_id && 
+            filled_tiles.insert(pt) {
+
+            layer.set_tile(pt.0, pt.1, Self::get_tile_id(state));
+            return true;
+        }
+
+        return false;
     }
 }
 
@@ -164,7 +166,6 @@ impl TileBrush for FillBrush {
 
     fn draw(&mut self,
             layer: &mut TileLayer,
-            layer_size: Size<usize>,
             mouse_pos: Point<usize>,
             state: &TileSelection) {
 
@@ -180,65 +181,51 @@ impl TileBrush for FillBrush {
             return;
         }
 
-        let start_id = layer.data[mouse_pos.y * layer_size.width + mouse_pos.x];
+        let start_id = layer.get_tile(mouse_pos.x, mouse_pos.y);
 
-        let layer_width_i32 = layer_size.width as i32;
-        let layer_size_i32 = layer_width_i32 * (layer_size.height as i32);
+        let mut filled_tiles: HashSet<(usize, usize)> = HashSet::with_capacity(1);
 
-        let mut filled_tiles: HashSet<i32> = HashSet::with_capacity(1);
-
-        let mouse_index = mouse_pos_i32.y * layer_width_i32 + mouse_pos_i32.x;
-        layer.set_tile(mouse_index as usize, Self::get_tile_id(state));
-        filled_tiles.insert(mouse_index);
+        layer.set_tile(mouse_pos.x, mouse_pos.y, Self::get_tile_id(state));
+        filled_tiles.insert((mouse_pos.x, mouse_pos.y));
 
         loop {
             let mut changed_tile = false;
 
             for tile in filled_tiles.clone() {
-                let tile_point = if bounds_maybe.is_some() {Some(Point::new(tile % layer_width_i32, tile / layer_width_i32))} else {None};
 
-                // top
-                let above_index = tile - layer_width_i32;
-                if above_index >= 0 && 
-                    Self::bounds_contain_pt(tile_point, Vector::new(0, -1), bounds_maybe) &&
-                    layer.data[above_index as usize] == start_id && 
-                    filled_tiles.insert(above_index) {
+                // make sure the point is inside the map,
+                // inside the borders (if they exist),
+                // is the same tile as the start one,
+                // and that we haven't checked it before
+                if tile.1 > 0 {
+                    let above_point = (tile.0, tile.1 - 1);
 
-                    layer.set_tile(above_index as usize, Self::get_tile_id(state));
-                    changed_tile = true;
+                    if Self::try_add_pt(above_point, state, bounds_maybe, layer, start_id, &mut filled_tiles) {
+                        changed_tile = true;
+                    }
                 }
 
-                // bottom
-                let below_index = tile + layer_width_i32;
-                if below_index < layer_size_i32 && 
-                    Self::bounds_contain_pt(tile_point, Vector::new(0, 1), bounds_maybe) &&
-                    layer.data[below_index as usize] == start_id && 
-                    filled_tiles.insert(below_index) {
-
-                    layer.set_tile(below_index as usize, Self::get_tile_id(state));
-                    changed_tile = true;
+                if tile.1 < layer.rows {
+                    let below_point = (tile.0, tile.1 + 1);
+                    
+                    if Self::try_add_pt(below_point, state, bounds_maybe, layer, start_id, &mut filled_tiles) {
+                        changed_tile = true;
+                    }
                 }
 
-                // left
-                if tile % layer_width_i32 != 0 &&
-                    Self::bounds_contain_pt(tile_point, Vector::new(1, 0), bounds_maybe) {
+                if tile.0 > 0 {
+                    let left_point = (tile.0 - 1, tile.1 );
 
-                    let left_index = tile - 1;
-                    if layer.data[left_index as usize] == start_id && filled_tiles.insert(left_index) {
-
-                        layer.set_tile(left_index as usize, Self::get_tile_id(state));
+                    if Self::try_add_pt(left_point, state, bounds_maybe, layer, start_id, &mut filled_tiles) {
                         changed_tile = true;
                     }
                 }
 
                 // right
-                if tile % layer_width_i32 != layer_width_i32 - 1 &&
-                    Self::bounds_contain_pt(tile_point, Vector::new(1, 0), bounds_maybe) {
+                if tile.0 < layer.cols {
+                    let right_point = (tile.0 + 1, tile.1);
 
-                    let right_index = tile + 1;
-                    if layer.data[right_index as usize] == start_id && filled_tiles.insert(right_index) {
-
-                        layer.set_tile(right_index as usize, Self::get_tile_id(state));
+                    if Self::try_add_pt(right_point, state, bounds_maybe, layer, start_id, &mut filled_tiles) {
                         changed_tile = true;
                     }
                 }
@@ -252,7 +239,6 @@ impl TileBrush for FillBrush {
 
     fn preview(&self, 
                 _layer: &TileLayer,
-                _layer_size: Size<usize>,
                 _mouse_pos: Point<usize>,
                 _mouse_down: bool,
                 _state: &TileSelection) -> Vec<TileSelectionPoint> {

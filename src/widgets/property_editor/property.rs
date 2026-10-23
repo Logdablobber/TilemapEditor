@@ -1,6 +1,8 @@
-use std::fmt::Debug;
+use std::{fmt::Debug, sync::Arc};
 
-use crate::Message;
+use iced::widget::image::Handle;
+
+use crate::{Message, utils::id::ID};
 
 #[derive(Debug, Clone)]
 pub enum PropertyType {
@@ -10,6 +12,9 @@ pub enum PropertyType {
 	Float(String),
 	Uint(String),
 	String(String),
+	Point(String, String),
+	Size(String, String),
+	Image(Arc<Handle>)
 }
 
 unsafe impl Send for PropertyType {}
@@ -24,14 +29,14 @@ unsafe impl Send for Property {}
 unsafe impl Sync for Property {}
 
 impl Property {
-	pub fn new(parent_id: u32, name: &str, value: PropertyType, on_modified: Option<Box<dyn Fn(u32, Property) -> Message + 'static>>) -> Self {
+	pub fn new(parent_id: ID, name: &str, value: PropertyType, on_modified: Option<Box<dyn Fn(ID, Property) -> Message + 'static>>) -> Self {
 
 		let function = Self::get_on_modified(parent_id, name.to_string(), on_modified);
 
 		Self { name: name.to_string(), value: value, on_modified: function }
 	}
 
-	fn get_on_modified(parent_id: u32, name: String, on_modified: Option<Box<dyn Fn(u32, Property) -> Message + 'static>>) -> Option<Box<dyn Fn(PropertyType) -> Message + 'static>> {
+	fn get_on_modified(parent_id: ID, name: String, on_modified: Option<Box<dyn Fn(ID, Property) -> Message + 'static>>) -> Option<Box<dyn Fn(PropertyType) -> Message + 'static>> {
 		if let Some(modified) = on_modified {
 			return Some(Box::new(move |new_value: PropertyType| {
 				modified(parent_id, Property { name: name.clone(), value: new_value, on_modified: None })

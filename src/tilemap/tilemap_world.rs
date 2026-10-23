@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Point, Rectangle, Size};
 
-use crate::{tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id, widgets::tilemap_canvas::TilemapCanvas};
+use crate::{tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
 
 // TODO: Get rid of serializable classes?
 #[derive(Debug, Default, Clone)]
@@ -14,18 +14,16 @@ pub struct TilemapWorld {
 
 impl TilemapWorld {
 
-	pub fn new(rows: usize, cols: usize, tile_width: usize, tile_height: usize) -> Self {
+	pub fn new(width: usize, height: usize) -> Self {
 
 		let tilemap = Tilemap {
 			name: "0".to_string(),
-			id: id::bump_id(),
+			id: id::unique(),
 			layers: vec![],
 			x: 0,
 			y: 0,
-			cols: rows,
-			rows: cols,
-			tile_width: tile_width,
-			tile_height: tile_height,
+			width: width,
+			height: height,
 			properties: vec![]
 		};
 
@@ -46,8 +44,8 @@ impl TilemapWorld {
 
 		for tilemap in &self.tilemaps {
 			// TODO: make this autodetect tile size
-			let right = (tilemap.x + tilemap.cols as i32) * 16;
-			let bottom = (tilemap.y + tilemap.rows as i32) * 16;
+			let right = tilemap.x + tilemap.width as i32;
+			let bottom = tilemap.y + tilemap.height as i32;
 
 			if tilemap.x < world_left {
 				world_left = tilemap.x;
@@ -70,15 +68,15 @@ impl TilemapWorld {
 	}
 
 	// TODO: Make this faster?
-	pub fn get_map(&self, id: u32) -> Option<&Tilemap> {
+	pub fn get_map(&self, id: ID) -> Option<&Tilemap> {
 		self.tilemaps.iter().find(|x| x.id == id)
 	}
 
-	pub fn get_map_mut(&mut self, id: u32) -> Option<&mut Tilemap> {
+	pub fn get_map_mut(&mut self, id: ID) -> Option<&mut Tilemap> {
 		self.tilemaps.iter_mut().find(|x| x.id == id)
 	}
 
-	pub fn set_tile(&mut self, map_id: u32, layer_id: u32, x: usize, y: usize, tile_id: u32) {
+	pub fn set_tile(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, tile_id: u32) {
 	
 		let map = self.get_map_mut(map_id);
 
@@ -87,7 +85,6 @@ impl TilemapWorld {
 		}
 
 		let map = map.unwrap();
-		let width = map.cols;
 
 		let layer = map.get_layer_mut(layer_id);
 		
@@ -99,11 +96,11 @@ impl TilemapWorld {
 
 		if let TilemapLayer::TileLayer(tile_layer) = layer {
 		
-			tile_layer.set_tile(y * width + x, tile_id);
+			tile_layer.set_tile(x, y, tile_id);
 		}
 	}
 
-	pub fn set_tiles(&mut self, map_id: u32, layer_id: u32, x: usize, y: usize, tiles: &TileSelection) {
+	pub fn set_tiles(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, tiles: &TileSelection) {
 	
 		let map = self.get_map_mut(map_id);
 
@@ -112,8 +109,6 @@ impl TilemapWorld {
 		}
 
 		let map = map.unwrap();
-		let width = map.cols;
-		let height = map.rows;
 
 		let layer = map.get_layer_mut(layer_id);
 		
@@ -128,20 +123,18 @@ impl TilemapWorld {
 				let x1 = tile.x + x;
 				let y1 = tile.y + y;
 
-				if x1 >= width || y1 >= height {
+				if x1 >= tile_layer.cols || y1 >= tile_layer.rows {
 					continue;
 				}
 
 				if !TilemapCanvas::is_in_selection(x1, y1, tiles) { continue; }
-
-				let index = y1 * width + x1;
 				
-				tile_layer.set_tile(index, tile.tile_id);
+				tile_layer.set_tile(x1, y1, tile.tile_id);
 			}
 		}
 	}
 
-	pub fn clear_tiles(&mut self, map_id: u32, layer_id: u32, x: usize, y: usize, width: usize, height: usize) {
+	pub fn clear_tiles(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, width: usize, height: usize) {
 		let map = self.get_map_mut(map_id);
 
 		if map.is_none() {
@@ -149,7 +142,6 @@ impl TilemapWorld {
 		}
 
 		let map = map.unwrap();
-		let cols = map.cols;
 
 		let layer = map.get_layer_mut(layer_id);
 		
@@ -162,9 +154,7 @@ impl TilemapWorld {
 		if let TilemapLayer::TileLayer(tile_layer) = layer {
 			for y1 in y..(y + height) {
 				for x1 in x..(x + width) {
-					let index = y1 * cols + x1;
-
-					tile_layer.set_tile(index, 0);
+					tile_layer.set_tile(x1, y1, 0);
 				}
 			}
 		}
@@ -178,7 +168,7 @@ impl TilemapWorld {
 		}
 	}
 
-	pub fn get_map_rects(&self, ignore: Option<u32>) -> Vec<Rectangle> {
+	pub fn get_map_rects(&self, ignore: Option<ID>) -> Vec<Rectangle> {
 		self.tilemaps.iter().filter_map(|map| {
 			if ignore.is_some_and(|id| map.id == id) {
 				return None;
@@ -193,8 +183,8 @@ impl TilemapWorld {
 	}
 
 	pub fn get_tiles(&mut self,
-					map_id: u32,
-					layer_id: u32,
+					map_id: ID,
+					layer_id: ID,
 					x: usize,
 					y: usize,
 					width: usize,

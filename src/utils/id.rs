@@ -1,13 +1,7 @@
-static mut CURRENT_ID: u32 = 0;
+use uuid::Uuid;
 
-pub fn bump_id() -> u32 {
-	unsafe {
-		if CURRENT_ID == u32::MAX {
-			panic!("Ran out of IDs...");
-		}
+pub type ID = Uuid;
 
-		let id = CURRENT_ID;
-		CURRENT_ID += 1;
-		return id;
-	}
+pub fn unique() -> ID {
+	Uuid::new_v4()
 }

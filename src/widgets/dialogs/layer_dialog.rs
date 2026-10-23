@@ -46,7 +46,7 @@ impl Dialog for LayerDialog {
 				LayerDialogEvent::NewItem => {
 					let new_item = LayerDefinition {
 											name: "test".to_string(),
-											id: id::bump_id(),
+											id: id::unique(),
 											layer_type: LayerType::TileLayer
 										};
 

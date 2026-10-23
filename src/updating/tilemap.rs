@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::max, f32::consts::PI, rc::Rc};
 
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, tilemap::tilemap_layer::Layer as _, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
+use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, tilemap::tilemap_layer::Layer as _, utils::id::ID, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -11,7 +11,7 @@ pub enum TilemapEvent {
 
 	ClearTiles(usize, usize, usize, usize),
 
-	SetActiveLayer(u32),
+	SetActiveLayer(ID),
 	SetActiveLayerEnabled(bool),
 
 	ResetDragSelection,
@@ -23,7 +23,7 @@ pub enum TilemapEvent {
 	SetBrush(Rc<RefCell<Box<dyn TileBrush>>>),
 	ToggleBrushSelector,
 
-	UpdateProperty(u32, Property)
+	UpdateProperty(ID, Property)
 }
 
 unsafe impl Send for TilemapEvent {}

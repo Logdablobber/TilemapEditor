@@ -68,7 +68,6 @@ impl Editor {
 												}
 
 												let map = map.unwrap();
-												let map_width = map.cols;
 
 												let layer = map.get_layer_mut(layer_id);
 
@@ -77,10 +76,8 @@ impl Editor {
 													
 													for y in start_y..(start_y + height) {
 														for x in start_x..(start_x + width) {
-														
-															let index = y * map_width + x;
 
-															layer.set_tile(index, 0);
+															layer.set_tile(x, y, 0);
 														}
 													}
 												}

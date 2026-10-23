@@ -1,4 +1,6 @@
-use iced::{Length, alignment::Horizontal, widget::{Space, checkbox, column, container, row, rule, text, text_input}};
+use std::rc::Rc;
+
+use iced::{Length, alignment::Horizontal, widget::{Space, checkbox, column, container, image, row, rule, text, text_input}};
 
 use crate::{Message, utils::funcs::{is_float, is_int, is_uint}, widgets::property_editor::property::{Property, PropertyGroup, PropertyType}};
 
@@ -90,6 +92,65 @@ fn get_property_input(mut property: Property) -> iced::Element<'static, Message,
 
 			text_input("Enter value...", value.as_str()).on_input_maybe(function).into()
 		},
+		PropertyType::Point(ref value1, ref value2 ) => {
+			let function = property.on_modified.map(|function| {
+				Rc::new(move |new_value1: String, new_value2: String| {
+					if is_uint(&new_value1) && is_uint(&new_value2) {
+						return function(PropertyType::Point(new_value1, new_value2));
+					}
+					Message::None
+				})
+			});
+
+			row![
+				text_input("...", value1.as_str()).on_input_maybe(function.clone().map(|func| {
+					let old_value = value2.clone();
+
+					move |new_value| {
+						func(new_value, old_value.clone())
+					}
+				})).width(Length::FillPortion(1)),
+				text!(" , ").width(Length::Shrink),
+				text_input("...", value2.as_str()).on_input_maybe(function.clone().map(|func| {
+					let old_value = value1.clone();
+
+					move |new_value| {
+						func(new_value, old_value.clone())
+					}
+				})).width(Length::FillPortion(1)),
+			].into()
+		},
+		PropertyType::Size(ref value1, ref value2) => {
+			let function = property.on_modified.map(|function| {
+				Rc::new(move |new_value1: String, new_value2: String| {
+					if is_uint(&new_value1) && is_uint(&new_value2) {
+						return function(PropertyType::Point(new_value1, new_value2));
+					}
+					Message::None
+				})
+			});
+
+			row![
+				text_input("...", value1.as_str()).on_input_maybe(function.clone().map(|func| {
+					let old_value = value2.clone();
+
+					move |new_value| {
+						func(new_value, old_value.clone())
+					}
+				})).width(Length::FillPortion(1)),
+				text!(" x ").width(Length::Shrink),
+				text_input("...", value2.as_str()).on_input_maybe(function.clone().map(|func| {
+					let old_value = value1.clone();
+
+					move |new_value| {
+						func(new_value, old_value.clone())
+					}
+				})).width(Length::FillPortion(1)),
+			].into()
+		},
+		PropertyType::Image(ref value) => {
+			image(value.as_ref()).width(Length::Fill).into()
+		}
 		PropertyType::None => {
 			text("No value").into()
 		},

@@ -2,7 +2,7 @@ use std::{fmt::Display, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogsEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogsEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id::{self, ID}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub enum LayerType {
@@ -25,7 +25,7 @@ impl LayerType {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct LayerDefinition {
 	pub name: String,
-	pub id: u32,
+	pub id: ID,
 	pub layer_type: LayerType
 }
 
@@ -33,7 +33,7 @@ impl LayerDefinition {
 	pub fn new(name: String, layer_type: LayerType) -> Self {
 		Self {
 			name: name,
-			id: id::bump_id(),
+			id: id::unique(),
 			layer_type: layer_type,
 		}
 	}
@@ -88,24 +88,20 @@ impl HasProperties for LayerDefinition {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct LayerDefinitionCollection {
 	layers: Vec<LayerDefinition>,
-	current_id: u32,
 }
 
 impl LayerDefinitionCollection {
 	pub fn new() -> Self {
 		Self {
 			layers: vec![],
-			current_id: 0
 		}
 	}
 
 	pub fn add_layer(&mut self, name: String, layer_type: LayerType) {
-		self.layers.push(LayerDefinition { name, id: self.current_id, layer_type });
-
-		self.current_id += 1;
+		self.layers.push(LayerDefinition { name, id: id::unique(), layer_type });
 	}
 
-	pub fn get_layer_name(&self, id: u32) -> Option<&String> {
+	pub fn get_layer_name(&self, id: ID) -> Option<&String> {
 		self.layers.iter().find_map(|layer| {
 			if layer.id == id {
 				return Some(&layer.name);

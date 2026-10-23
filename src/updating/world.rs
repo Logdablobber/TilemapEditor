@@ -1,6 +1,6 @@
-use iced::{Point, Rectangle, Size, Task, };
+use iced::{Point, Rectangle, Size, Task, advanced::widget::operate, widget::Id, };
 
-use crate::{Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{state::StateEvent::{self}, tilemap::TilemapEvent, tileset::TilesetEvent}, utils::{extensions::rectangle::overlaps, globals, id}, widgets::tilemap_canvas::ResizeDrag};
+use crate::{Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{state::StateEvent::{self}, tilemap::TilemapEvent, tileset::TilesetEvent}, utils::{extensions::rectangle::overlaps, globals, id::{self, ID}}, widgets::{operations::tilemap_operations, tilemap_canvas::ResizeDrag}};
 
 #[derive(Debug, Clone)]
 pub enum WorldEvent {
@@ -16,7 +16,7 @@ pub enum WorldEvent {
 	AddTilemap,
 	AddTilemapAt(i32, i32),
 
-	SelectMap(u32),
+	SelectMap(ID),
 	UpdateMap(ResizeDrag, Point, Size),
 }
 
@@ -47,9 +47,7 @@ impl Editor {
 				}
 			},
 			WorldEvent::AddTilemap => {
-				// TODO: Update this
-
-				return self.update(Message::World(WorldEvent::AddTilemapAt(0, 0)));
+				return operate(tilemap_operations::set_place_map(Id::new("tilemap canvas"), true)).map(|_| Message::None);
 			},
 			WorldEvent::AddTilemapAt(x, y) => {
 				let map_id;
@@ -67,14 +65,12 @@ impl Editor {
 
 					let mut new_map = Tilemap {
 						name: "New Map".to_string(),
-						id: id::bump_id(),
+						id: id::unique(),
 						layers: vec![],
 						x: x,
 						y: y,
-						cols: globals::DEFAULT_MAP_COLS,
-						rows: globals::DEFAULT_MAP_ROWS,
-						tile_width: globals::DEFAULT_TILE_WIDTH,
-						tile_height: globals::DEFAULT_TILE_HEIGHT,
+						width: globals::DEFAULT_MAP_WIDTH,
+						height: globals::DEFAULT_MAP_HEIGHT,
 						properties: vec![],
 					};
 
@@ -85,6 +81,7 @@ impl Editor {
 					world.add_map(new_map);
 				}
 				let task = self.update(Message::State(StateEvent::SaveState));
+				let task = task.chain(operate(tilemap_operations::set_place_map(Id::new("tilemap canvas"), false)).map(|_| Message::None));
 
 				return task.chain(self.update(Message::World(WorldEvent::SelectMap(map_id))));
 			},

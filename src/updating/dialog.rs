@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use iced::Task ;
 
-use crate::{Editor, Message, log, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{CloseDialogs, OpenLayerDialog, OpenTilesetDialog, UpdateDialog}, widgets::{dialogs::{layer_dialog::LayerDialog, tileset_dialog::TilesetDialog}, property_editor::property::Property}};
+use crate::{Editor, Message, log, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{CloseDialogs, OpenLayerDialog, OpenTilesetDialog, UpdateDialog}, utils::id::ID, widgets::{dialogs::{layer_dialog::LayerDialog, tileset_dialog::TilesetDialog}, property_editor::property::Property}};
 
 #[derive(Debug, Clone)]
 pub enum DialogsEvent {
@@ -27,7 +27,7 @@ pub enum TypedDialogEvent<T>
 	Save,
 	Saved(Vec<usize>),
 
-	UpdateProperty(u32, Property)
+	UpdateProperty(ID, Property)
 }
 
 impl<T: std::any::Any + std::fmt::Debug + Send + Sync> DialogEvent for TypedDialogEvent<T> {}

@@ -48,12 +48,12 @@ pub fn set_brush(target: Id, brush: Box<dyn TileBrush>) -> impl Operation<()> + 
 	}
 }
 
-pub fn successful_paste(target: Id) -> impl Operation<()> + Send {
-	struct SuccessfulPaste {
+pub fn start_dragging(target: Id) -> impl Operation<()> + Send {
+	struct StartDragging {
 		target: Id,
 	}
 
-	impl Operation<()> for SuccessfulPaste {
+	impl Operation<()> for StartDragging {
 		fn custom(
 			&mut self,
 			id: Option<&Id>,
@@ -63,8 +63,7 @@ pub fn successful_paste(target: Id) -> impl Operation<()> + Send {
 		{
 			if let Some(id) = id && *id == self.target {
 				if let Some(tilemap) = state.downcast_mut::<TilemapState>() {
-					tilemap.dragging_selection = true;
-					tilemap.just_pasted = true;
+					tilemap.start_dragging();
 				}
 			}
 		}
@@ -78,8 +77,45 @@ pub fn successful_paste(target: Id) -> impl Operation<()> + Send {
 		}
 	}
 
-	SuccessfulPaste {
+	StartDragging {
 		target: target,
+	}
+
+}
+
+pub fn set_place_map(target: Id, value: bool) -> impl Operation<()> + Send {
+	struct PlaceMap {
+		target: Id,
+		value: bool
+	}
+
+	impl Operation<()> for PlaceMap {
+		fn custom(
+			&mut self,
+			id: Option<&Id>,
+			_bounds: iced::Rectangle,
+			state: &mut dyn std::any::Any,
+		)
+		{
+			if let Some(id) = id && *id == self.target {
+				if let Some(tilemap) = state.downcast_mut::<TilemapState>() {
+					tilemap.set_placing_map(self.value);
+				}
+			}
+		}
+
+		fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+			operate(self);
+		}
+
+		fn finish(&self) -> Outcome<()> {
+			Outcome::None
+		}
+	}
+
+	PlaceMap {
+		target: target,
+		value: value
 	}
 
 }

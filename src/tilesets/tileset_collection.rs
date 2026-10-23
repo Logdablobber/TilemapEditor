@@ -1,6 +1,6 @@
 use iced::{Color, Rectangle, Task, Vector, widget::canvas::Frame};
 
-use crate::{Message, log, log_err, tilesets::tileset::{Tileset, TilesetData}, utils::extensions::vec::reorder};
+use crate::{Message, log, log_err, tilesets::tileset::{Tileset, TilesetData}, utils::{extensions::vec::reorder, id::ID}};
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetCollection {
@@ -58,12 +58,12 @@ impl TilesetCollection {
 		return None;
 	}
 
-	pub fn get_tileset_by_id(&self, id: u32) -> Option<&Tileset> {
+	pub fn get_tileset_by_id(&self, id: ID) -> Option<&Tileset> {
 	
 		self.tilesets.iter().find(|x| x.id == id)
 	}
 
-	pub fn get_tileset_name_by_id(&self, id: u32) -> Option<String> {
+	pub fn get_tileset_name_by_id(&self, id: ID) -> Option<String> {
 		self.tilesets.iter().find(|x| x.id == id).map(|x| x.text.clone().into_string())
 	}	
 
