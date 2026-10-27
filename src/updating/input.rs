@@ -1,6 +1,6 @@
 use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, load, tilemap::tilemap_layer::TilemapLayer, updating::state::StateEvent};
+use crate::{Editor, Message, TilesetEvent, log_err, serialization::tilemap_serializer, tilemap::tilemap_layer::TilemapLayer, updating::state::StateEvent};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -21,12 +21,19 @@ impl Editor {
 							keyboard::Key::Character(c) => {
 								match c.as_str() {
 									"p" if self.current_dialog.is_none() => {
-										if	let Some(world) = load() {
+										if let Some(world) = tilemap_serializer::load() {
 											let msg = self.load_world(world.0);
 
 											return world.1.chain(self.update(msg));
 										}
 									},
+									"s" if self.current_dialog.is_none() => {
+										let res = tilemap_serializer::save(&self.world.borrow());
+
+										if res.is_err() {
+											log_err!("{:?}", res);
+										}
+									}
 									"l" if self.current_dialog.is_none() => {
 										return self.update(Message::Tileset(TilesetEvent::ToggleSidebar));
 									},

@@ -1,6 +1,8 @@
 use std::collections::VecDeque;
 
-use crate::{log, log_err, states::map_state::MapState, tilemap::tilemap_world::TilemapWorld};
+use iced::Task;
+
+use crate::{Message, log, log_err, states::map_state::MapState, tilemap::tilemap_world::TilemapWorld};
 
 pub struct StateManager {
 	states: VecDeque<MapState>,
@@ -38,31 +40,33 @@ impl StateManager {
 		log!("Saved State!");
 	}
 
-	pub fn revert_state(&mut self, world: &mut TilemapWorld) {
+	pub fn revert_state(&mut self, world: &mut TilemapWorld) -> Task<Message> {
 		if self.states.len() < 2 {
 			log_err!("Tried to revert state but there was no state to revert");
-			return;
+			return Task::none();
 		}
 
 		self.redo_cache.push_front(self.states.pop_back().unwrap());
 
-		self.states.back().unwrap().load(world);
+		let task = self.states.back().unwrap().load(world);
 
 		self.update_undo();
 		self.redo_enabled = true;
 
 		log!("Reverted State!");
+
+		task
 	}
 
-	pub fn redo_state(&mut self, world: &mut TilemapWorld) {
+	pub fn redo_state(&mut self, world: &mut TilemapWorld) -> Task<Message> {
 		if self.redo_cache.is_empty() {
 			log_err!("Tried to revert state but there was no state to redo");
-			return;
+			return Task::none();
 		}
 
 		let state = self.redo_cache.pop_front().unwrap();
 
-		state.load(world);
+		let task = state.load(world);
 
 		self.states.push_back(state);
 
@@ -72,6 +76,8 @@ impl StateManager {
 		self.undo_enabled = true;
 
 		log!("State redo completed!");	
+
+		task
 	}
 
 	fn check_capacity(&mut self) {

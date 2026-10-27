@@ -1,68 +1,56 @@
-use std::{fs::File, io::Read};
+use std::{fs::File, io::{Read, Write as _}, path::Path};
 
-use crate::serialization::serializable_world::SerializableWorld;
+use iced::Task;
+use rfd::FileDialog;
 
-pub struct TilemapSerializer {}
+use crate::{Message, tilemap::tilemap_world::TilemapWorld};
 
-impl TilemapSerializer {
-	/*pub fn serialize(main_window: MainWindow) -> Result<String, serde_json::Error> {
-		let layers = main_window.get_layers();
+pub fn load() -> Option<(TilemapWorld, Task<Message>)> {
 
-		let mut s_layers: Vec<SerializableLayer> = vec![];
+	let file = FileDialog::new()
+											.add_filter("Tilemap", &["etm"])
+											.pick_file();
 
-		for i in 0..layers.row_count() {
-			let tile_layer = layers.row_data(i).unwrap();
+	if let Some(load_file) = file {
+		let world = deserialize(load_file.as_path()).unwrap();
 
-			let s_layer = SerializableTileLayer {
-				name: tile_layer.name.to_string(),
-				id: tile_layer.id,
-				width: tile_layer.width,
-				height: tile_layer.height,
-				data: tile_layer.data.iter().collect()
-			};
+		let tasks = world.tilesets.init_all();
 
-			s_layers.push(SerializableLayer::SerializableTileLayer(s_layer));
-		}
-
-		let tilesets = main_window.get_tilesets();
-
-		let mut s_tilesets: Vec<SerializableTileset> = vec![];
-
-		for tileset in tilesets.tilesets.iter() {
-			let s_tileset = SerializableTileset {
-				path: tileset.SourceFile.to_string(),
-				first_guid: tileset.FirstGUID,
-				tile_width: tileset.TileWidth,
-				tile_height: tileset.TileHeight,
-			};
-
-			s_tilesets.push(s_tileset);
-		}
-
-		let s_tilemap = SerializableTilemap {
-			name: "test".to_string(),
-			layers: s_layers,
-			x: 0,
-			y: 0,
-		};
-
-		let s_world = SerializableWorld {
-			tilesets: s_tilesets,
-			tilemaps: vec![s_tilemap],
-		};
-
-		return serde_json::to_string_pretty(&s_world);
-	}*/
-
-	pub fn deserialize(path: &str) -> Result<SerializableWorld, std::io::Error> {
-		let mut file = File::open(path)?;
-
-		let mut buf: String = String::default();
-
-		let _ = file.read_to_string(&mut buf)?;
-
-		let world: SerializableWorld = serde_json::from_str(&buf.into_boxed_str()).unwrap();
-
-		return Ok(world);
+		return Some((world, tasks));
 	}
+
+	return None;
+}
+
+pub fn save(world: &TilemapWorld) -> Result<(), Box<dyn std::error::Error>> {
+	let file = FileDialog::new()
+								.add_filter("Tilemap", &["etm"])
+								.save_file();
+
+	if let Some(save_file) = file {
+		serialize(world, &save_file)?;
+	}
+
+	Ok(())
+}
+
+pub fn serialize(world: &TilemapWorld, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+
+	let serialized = serde_json::to_string_pretty(world)?;
+
+	let mut file = File::create(path)?;
+	file.write_all(&serialized.into_bytes())?;
+	Ok(())
+}
+
+pub fn deserialize(path: &Path) -> Result<TilemapWorld, Box<dyn std::error::Error>> {
+
+	let mut file = File::open(path)?;
+
+	let mut buf = Default::default();
+
+	file.read_to_string(&mut buf)?;
+	let world = serde_json::from_str(&buf)?;
+
+	Ok(world)
 }

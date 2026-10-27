@@ -5,10 +5,11 @@ use serde::{Deserialize, Serialize};
 use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogsEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id::{self, ID}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub enum LayerType {
-	None,
 	#[default]
-	TileLayer,
+	None,
+	TileLayer(TileLayerDefinition),
 	ObjectLayer
 }
 
@@ -16,7 +17,7 @@ impl LayerType {
 	pub fn is_same(&self, other: &TilemapLayer) -> bool {
 		match self {
 			LayerType::None => false,
-			LayerType::TileLayer => other.is_tile_layer(),
+			LayerType::TileLayer(_) => other.is_tile_layer(),
 			LayerType::ObjectLayer => todo!()
 		}
 	}
@@ -26,6 +27,7 @@ impl LayerType {
 pub struct LayerDefinition {
 	pub name: String,
 	pub id: ID,
+	#[serde(flatten)]
 	pub layer_type: LayerType
 }
 
@@ -114,6 +116,15 @@ impl LayerDefinitionCollection {
 		&self.layers[index]
 	}
 
+	pub fn get_layer_by_id(&self, id: ID) -> Option<&LayerDefinition> {
+		self.layers.iter().find_map(|layer| {
+			if layer.id == id {
+				return Some(layer);
+			}
+			None
+		})
+	}
+
 	pub fn get_layer_names(&self) -> Vec<String> {
 		self.layers.iter().map(|layer| layer.name.clone()).collect()
 	}
@@ -133,4 +144,10 @@ impl LayerDefinitionCollection {
 	pub fn count(&self) -> usize {
 		self.layers.len()
 	}
+}
+
+#[derive(Serialize, Debug, Default, Deserialize, Clone, Copy)]
+pub struct TileLayerDefinition {
+	pub tile_width: usize,
+	pub tile_height: usize,
 }

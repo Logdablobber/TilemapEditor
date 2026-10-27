@@ -1,10 +1,11 @@
 use std::{cell::RefCell, rc::Rc};
 
 use iced::{Point, Rectangle, Size};
+use serde::{Deserialize, Serialize};
 
-use crate::{Message, tile_selection::TileSelectionPoint, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{Layer as _, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::{extensions::vec::find_pop, globals, id::ID}, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
+use crate::{Message, tile_selection::TileSelectionPoint, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{Layer as _, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::{extensions::vec::find_pop, id::ID}, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Tilemap {
 	pub name: String,
 	pub id: ID,
@@ -60,9 +61,9 @@ impl Tilemap {
 			else {
 				new_layers.push(match layer_def.layer_type {
 					LayerType::None => panic!("Added non-existent layer"),
-					LayerType::TileLayer => {
-						let cols = (self.width as f32 / globals::DEFAULT_TILE_WIDTH as f32).ceil() as usize;
-						let rows = (self.height as f32 / globals::DEFAULT_TILE_HEIGHT as f32).ceil() as usize;
+					LayerType::TileLayer(tile_layer) => {
+						let cols = (self.width as f32 / tile_layer.tile_width as f32).ceil() as usize;
+						let rows = (self.height as f32 / tile_layer.tile_height as f32).ceil() as usize;
 
 						TilemapLayer::TileLayer(TileLayer {
 							layer_defs: layer_defs.clone(),
@@ -71,8 +72,6 @@ impl Tilemap {
 							visible: true,
 							cols: cols,
 							rows: rows,
-							tile_width: globals::DEFAULT_TILE_WIDTH,
-							tile_height: globals::DEFAULT_TILE_HEIGHT,
 							data: vec![0; cols * rows]
 					})},
 					LayerType::ObjectLayer => todo!(),
@@ -146,7 +145,7 @@ impl HasProperties for Tilemap {
 					Property::new(
 						self.id,
 						"Id",
-						PropertyType::Uint(self.id.to_string()),
+						PropertyType::String(self.id.to_string()),
 						None
 					),
 					Property::new(
@@ -174,9 +173,6 @@ impl HasProperties for Tilemap {
 		match value.name.as_str() {
 			"Name" if let PropertyType::String(name) = &value.value => {
 				self.name = name.clone();
-			},
-			"Id" if let PropertyType::Uint(id) = &value.value => {
-				self.id = id.parse().unwrap_or(self.id);
 			},
 			"Position" if let PropertyType::Point(x, y) = &value.value => {
 				self.x = x.parse().unwrap_or_default();

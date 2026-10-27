@@ -4,7 +4,7 @@ use iced::{Color, Point, Rectangle, Size, Task, Vector, widget::{canvas::{Frame,
 use image::Pixel;
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, log_err, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, id::ID, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, tilesets::tile_animation::TileAnimation, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, id::ID, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TilesetData {
@@ -12,7 +12,9 @@ pub struct TilesetData {
 	pub id: ID,
 	pub source_file: String,
 	pub tile_height: u32,
-	pub tile_width: u32
+	pub tile_width: u32,
+	pub first_guid: usize, // just for serialization
+	pub animations: Vec<TileAnimation>
 }
 
 impl TilesetData {
@@ -35,7 +37,7 @@ impl HasProperties for TilesetData {
 					Property::new(
 						self.id.clone(),
 						"Id",
-						PropertyType::Uint(self.id.to_string()),
+						PropertyType::String(self.id.to_string()),
 						None),
 					Property::new(
 						self.id.clone(),
@@ -111,7 +113,8 @@ pub struct Tileset {
 	tile_average_colors: Vec<Option<Color>>,
 	pub tile_height: u32,
 	pub tile_width: u32,
-	pub first_guid: usize
+	pub first_guid: usize,
+	pub animations: Vec<TileAnimation>
 }
 
 impl Tileset {
@@ -196,7 +199,8 @@ impl Tileset {
 			tile_average_colors: tile_average_colors,
 			tile_height: data.tile_height,
 			tile_width: data.tile_width,
-			first_guid: 1 // this will get set in TileSetCollection
+			first_guid: 1, // this will get set in TileSetCollection
+			animations: data.animations
 		}
 	}
 
@@ -280,7 +284,9 @@ impl From<&Tileset> for TilesetData {
 			id: value.id,
 			source_file: value.image.source_file.clone().into_string(),
 			tile_height: value.tile_height,
-			tile_width: value.tile_width
+			tile_width: value.tile_width,
+			first_guid: value.first_guid,
+			animations: value.animations.clone()
 		}
 	}
 }
@@ -288,5 +294,34 @@ impl From<&Tileset> for TilesetData {
 impl From<&TilesetData> for Tileset {
 	fn from(value: &TilesetData) -> Self {
 		Self::new(value.clone()).expect(format!("Failed to load tileset with source file {}", value.source_file).as_str())
+	}
+}
+
+impl From<TilesetData> for Tileset {
+	fn from(value: TilesetData) -> Self {
+		let source = value.source_file.clone();
+
+		Self::new(value).expect(format!("Failed to load tileset with source file {}", source).as_str())
+	}
+}
+
+impl Serialize for Tileset {
+	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+	where
+		S: serde::Serializer {
+		let data = TilesetData::from(self);
+
+		data.serialize(serializer)
+	}
+}
+
+impl<'de> Deserialize<'de> for Tileset {
+	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+	where
+		D: serde::Deserializer<'de>
+	{
+		let data = TilesetData::deserialize(deserializer);
+
+		data.map(|tileset_data| tileset_data.into())
 	}
 }

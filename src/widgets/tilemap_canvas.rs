@@ -1,8 +1,8 @@
 use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
-use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::{geometry::{Renderer as _, frame::Backend as _}, text::cosmic_text::skrifa::raw::tables::head}, layout, widget}, keyboard::key::Named, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke, path::lyon_path::geom::euclid::num::Ceil}}};
+use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, keyboard::key::Named, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke}}};
 
-use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, log, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent::{self, AddTilemapAt}}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _, vector::as_point}, globals, id::ID}} ;
+use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent::{self, AddTilemapAt}}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _, vector::as_point}, globals, id::ID}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
@@ -124,9 +124,12 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 						let gridline_stroke = Stroke::default().with_color((self.style.layer_gridline_color)(theme)).with_width(self.style.layer_gridline_width);
 
+						let tile_width = layer.get_tile_width();
+						let tile_height = layer.get_tile_height();
+
 						// vertical gridlines
 						for x in 0..=layer.cols {
-							let x1 = x as f32 * layer.tile_width as f32;
+							let x1 = x as f32 * tile_width as f32;
 
 							let line = Path::line(Point::new(x1, 0.0), 
 														Point::new(x1, map_size.height));
@@ -136,7 +139,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 						// horizontal gridlines
 						for y in 0..=layer.rows {
-							let y1 = y as f32 * layer.rows as f32;
+							let y1 = y as f32 * tile_height as f32;
 
 							let line = Path::line(Point::new(0.0, y1), 
 														Point::new(map_size.width, y1));
@@ -170,6 +173,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						let Some(selected_layer_id) = self.map_selection.selected_layer &&
 						let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
 
+						let tile_width = layer.get_tile_width();
+						let tile_height = layer.get_tile_height();
+
 						// temp selection rect
 						if self.tile_selection.selection_enabled &&
 							!state.dragging_selection &&
@@ -188,11 +194,11 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 								let size_x = min((mouse_x.abs_diff(pressed_x) + 1) as usize, layer.cols - start_x);
 								let size_y = min((mouse_y.abs_diff(pressed_y) + 1) as usize, layer.rows - start_y);
 
-								println!("{:?}, {:?}", Point::new((start_x * layer.tile_width) as f32, (start_y * layer.tile_height) as f32), 
-														Size::new((size_x * layer.tile_width) as f32, (size_y * layer.tile_height) as f32));
+								println!("{:?}, {:?}", Point::new((start_x * tile_width) as f32, (start_y * tile_height) as f32), 
+														Size::new((size_x * tile_width) as f32, (size_y * tile_height) as f32));
 
-								frame.stroke_rectangle(Point::new((start_x * layer.tile_width) as f32, (start_y * layer.tile_height) as f32), 
-														Size::new((size_x * layer.tile_width) as f32, (size_y * layer.tile_height) as f32), 
+								frame.stroke_rectangle(Point::new((start_x * tile_width) as f32, (start_y * tile_height) as f32), 
+														Size::new((size_x * tile_width) as f32, (size_y * tile_height) as f32), 
 														Stroke::default().with_color(selection_color).with_width(self.style.layer_gridline_width));
 
 								renderer.draw_geometry(frame.into_geometry());
@@ -209,8 +215,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 							renderer.with_layer(*viewport - map_pos, |renderer| {
 								let mut frame = renderer.new_frame(Rectangle::new(Point::ORIGIN, map_size));
 
-								frame.stroke_rectangle(Point::new((start_x * layer.tile_width) as f32, (start_y * layer.tile_height) as f32), 
-														Size::new((width * layer.tile_width) as f32, (height * layer.tile_height) as f32), 
+								frame.stroke_rectangle(Point::new((start_x * tile_width) as f32, (start_y * tile_height) as f32), 
+														Size::new((width * tile_width) as f32, (height * tile_height) as f32), 
 														Stroke::default().with_color(selection_color).with_width(self.style.layer_gridline_width * 2.0));
 
 								renderer.draw_geometry(frame.into_geometry());
@@ -234,8 +240,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						if let Some(selected_layer_id) = self.map_selection.selected_layer &&
 							let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
 
-							tile_width = Some(layer.tile_width as f32);
-							tile_height = Some(layer.tile_height as f32);
+							tile_width = Some(layer.get_tile_width() as f32);
+							tile_height = Some(layer.get_tile_height() as f32);
 						}
 
 						let drag_rect = Self::get_drag_rect(state.dragging_map, pressed_x_f32, pressed_y_f32, mouse_x_f32, mouse_y_f32, tile_width, tile_height, map_size);
@@ -441,8 +447,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 									if let Some(selected_layer_id) = self.map_selection.selected_layer &&
 										let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
 
-										tile_width = Some(layer.tile_width as f32);
-										tile_height = Some(layer.tile_height as f32);
+										tile_width = Some(layer.get_tile_width() as f32);
+										tile_height = Some(layer.get_tile_height() as f32);
 									}
 								
 									let drag_rect = Self::get_drag_rect(state.dragging_map, pressed_x - map.x as f32, pressed_y - map.y as f32, cursor_pos.x - map.x as f32, cursor_pos.y as f32 - map.y as f32, tile_width, tile_height, map_size);
@@ -542,7 +548,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 										let Some(selected_layer_id) = self.map_selection.selected_layer &&
 										let TilemapLayer::TileLayer(layer) = world.get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap() {
 
-										tile_size = Size::new(layer.tile_width as f32, layer.tile_height as f32);
+										tile_size = Size::new(layer.get_tile_width() as f32, layer.get_tile_height() as f32);
 									} else {
 										tile_size = Size::new(globals::DEFAULT_TILE_WIDTH as f32, globals::DEFAULT_TILE_HEIGHT as f32);
 									}
@@ -740,8 +746,8 @@ impl<'a> TilemapCanvas {
 				let Some(selected_layer_id) = self.map_selection.selected_layer &&
 				let TilemapLayer::TileLayer(layer) = world.get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap() {
 
-				tile_width = layer.tile_width as f32;
-				tile_height = layer.tile_height as f32;
+				tile_width = layer.get_tile_width() as f32;
+				tile_height = layer.get_tile_height() as f32;
 			} else {
 				tile_width = globals::DEFAULT_TILE_WIDTH as f32;
 				tile_height = globals::DEFAULT_TILE_HEIGHT as f32;
@@ -798,7 +804,7 @@ impl<'a> TilemapCanvas {
 		match layer {
 			TilemapLayer::TileLayer(tile_layer) => {
 
-				let tile_size = Size::new(tile_layer.tile_width as f32, tile_layer.tile_height as f32);
+				let tile_size = Size::new(tile_layer.get_tile_width() as f32, tile_layer.get_tile_height() as f32);
 
 				let mut frame = canvas::Frame::new(renderer, viewport.size());
 
@@ -1170,7 +1176,10 @@ impl<'a> TilemapCanvas {
 		if  let Some(selected_layer_id) = self.map_selection.selected_layer &&
 			let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
 
-			if layer.tile_width == 0 || layer.tile_height == 0{
+			let tile_width = layer.get_tile_width();
+			let tile_height = layer.get_tile_height();
+
+			if tile_width == 0 || tile_height == 0{
 				state.over_map = false;
 				state.mouse_tile_x = None;
 				state.mouse_tile_y = None;
@@ -1180,7 +1189,7 @@ impl<'a> TilemapCanvas {
 			}
 						
 			let position_unscaled = pos - Vector::new(map.x as f32, map.y as f32) - map_offset.unwrap_or_default();
-			let position_unrounded = Point::new(position_unscaled.x / layer.tile_width as f32, position_unscaled.y / layer.tile_height as f32);
+			let position_unrounded = Point::new(position_unscaled.x / tile_width as f32, position_unscaled.y / tile_height as f32);
 
 			let position = Vector::new(position_unrounded.x.floor() as i32, position_unrounded.y.floor() as i32);
 

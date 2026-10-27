@@ -1,8 +1,9 @@
 use iced::{Color, Rectangle, Task, Vector, widget::canvas::Frame};
+use serde::{Deserialize, Serialize};
 
 use crate::{Message, log, log_err, tilesets::tileset::{Tileset, TilesetData}, utils::{extensions::vec::reorder, id::ID}};
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilesetCollection {
 	tilesets: Vec<Tileset>,
 }
@@ -14,6 +15,16 @@ impl TilesetCollection {
 		Self {
 			tilesets: vec![],
 		}
+	}
+
+	pub fn init_all(&self) -> Task<Message> {
+		let mut tasks = Vec::with_capacity(self.tilesets.len());
+
+		for tileset in &self.tilesets {
+			tasks.push(tileset.init());
+		}
+
+		Task::batch(tasks)
 	}
 
 	pub fn get(&self) -> &Vec<Tileset> {

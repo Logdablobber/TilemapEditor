@@ -1,10 +1,11 @@
 use std::{fmt::Debug, sync::Arc};
 
 use iced::widget::image::Handle;
+use serde::{Deserialize, Serialize};
 
 use crate::{Message, utils::id::ID};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum PropertyType {
 	None,
 	Bool(bool),
@@ -14,14 +15,17 @@ pub enum PropertyType {
 	String(String),
 	Point(String, String),
 	Size(String, String),
+	#[serde(skip)]
 	Image(Arc<Handle>)
 }
 
 unsafe impl Send for PropertyType {}
 
+#[derive(Serialize, Deserialize)]
 pub struct Property {
 	pub name: String,
 	pub value: PropertyType,
+	#[serde(skip)]
 	pub on_modified: Option<Box<dyn Fn(PropertyType) -> Message>>
 }
 

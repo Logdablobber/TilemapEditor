@@ -15,7 +15,7 @@ use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
 use crate::brush::tile_brush::{DefaultBrush, FillBrush, TileBrush};
-use crate::serialization::tilemap_serializer::TilemapSerializer;
+use crate::serialization::tilemap_serializer;
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap_world::TilemapWorld;
@@ -120,20 +120,7 @@ impl Default for Editor {
 	}
 }
 
-fn load<'a>() -> Option<(TilemapWorld, Task<Message>)> {
 
-	let file = FileDialog::new()
-											.add_filter("Tilemap", &["etm"])
-											.pick_file();
-
-	if let Some(load_file) = file {
-		let world = TilemapSerializer::deserialize(load_file.to_str().unwrap()).unwrap();
-
-		return Some(world.as_nonserializable());
-	}
-
-	return None;
-}
 
 fn load_tileset<'a>() -> Option<TilesetData> {
 
@@ -147,7 +134,9 @@ fn load_tileset<'a>() -> Option<TilesetData> {
 			id: id::unique(),
 			source_file: load_file.into_string().unwrap(),
 			tile_height: 16,
-			tile_width: 16
+			tile_width: 16,
+			first_guid: 0,
+			animations: vec![]
 		};
 
 		return Some(data);

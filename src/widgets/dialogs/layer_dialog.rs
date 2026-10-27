@@ -3,7 +3,7 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use iced::{Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{Id, Space, button, column, container, row}};
 
-use crate::{Message, log, tilemap::{layer_definition::{LayerDefinition, LayerType}, tilemap_world::TilemapWorld}, updating::{dialog::{DialogsEvent, LayerDialogEvent}, state::StateEvent}, utils::id, widgets::{dialog_panel::Dialog, operations::list_operations, property_editor::{property::HasProperties as _, property_editor}, reorderable_list::ReorderableList}};
+use crate::{Message, log, tilemap::{layer_definition::{LayerDefinition, LayerType, TileLayerDefinition}, tilemap_world::TilemapWorld}, updating::{dialog::{DialogsEvent, LayerDialogEvent}, state::StateEvent}, utils::{globals, id}, widgets::{dialog_panel::Dialog, operations::list_operations, property_editor::{property::HasProperties as _, property_editor}, reorderable_list::ReorderableList}};
 
 pub struct LayerDialog {
 	pub selected_index: usize,
@@ -47,7 +47,10 @@ impl Dialog for LayerDialog {
 					let new_item = LayerDefinition {
 											name: "test".to_string(),
 											id: id::unique(),
-											layer_type: LayerType::TileLayer
+											layer_type: LayerType::TileLayer(TileLayerDefinition {
+												tile_width: globals::DEFAULT_TILE_WIDTH,
+												tile_height: globals::DEFAULT_TILE_HEIGHT
+											})
 										};
 
 					return Task::done(Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::AddItem(new_item)))))

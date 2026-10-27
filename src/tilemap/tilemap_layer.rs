@@ -2,8 +2,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use enum_dispatch::enum_dispatch;
 use iced::Size;
+use serde::{Deserialize, Serialize};
 
-use crate::{tile_selection::TileSelectionPoint, tilemap::layer_definition::LayerDefinitionCollection, utils::id::ID, widgets::tilemap_canvas::ResizeDrag};
+use crate::{tile_selection::TileSelectionPoint, tilemap::layer_definition::{LayerDefinitionCollection, LayerType}, utils::id::ID, widgets::tilemap_canvas::ResizeDrag};
 
 #[enum_dispatch]
 pub trait Layer {
@@ -26,7 +27,8 @@ pub trait Layer {
 }
 
 #[enum_dispatch(Layer)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub enum TilemapLayer {
 	None(NoneLayer),
 	TileLayer(TileLayer)
@@ -68,7 +70,7 @@ impl TilemapLayer {
 	}
 }
 
-#[derive(Default, Debug, Clone)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
 pub struct NoneLayer {}
 
 impl Layer for NoneLayer {
@@ -105,8 +107,9 @@ impl Layer for NoneLayer {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TileLayer {
+	#[serde(skip)]
 	pub layer_defs: Rc<RefCell<LayerDefinitionCollection>>,
 	pub id: ID,
 	pub enabled: bool,
@@ -115,8 +118,7 @@ pub struct TileLayer {
 
 	pub cols: usize,
 	pub rows: usize,
-	pub tile_width: usize,
-	pub tile_height: usize,
+
 	pub data: Vec<u32>,
 }
 
@@ -138,8 +140,8 @@ impl TileLayer {
 	}
 
 	pub fn update_size(&mut self, anchor: ResizeDrag, new_size: Size) {
-		let new_size_tiles = Size::new((new_size.width / self.tile_width as f32).ceil() as usize,
-													(new_size.height / self.tile_height as f32).ceil() as usize);
+		let new_size_tiles = Size::new((new_size.width / self.get_tile_width() as f32).ceil() as usize,
+													(new_size.height / self.get_tile_height() as f32).ceil() as usize);
 
 		match anchor {
 			ResizeDrag::None | ResizeDrag::Center => {},
@@ -257,6 +259,7 @@ impl TileLayer {
 	}
 
 	fn resize_right(&mut self, new_size: Size<usize>) {
+
 		let width_dif = new_size.width as i32 - self.cols as i32;
 
 		if width_dif == 0 {
@@ -305,6 +308,28 @@ impl TileLayer {
 		}
 
 		selection
+	}
+
+	pub fn get_tile_width(&self) -> usize {
+		let layers = self.layer_defs.borrow();
+		let layer = layers.get_layer_by_id(self.id).unwrap();
+
+		if let LayerType::TileLayer(tile_layer) = layer.layer_type {
+			return tile_layer.tile_width;
+		}
+
+		panic!("Not a tile layer!");
+	}
+
+	pub fn get_tile_height(&self) -> usize {
+		let layers = self.layer_defs.borrow();
+		let layer = layers.get_layer_by_id(self.id).unwrap();
+
+		if let LayerType::TileLayer(tile_layer) = layer.layer_type {
+			return tile_layer.tile_height;
+		}
+
+		panic!("Not a tile layer!");
 	}
 }
 

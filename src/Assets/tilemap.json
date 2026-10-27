@@ -7,18 +7,74 @@
       "source": "file/at/this/location.png",
       "tile_width": 16,
       "tile_height": 16,
-      "animations": []
+      "animations": [
+	  	{
+			"name": "0",
+			"id": "XXXXX",
+			"ping_pong": false,
+			"frames": [
+				{ "index": 0, "duration": 0.1 },
+				{ "index": 1, "duration": 0.1 },
+				{ "index": 2, "duration": 0.1 }
+			]
+		}
+	  ]
     }
+  ],
+
+  "object_templates": [
+	{
+		"name": "template",
+		"id": "XXXXX",
+		"width": "16",
+		"height": "16",
+		"properties": [
+			{
+				"name": "custom",
+				"type": "string",
+				"value": "test"
+			}
+		]
+	}
+  ],
+
+  "layer_definitions": [
+	{
+		"type": "tilelayer",
+		"name": "tile layer",
+		"id": "XXXXX",
+		"tile_width": 16,
+		"tile_height": 16,
+		"properties": [
+			{
+				"name": "custom",
+				"type": "string",
+				"value": "test"
+			}
+		]
+	},
+	{
+		"type": "objectlayer",
+		"name": "obj layer",
+		"id": "XXXXX",
+		"properties": [
+			{
+				"name": "custom",
+				"type": "string",
+				"value": "test"
+			}
+		]
+	}
   ],
 
   "maps": [
     {
       "name": "map",
       "id": "XXXXX",
-      "x": "0",
-      "y": "0",
-      "width": "160",
-      "height": "160",
+      "x": 0,
+      "y": 0,
+      "width": 160,
+      "height": 160,
       "properties": [
         {
           "name": "custom",
@@ -29,20 +85,63 @@
       
       "layers": [
         {
-          "name": "layer",
           "type": "tilelayer",
-          "cols": "10",
-          "rows": "10",
-          "tile_width": "16",
-          "tile_height": "16",
+		  "id": "XXXXX",
+		  "enabled": true,
+		  "visible": true,
+          "cols": 10,
+          "rows": 10,
           "properties": [
             {
               "name": "layer prop",
               "type": "string",
               "value": "test"
             }
-          ]
-        }
+          ],
+		  "data": [
+		  	10,10,10,10,10,
+			10,10,10,20,10, 
+			20,30,10,20,10
+		  ]
+        },
+		{
+			"type": "objectlayer",
+			"id": "XXXXX",
+			"enabled": true,
+			"visible": true,
+			"properties": [
+				{
+					"name": "layer prop",
+					"type": "string",
+					"value": "test"
+				}
+			],
+			"objs": [
+				{
+					"type": "anonymous",
+					"name": "obj",
+					"id": "XXXXX",
+					"width": 16,
+					"height": 16,
+					"x": 0,
+					"y": 0,
+					"properties": [
+						{
+							"name": "custom",
+							"type": "string",
+							"value": "test"
+						}
+					]
+				},
+				{
+					"type": "templated",
+					"template_id": "XXXXX",
+					"id": "XXXXX",
+					"x": 0,
+					"y": 0
+				}
+			]
+		}
       ]
     }
   ]

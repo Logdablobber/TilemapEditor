@@ -1,10 +1,10 @@
 use std::{cell::RefCell, rc::Rc};
 
 use iced::{Point, Rectangle, Size};
+use serde::{Deserialize, Serialize};
 
 use crate::{tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
 
-// TODO: Get rid of serializable classes?
 #[derive(Debug, Default, Clone)]
 pub struct TilemapWorld {
 	pub tilemaps: Vec<Tilemap>,
@@ -197,5 +197,47 @@ impl TilemapWorld {
 		}			
 
 		None
+	}
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct STilemapWorld {
+	pub tilemaps: Vec<Tilemap>,
+	#[serde(flatten)]
+	pub layer_definitions: LayerDefinitionCollection,
+	#[serde(flatten)]
+	pub tilesets: TilesetCollection,
+}
+
+impl Serialize for TilemapWorld {
+	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+	where
+		S: serde::Serializer {
+		
+		let serializable = STilemapWorld {
+			tilemaps: self.tilemaps.clone(),
+			layer_definitions: self.layer_definitions.borrow().clone(),
+			tilesets: self.tilesets.clone()
+		};
+
+		serializable.serialize(serializer)
+	}
+}
+
+impl<'de> Deserialize<'de> for TilemapWorld {
+	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+	where
+		D: serde::Deserializer<'de>
+	{
+		let serializable = STilemapWorld::deserialize(deserializer);
+
+		serializable.map(|world| {
+			Self {
+				tilemaps: world.tilemaps,
+				layer_definitions: Rc::new(RefCell::new(world.layer_definitions)),
+				tilesets: world.tilesets
+			}
+		})
 	}
 }
