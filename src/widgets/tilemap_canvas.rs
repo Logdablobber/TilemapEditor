@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
 use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, keyboard::key::Named, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke}}};
 
-use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent::{self, AddTilemapAt}}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _, vector::as_point}, globals, id::ID}} ;
+use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{LayerData, TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent::{self, AddTilemapAt}}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _, vector::as_point}, globals, id::ID}} ;
 
 #[derive(Debug)]
 pub struct TilemapCanvas {
@@ -117,7 +117,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 					
 					if !self.editing_world && 
 						let Some(selected_layer_id) = self.map_selection.selected_layer &&
-						let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
+						let Some(layer) = map.get_layer(selected_layer_id).unwrap().tile_layer() {
 
 						// clip to map borders
 						let mut grid_frame = renderer.new_frame(Rectangle::new(Point::ORIGIN, map_size));
@@ -171,7 +171,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 					if !self.editing_world && !state.placing_map &&
 						state.dragging_map == ResizeDrag::None &&
 						let Some(selected_layer_id) = self.map_selection.selected_layer &&
-						let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
+						let Some(layer) = map.get_layer(selected_layer_id).unwrap().tile_layer() {
 
 						let tile_width = layer.get_tile_width();
 						let tile_height = layer.get_tile_height();
@@ -238,7 +238,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						let mut tile_width = None;
 						let mut tile_height = None;
 						if let Some(selected_layer_id) = self.map_selection.selected_layer &&
-							let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
+							let Some(layer) = map.get_layer(selected_layer_id).unwrap().tile_layer() {
 
 							tile_width = Some(layer.get_tile_width() as f32);
 							tile_height = Some(layer.get_tile_height() as f32);
@@ -445,7 +445,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 									let mut tile_width = None;
 									let mut tile_height = None;
 									if let Some(selected_layer_id) = self.map_selection.selected_layer &&
-										let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
+										let Some(layer) = map.get_layer(selected_layer_id).unwrap().tile_layer() {
 
 										tile_width = Some(layer.get_tile_width() as f32);
 										tile_height = Some(layer.get_tile_height() as f32);
@@ -501,7 +501,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 											// create selection
 											else if let Some(selected_map_id) = self.map_selection.selected_map &&
 													let Some(selected_layer_id) = self.map_selection.selected_layer &&
-													let TilemapLayer::TileLayer(layer) = self.world.borrow().get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap() {
+													let Some(layer) = self.world.borrow().get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap().tile_layer() {
 
 												let start_x = max(min(pressed_x, mouse_x), 0) as usize;
 												let start_y = max(min(mouse_y, pressed_y), 0) as usize;
@@ -546,7 +546,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 									let tile_size;
 									if let Some(selected_map_id) = self.map_selection.selected_map &&
 										let Some(selected_layer_id) = self.map_selection.selected_layer &&
-										let TilemapLayer::TileLayer(layer) = world.get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap() {
+										let Some(layer) = world.get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap().tile_layer() {
 
 										tile_size = Size::new(layer.get_tile_width() as f32, layer.get_tile_height() as f32);
 									} else {
@@ -744,7 +744,7 @@ impl<'a> TilemapCanvas {
 			let (tile_width, tile_height);
 			if let Some(selected_map_id) = self.map_selection.selected_map &&
 				let Some(selected_layer_id) = self.map_selection.selected_layer &&
-				let TilemapLayer::TileLayer(layer) = world.get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap() {
+				let Some(layer) = world.get_map(selected_map_id).unwrap().get_layer(selected_layer_id).unwrap().tile_layer() {
 
 				tile_width = layer.get_tile_width() as f32;
 				tile_height = layer.get_tile_height() as f32;
@@ -801,8 +801,8 @@ impl<'a> TilemapCanvas {
 					selected_map: bool,
 					viewport: &Rectangle) {	
 					
-		match layer {
-			TilemapLayer::TileLayer(tile_layer) => {
+		match layer.layer_data {
+			LayerData::TileLayer(ref tile_layer) => {
 
 				let tile_size = Size::new(tile_layer.get_tile_width() as f32, tile_layer.get_tile_height() as f32);
 
@@ -842,7 +842,7 @@ impl<'a> TilemapCanvas {
 					return;
 				}
 
-				let selected_layer = selected_map && self.map_selection.selected_layer.unwrap_or_default() == tile_layer.id;
+				let selected_layer = selected_map && self.map_selection.selected_layer.unwrap_or_default() == layer.id;
 
 				let tile_preview = if !selected_layer || self.tile_selection.selection_enabled {vec![]} else {
 					if let Some(brush) = &state.brush &&
@@ -1174,7 +1174,7 @@ impl<'a> TilemapCanvas {
 						map_offset: Option<Vector>,) {
 
 		if  let Some(selected_layer_id) = self.map_selection.selected_layer &&
-			let TilemapLayer::TileLayer(layer) = map.get_layer(selected_layer_id).unwrap() {
+			let Some(layer) = map.get_layer(selected_layer_id).unwrap().tile_layer() {
 
 			let tile_width = layer.get_tile_width();
 			let tile_height = layer.get_tile_height();
@@ -1281,7 +1281,7 @@ impl<'a> TilemapCanvas {
 			
 			let layer = map.get_layer_mut(selected_layer_id).unwrap();
 
-			if let TilemapLayer::TileLayer(tile_layer) = layer {
+			if let Some(tile_layer) = layer.tile_layer_mut() {
 				let cols = tile_layer.cols;
 				let rows = tile_layer.rows;
 

@@ -15,7 +15,6 @@ use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
 use crate::brush::tile_brush::{DefaultBrush, FillBrush, TileBrush};
-use crate::serialization::tilemap_serializer;
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap_world::TilemapWorld;

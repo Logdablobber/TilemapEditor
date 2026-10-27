@@ -1,6 +1,6 @@
 use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, log_err, serialization::tilemap_serializer, tilemap::tilemap_layer::TilemapLayer, updating::state::StateEvent};
+use crate::{Editor, Message, TilesetEvent, log_err, serialization::tilemap_serializer, updating::state::StateEvent};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -79,7 +79,7 @@ impl Editor {
 												let layer = map.get_layer_mut(layer_id);
 
 												if let Some(layer) = layer &&
-													let TilemapLayer::TileLayer(layer) = layer {
+													let Some(layer) = layer.tile_layer_mut() {
 													
 													for y in start_y..(start_y + height) {
 														for x in start_x..(start_x + width) {

@@ -12,9 +12,9 @@ pub fn load() -> Option<(TilemapWorld, Task<Message>)> {
 											.pick_file();
 
 	if let Some(load_file) = file {
-		let world = deserialize(load_file.as_path()).unwrap();
+		let mut world = deserialize(load_file.as_path()).unwrap();
 
-		let tasks = world.tilesets.init_all();
+		let tasks = world.init();
 
 		return Some((world, tasks));
 	}
@@ -36,6 +36,7 @@ pub fn save(world: &TilemapWorld) -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn serialize(world: &TilemapWorld, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
 
+	// TODO: make tileset source image paths local
 	let serialized = serde_json::to_string_pretty(world)?;
 
 	let mut file = File::create(path)?;

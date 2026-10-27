@@ -2,14 +2,16 @@ use std::{fmt::Display, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, log_err, tilemap::tilemap_layer::{Layer as _, TilemapLayer}, updating::dialog::{DialogsEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id::{self, ID}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{Message, log_err, tilemap::tilemap_layer::TilemapLayer, updating::dialog::{DialogsEvent, LayerDialogEvent}, utils::{extensions::vec::reorder, id::ID}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type")]
 pub enum LayerType {
 	#[default]
 	None,
+	#[serde(alias = "tileLayer")]
 	TileLayer(TileLayerDefinition),
+	#[serde(alias = "objectLayer")]
 	ObjectLayer
 }
 
@@ -23,22 +25,12 @@ impl LayerType {
 	}
 }
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LayerDefinition {
 	pub name: String,
 	pub id: ID,
 	#[serde(flatten)]
 	pub layer_type: LayerType
-}
-
-impl LayerDefinition {
-	pub fn new(name: String, layer_type: LayerType) -> Self {
-		Self {
-			name: name,
-			id: id::unique(),
-			layer_type: layer_type,
-		}
-	}
 }
 
 impl Display for LayerDefinition {
@@ -87,8 +79,9 @@ impl HasProperties for LayerDefinition {
 	}	
 }
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LayerDefinitionCollection {
+	#[serde(alias = "layerDefinitions")]
 	layers: Vec<LayerDefinition>,
 }
 
@@ -97,10 +90,6 @@ impl LayerDefinitionCollection {
 		Self {
 			layers: vec![],
 		}
-	}
-
-	pub fn add_layer(&mut self, name: String, layer_type: LayerType) {
-		self.layers.push(LayerDefinition { name, id: id::unique(), layer_type });
 	}
 
 	pub fn get_layer_name(&self, id: ID) -> Option<&String> {
@@ -125,10 +114,6 @@ impl LayerDefinitionCollection {
 		})
 	}
 
-	pub fn get_layer_names(&self) -> Vec<String> {
-		self.layers.iter().map(|layer| layer.name.clone()).collect()
-	}
-
 	pub fn get_layers(&self) -> &Vec<LayerDefinition> {
 		&self.layers
 	}
@@ -146,7 +131,7 @@ impl LayerDefinitionCollection {
 	}
 }
 
-#[derive(Serialize, Debug, Default, Deserialize, Clone, Copy)]
+#[derive(Serialize, Debug, Default, Deserialize, Clone, Copy, PartialEq, Eq)]
 pub struct TileLayerDefinition {
 	pub tile_width: usize,
 	pub tile_height: usize,

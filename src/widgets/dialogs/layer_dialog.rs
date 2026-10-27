@@ -81,7 +81,9 @@ impl Dialog for LayerDialog {
 					drop(layer_defs);
 					world.update_layers();
 
-					return Task::done(Message::Dialog(DialogsEvent::CloseDialogs)).chain(Task::done(Message::State(StateEvent::SaveState)));
+					let tasks = world.init();
+
+					return tasks.chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs))).chain(Task::done(Message::State(StateEvent::SaveState)));
 				},
 				LayerDialogEvent::UpdateProperty(id, property) => {
 					for layer in &mut self.layers {

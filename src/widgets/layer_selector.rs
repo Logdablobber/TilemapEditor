@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use iced::{Element, Length, Renderer, Theme, widget::{Space, checkbox, column, container, mouse_area, row, text}};
 
-use crate::{Message, TilemapEvent, tilemap::{tilemap_layer::Layer as _, tilemap_world::TilemapWorld}, widgets::tilemap_canvas::MapSelectionState};
+use crate::{Message, TilemapEvent, tilemap::{tilemap_world::TilemapWorld}, widgets::tilemap_canvas::MapSelectionState};
 
 pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>, 
 					map_selection: &MapSelectionState,
@@ -29,8 +29,8 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 	for i in 0..map.layers.len() {
 		let layer = &map.layers[i];
 
-		let layer_id = layer.get_id();
-		let enabled = layer.get_enabled();
+		let layer_id = layer.id;
+		let enabled = layer.enabled;
 		let name = layer.get_name();
 
 		let selected = layer_id == selected_layer;
@@ -40,7 +40,7 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 				container(
 					row![
 						checkbox::<Message, Theme, Renderer>(enabled).on_toggle(|value| Message::Tilemap(TilemapEvent::SetActiveLayerEnabled(value))),
-						text(name)
+						text(name.unwrap_or_default())
 					]
 				)
 				.style(move |theme: &Theme| {
@@ -55,7 +55,7 @@ pub fn view<'a>(world: Rc<RefCell<TilemapWorld>>,
 				})
 				.width(Length::Fill)
 				.height(Length::Fixed(item_height))
-				).on_press(Message::Tilemap(TilemapEvent::SetActiveLayer(layer.get_id()))).into();
+				).on_press(Message::Tilemap(TilemapEvent::SetActiveLayer(layer_id))).into();
 				// TODO: Fix this capturing events
 
 		items.push(item);

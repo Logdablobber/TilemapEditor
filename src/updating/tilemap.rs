@@ -2,7 +2,7 @@ use std::{cell::RefCell, cmp::max, f32::consts::PI, rc::Rc};
 
 use iced::{Task, advanced::widget::operate, widget::Id};
 
-use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, tilemap::tilemap_layer::Layer as _, utils::id::ID, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
+use crate::{Editor, Message, brush::tile_brush::TileBrush, log, log_err, utils::id::ID, widgets::{operations::tilemap_operations, property_editor::property::{HasProperties, Property}, tilemap_canvas::TilemapCanvas}};
 
 #[derive(Debug, Clone)]
 pub enum TilemapEvent {
@@ -119,7 +119,7 @@ impl Editor {
 
 				let layer = layer.unwrap();
 
-				layer.set_enabled(enabled);
+				layer.enabled = enabled;
 			},
 			
 			TilemapEvent::ResetDragSelection => {

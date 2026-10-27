@@ -1,9 +1,9 @@
 use std::{cell::RefCell, rc::Rc};
 
-use iced::{Point, Rectangle, Size};
+use iced::{Point, Rectangle, Size, Task};
 use serde::{Deserialize, Serialize};
 
-use crate::{tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap, tilemap_layer::TilemapLayer}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
+use crate::{Message, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
 
 #[derive(Debug, Default, Clone)]
 pub struct TilemapWorld {
@@ -32,6 +32,14 @@ impl TilemapWorld {
 			layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
 			tilesets: TilesetCollection::new(),
 		}
+	}
+
+	pub fn init(&mut self) -> Task<Message> {
+		for tilemap in &mut self.tilemaps {
+			tilemap.init(self.layer_definitions.clone());
+		}
+
+		self.tilesets.init_all()
 	}
 
 	// calculates the size of the world
@@ -94,7 +102,7 @@ impl TilemapWorld {
 
 		let layer = layer.unwrap();
 
-		if let TilemapLayer::TileLayer(tile_layer) = layer {
+		if let Some(tile_layer) = layer.tile_layer_mut() {
 		
 			tile_layer.set_tile(x, y, tile_id);
 		}
@@ -118,7 +126,7 @@ impl TilemapWorld {
 
 		let layer = layer.unwrap();
 
-		if let TilemapLayer::TileLayer(tile_layer) = layer {
+		if let Some(tile_layer) = layer.tile_layer_mut() {
 			for tile in &tiles.selected_tiles {
 				let x1 = tile.x + x;
 				let y1 = tile.y + y;
@@ -151,7 +159,7 @@ impl TilemapWorld {
 
 		let layer = layer.unwrap();
 
-		if let TilemapLayer::TileLayer(tile_layer) = layer {
+		if let Some(tile_layer) = layer.tile_layer_mut() {
 			for y1 in y..(y + height) {
 				for x1 in x..(x + width) {
 					tile_layer.set_tile(x1, y1, 0);
@@ -203,11 +211,11 @@ impl TilemapWorld {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct STilemapWorld {
-	pub tilemaps: Vec<Tilemap>,
-	#[serde(flatten)]
-	pub layer_definitions: LayerDefinitionCollection,
 	#[serde(flatten)]
 	pub tilesets: TilesetCollection,
+	#[serde(flatten)]
+	pub layer_definitions: LayerDefinitionCollection,
+	pub tilemaps: Vec<Tilemap>,
 }
 
 impl Serialize for TilemapWorld {
