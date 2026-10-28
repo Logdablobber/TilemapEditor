@@ -6,23 +6,32 @@ edition = "2024"
 [dependencies]
 bitvec = "1.1.1"
 chrono = "0.4.45"
-enum_dispatch = "0.3.13"
 extfn = "0.1.3"
-iced = { version = "0.14.0", features = ["advanced", "canvas", "image", "lazy", "debug", "svg"] }
+iced = { version = "0.14.0", features = ["advanced", "image", "debug", "svg", "canvas"] }
 iced_anim = "0.3.1"
-image = "0.25.10"
-include_assets = "1.0.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+include_assets = { version = "1.0.0", default-features = false, features = ["zstd"] }
 num-traits = "0.2.19"
 rand = "0.10.2"
 regex = "1.13.1"
+relative-path = { version = "2.0.3", features = ["serde"] }
 rfd = "0.17.2"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = "1.0.151"
-tiny-skia = "0.12.0"
 uuid = { version = "1.29.0", features = ["v4"] }
 
-[profile.dev.build-override]
+[profile.dev]
+opt-level = 0
 debug = true
+split-debuginfo = '...'  # Platform-specific.
+strip = "none"
+debug-assertions = true
+overflow-checks = true
+lto = false
+panic = 'unwind'
+incremental = true
+codegen-units = 256
+rpath = false
 
 [profile.release]
 opt-level = 3

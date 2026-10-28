@@ -1,7 +1,8 @@
-use std::sync::{Arc, Mutex};
+use std::{rc::Rc, sync::{Arc, Mutex}};
 
-use iced::{Color, Point, Rectangle, Size, Task, Vector, widget::{canvas::{Frame, Image}, image::{Allocation, FilterMethod, Handle}}};
+use iced::{Color, Point, Rectangle, Size, Task, Vector, advanced::graphics::geometry, widget::{canvas, image::{Allocation, FilterMethod, Handle}}};
 use image::Pixel;
+use relative_path::RelativePathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::{Message, log_err, tilesets::tile_animation::TileAnimation, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, id::ID, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
@@ -10,7 +11,7 @@ use crate::{Message, log_err, tilesets::tile_animation::TileAnimation, updating:
 pub struct TilesetData {
 	pub text: String,
 	pub id: ID,
-	pub source_file: String,
+	pub source_file: RelativePathBuf,
 	pub tile_height: u32,
 	pub tile_width: u32,
 	pub first_guid: usize, // just for serialization
@@ -42,7 +43,7 @@ impl HasProperties for TilesetData {
 					Property::new(
 						self.id.clone(),
 						"File",
-						PropertyType::String(self.source_file.clone()),
+						PropertyType::String(self.source_file.as_str().to_string()),
 						None),
 					// TODO: add tileset image preview
 				]
@@ -76,7 +77,7 @@ impl HasProperties for TilesetData {
 			},
 			"File" => {
 				if let PropertyType::String(file) = &value.value {
-					self.source_file = file.clone();
+					self.source_file = RelativePathBuf::from_path(file).unwrap();
 				}
 			},
 			"Tile Width" => {
@@ -98,11 +99,10 @@ impl HasProperties for TilesetData {
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetImage {
-	pub source_file: Box<str>,
+	pub source_file: RelativePathBuf,
 	pub source: Arc<ImgBuffer>,
 	pub alloc: Arc<Mutex<Option<Allocation>>>,
 }
-
 #[derive(Debug, Default, Clone)]
 pub struct Tileset {
 	pub text: Box<str>,
@@ -110,7 +110,7 @@ pub struct Tileset {
 	pub cols: u32,
 	pub rows: u32,
 	pub image: TilesetImage,
-	tile_average_colors: Vec<Option<Color>>,
+	tile_average_colors: Rc<Vec<Option<Color>>>,
 	pub tile_height: u32,
 	pub tile_width: u32,
 	pub first_guid: usize,
@@ -134,7 +134,7 @@ impl Tileset {
 		}
 
 		let tileset_image = TilesetImage {
-			source_file: data.source_file.clone().into_boxed_str(),
+			source_file: data.source_file.to_owned(),
 			source: Arc::new(image.unwrap()),
 			alloc: Arc::new(Mutex::new(None))
 		};
@@ -190,13 +190,20 @@ impl Tileset {
 			}
 		}
 
+		return Self::with_averages(data, source, Rc::new(tile_average_colors))
+	}
+
+	pub fn with_averages(data: TilesetData, source: TilesetImage, averages: Rc<Vec<Option<Color>>>) -> Self {
+		let cols = source.source.width() / data.tile_width;
+		let rows = source.source.height() / data.tile_height;
+
 		return Self {
 			text: data.text.into_boxed_str(),
 			id: data.id,
 			cols: cols,
 			rows: rows,
 			image: source,
-			tile_average_colors: tile_average_colors,
+			tile_average_colors: averages,
 			tile_height: data.tile_height,
 			tile_width: data.tile_width,
 			first_guid: 1, // this will get set in TileSetCollection
@@ -226,7 +233,7 @@ impl Tileset {
 	}
 
 	pub fn draw_tile(&self, 
-						frame: &mut Frame, 
+						frame: &mut canvas::Frame, 
 						tile_id: u32, 
 						pos: Vector,
 						bounds: &Rectangle) {
@@ -247,12 +254,16 @@ impl Tileset {
 				return;
 			}
 
-			let image = Image::new(source.handle()).filter_method(FilterMethod::Nearest).snap(true);
+			let image = geometry::Image::new(source.handle()).filter_method(FilterMethod::Nearest).snap(true);
 
 			frame.with_clip(clip_bounds.unwrap(), |frame| {
 				frame.draw_image(image_bounds, image);
 			});
 		}
+	}
+
+	pub fn get_averages(&self) -> Rc<Vec<Option<Color>>> {
+		self.tile_average_colors.clone()
 	}
 
 	pub fn get_tile_average(&self, index: usize) -> Option<Color> {
@@ -282,7 +293,7 @@ impl From<&Tileset> for TilesetData {
 		Self {
 			text: value.text.clone().into_string(),
 			id: value.id,
-			source_file: value.image.source_file.clone().into_string(),
+			source_file: value.image.source_file.to_owned(),
 			tile_height: value.tile_height,
 			tile_width: value.tile_width,
 			first_guid: value.first_guid,

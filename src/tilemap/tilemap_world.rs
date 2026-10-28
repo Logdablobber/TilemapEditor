@@ -1,15 +1,19 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use iced::{Point, Rectangle, Size, Task};
+use relative_path::RelativePath;
 use serde::{Deserialize, Serialize};
 
 use crate::{Message, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilemapWorld {
-	pub tilemaps: Vec<Tilemap>,
-	pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
 	pub tilesets: TilesetCollection,
+	pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
+	pub tilemaps: Vec<Tilemap>,
+	
+	#[serde(skip)]
+	pub save_path: Option<PathBuf>
 }
 
 impl TilemapWorld {
@@ -31,7 +35,16 @@ impl TilemapWorld {
 			tilemaps: vec![tilemap],
 			layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
 			tilesets: TilesetCollection::new(),
+			save_path: None
 		}
+	}
+	
+	pub fn set_save_path(&mut self, path: PathBuf) -> &mut Self {
+		self.tilesets.update_save_file(self.save_path.as_ref(), RelativePath::new(&path.to_str().unwrap()));
+
+		self.save_path = Some(path);
+
+		self
 	}
 
 	pub fn init(&mut self) -> Task<Message> {
@@ -205,47 +218,5 @@ impl TilemapWorld {
 		}			
 
 		None
-	}
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct STilemapWorld {
-	#[serde(flatten)]
-	pub tilesets: TilesetCollection,
-	#[serde(flatten)]
-	pub layer_definitions: LayerDefinitionCollection,
-	pub tilemaps: Vec<Tilemap>,
-}
-
-impl Serialize for TilemapWorld {
-	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-	where
-		S: serde::Serializer {
-		
-		let serializable = STilemapWorld {
-			tilemaps: self.tilemaps.clone(),
-			layer_definitions: self.layer_definitions.borrow().clone(),
-			tilesets: self.tilesets.clone()
-		};
-
-		serializable.serialize(serializer)
-	}
-}
-
-impl<'de> Deserialize<'de> for TilemapWorld {
-	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-	where
-		D: serde::Deserializer<'de>
-	{
-		let serializable = STilemapWorld::deserialize(deserializer);
-
-		serializable.map(|world| {
-			Self {
-				tilemaps: world.tilemaps,
-				layer_definitions: Rc::new(RefCell::new(world.layer_definitions)),
-				tilesets: world.tilesets
-			}
-		})
 	}
 }

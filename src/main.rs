@@ -1,6 +1,7 @@
 #![windows_subsystem = "console"]
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use std::fmt::Debug;
@@ -11,10 +12,12 @@ use iced::{Background, Element, Renderer, Size, Subscription, Task, Theme, Vecto
 use iced::widget::{Id, Stack, container, float, themer};
 use iced_anim::{Animated, Easing};
 use iced_anim::animation::animation;
+use relative_path::RelativePath;
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
 use crate::brush::tile_brush::{DefaultBrush, FillBrush, TileBrush};
+use crate::serialization::tilemap_serializer::{deserialize, serialize};
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::{TileSelection, TileSelectionPoint};
 use crate::tilemap::tilemap_world::TilemapWorld;
@@ -46,7 +49,7 @@ mod tile_selection;
 mod updating;
 mod brush;
 
-static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(|| Arc::new(NamedArchive::load(include_dir!("./src/Assets/"))));
+static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(|| Arc::new(NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 19))));
 static ASSETS: LazyLock<Arc<Assets>> = LazyLock::new(|| Arc::new(Assets::init()));
 
 fn main() -> iced::Result {
@@ -121,28 +124,7 @@ impl Default for Editor {
 
 
 
-fn load_tileset<'a>() -> Option<TilesetData> {
 
-	let file = FileDialog::new()
-											.add_filter("Tileset", &["png"])
-											.pick_file();
-
-	if let Some(load_file) = file {
-		let data = TilesetData {
-			text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
-			id: id::unique(),
-			source_file: load_file.into_string().unwrap(),
-			tile_height: 16,
-			tile_width: 16,
-			first_guid: 0,
-			animations: vec![]
-		};
-
-		return Some(data);
-	}
-
-	return None;
-}
 
 fn key_subscription(_editor: &Editor) -> Subscription<Message> {
 	keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
@@ -285,7 +267,69 @@ impl Editor {
 
 		self.load_world(world)
 	}
+
+	pub fn load(&mut self) -> Option<Task<Message>> {
+
+		let file = FileDialog::new()
+												.add_filter("Tilemap", &["etm"])
+												.pick_file();
+
+		if let Some(load_file) = file {
+			let mut world = deserialize(load_file.as_path()).unwrap();
+
+			let tasks = world.init().chain(Task::done(self.load_world(world)));
+
+			return Some(tasks);
+		}
+
+		return None;
+	}
+
+	pub fn save(&self) -> Result<(), Box<dyn std::error::Error>> {
+		let file = FileDialog::new()
+									.add_filter("Tilemap", &["etm"])
+									.save_file();
+
+		if let Some(save_file) = file {
+			let mut world = self.world.borrow_mut();
+
+			serialize(world.set_save_path(save_file.clone()), &save_file)?;
+		}
+
+		Ok(())
+	}
 }
+
+fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
+
+		let file = FileDialog::new()
+												.add_filter("Tileset", &["png"])
+												.pick_file();
+
+		if let Some(load_file) = file {
+			let path;
+
+			if let Some(local) = local_path {
+				path = RelativePath::new(&local.to_str().unwrap()).relative(RelativePath::new(&load_file.clone().into_string().unwrap()));
+			} else {
+				path = RelativePath::new(&load_file.to_str().unwrap()).to_relative_path_buf();
+			}
+
+			let data = TilesetData {
+				text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
+				id: id::unique(),
+				source_file: path,
+				tile_height: 16,
+				tile_width: 16,
+				first_guid: 0,
+				animations: vec![]
+			};
+
+			return Some(data);
+		}
+
+		return None;
+	}
 
 fn get_background(theme: &Theme) -> Background {
 	return Background::Color(theme.palette().background);

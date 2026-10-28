@@ -44,7 +44,7 @@ impl Dialog for TilesetDialog {
 		if let Some(tileset_event) = tileset_event_maybe {
 			match tileset_event {
 				TilesetDialogEvent::NewItem => {
-					let tileset_data = load_tileset();
+					let tileset_data = load_tileset(self.world.borrow().save_path.as_ref());
 
 					if let Some(tileset) = tileset_data {
 						return Task::done(Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::AddItem(tileset)))));

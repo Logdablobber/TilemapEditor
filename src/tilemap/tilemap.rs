@@ -3,7 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 use iced::{Point, Rectangle, Size};
 use serde::{Deserialize, Serialize};
 
-use crate::{Message, tile_selection::TileSelectionPoint, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{LayerData, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::{extensions::vec::find_pop, id::{self, ID}}, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
+use crate::{Message, tile_selection::TileSelectionPoint, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{LayerData, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::{extensions::vec::find_pop, id::ID}, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Tilemap {

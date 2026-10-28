@@ -1,7 +1,7 @@
 
 use std::fmt::Display;
 
-use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, overlay, widget}, widget::{Id, canvas}, };
+use iced::{Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Layout, Overlay, Renderer as _, Widget, graphics::geometry::{self, Renderer as _, frame::Backend as _}, layout, overlay, widget}, widget::Id, };
 
 use crate::{Message, utils::math::clamp_f32};
 
@@ -159,7 +159,7 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T>
 						renderer.with_translation(x_offset, |renderer| {
 							let mut frame = renderer.new_frame(child_bounds);
 
-							frame.fill_text(canvas::Text::from(self.items[i].to_string()));
+							frame.fill_text(geometry::Text::from(self.items[i].to_string()));
 
 							renderer.draw_geometry(frame.into_geometry());
 						});
@@ -322,7 +322,7 @@ impl<T> Overlay<Message, Theme, Renderer> for ReorderableListOverlay<'_, '_, T>
 						renderer.with_translation(child_offset, |renderer| {
 							let mut frame = renderer.new_frame(bounds);
 
-							frame.fill_text(canvas::Text::from(self.list.items[index].to_string()));
+							frame.fill_text(geometry::Text::from(self.list.items[index].to_string()));
 
 							renderer.draw_geometry(frame.into_geometry());
 						});

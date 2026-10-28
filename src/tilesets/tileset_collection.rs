@@ -1,4 +1,7 @@
-use iced::{Color, Rectangle, Task, Vector, widget::canvas::Frame};
+use std::path::PathBuf;
+
+use iced::{Color, Rectangle, Task, Vector, widget::canvas};
+use relative_path::RelativePath;
 use serde::{Deserialize, Serialize};
 
 use crate::{Message, log, log_err, tilesets::tileset::{Tileset, TilesetData}, utils::{extensions::vec::reorder, id::ID}};
@@ -86,7 +89,7 @@ impl TilesetCollection {
 
 	// TODO: add support for flags
 	pub fn draw_tile(&self, 
-					frame: &mut Frame,
+					frame: &mut canvas::Frame,
 					tile_guid: u32,
 					pos: Vector,
 					bounds: &Rectangle) {
@@ -144,11 +147,17 @@ impl TilesetCollection {
 		let mut new_tilesets = Vec::with_capacity(tilesets.len());
 
 		'outer: for tileset_data in tilesets {
-			let source_file = tileset_data.source_file.clone().into_boxed_str();
+			let source_file = tileset_data.source_file.to_owned();
 
 			for tileset in &self.tilesets {
 				if tileset.image.source_file == source_file {
-					let tileset = Tileset::with_source(tileset_data, tileset.image.clone());
+
+					let tileset = if tileset.tile_width == tileset_data.tile_width && tileset.tile_height == tileset_data.tile_height {
+						Tileset::with_averages(tileset_data, tileset.image.clone(), tileset.get_averages())
+					} else {
+						Tileset::with_source(tileset_data, tileset.image.clone())
+					};
+
 					init_tasks.push(tileset.init());
 					new_tilesets.push(tileset);
 					continue 'outer;
@@ -218,5 +227,18 @@ impl TilesetCollection {
 		}
 
 		Some(new_first_guids)
+	}
+
+	pub fn update_save_file(&mut self, old_path: Option<&PathBuf>, path: &RelativePath) {
+		for tileset in &mut self.tilesets {
+			let abs_path = if let Some(old_path) = old_path {
+				tileset.image.source_file.to_path(old_path)
+			} else {
+				tileset.image.source_file.to_path("")
+			};
+
+			log!("{} from {}", &abs_path.to_str().unwrap(), path);
+			tileset.image.source_file = RelativePath::new(&abs_path.to_str().unwrap()).relative(path);
+		}
 	}
 }

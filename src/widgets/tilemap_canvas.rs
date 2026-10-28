@@ -1,6 +1,6 @@
 use std::{cell::RefCell, cmp::{max, min}, rc::Rc};
 
-use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{Renderer as _, frame::Backend as _}, layout, widget}, keyboard::key::Named, mouse, widget::{Id, canvas::{self, LineDash, Path, Stroke}}};
+use iced::{Color, Length, Point, Rectangle, Renderer, Size, Theme, Vector, advanced::{Renderer as _, Widget, graphics::geometry::{self, Renderer as _, frame::Backend as _}, layout, widget}, keyboard::key::Named, mouse, widget::{Id, canvas}};
 
 use crate::{Message, TilemapEvent, brush::tile_brush::TileBrush, tile_selection::TileSelection, tilemap::{tilemap::Tilemap, tilemap_layer::{LayerData, TileLayer, TilemapLayer}, tilemap_world::TilemapWorld}, tilesets::tileset_collection::TilesetCollection, updating::{state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent::{self, AddTilemapAt}}, utils::{clipboard_funcs, extensions::{point::{as_vector, distance_squared}, rectangle::get_overlaps as _, vector::as_point}, globals, id::ID}} ;
 
@@ -122,7 +122,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						// clip to map borders
 						let mut grid_frame = renderer.new_frame(Rectangle::new(Point::ORIGIN, map_size));
 
-						let gridline_stroke = Stroke::default().with_color((self.style.layer_gridline_color)(theme)).with_width(self.style.layer_gridline_width);
+						let gridline_stroke = geometry::Stroke::default().with_color((self.style.layer_gridline_color)(theme)).with_width(self.style.layer_gridline_width);
 
 						let tile_width = layer.get_tile_width();
 						let tile_height = layer.get_tile_height();
@@ -131,7 +131,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						for x in 0..=layer.cols {
 							let x1 = x as f32 * tile_width as f32;
 
-							let line = Path::line(Point::new(x1, 0.0), 
+							let line = geometry::Path::line(Point::new(x1, 0.0), 
 														Point::new(x1, map_size.height));
 
 							grid_frame.stroke(&line, gridline_stroke);
@@ -141,7 +141,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						for y in 0..=layer.rows {
 							let y1 = y as f32 * tile_height as f32;
 
-							let line = Path::line(Point::new(0.0, y1), 
+							let line = geometry::Path::line(Point::new(0.0, y1), 
 														Point::new(map_size.width, y1));
 
 							grid_frame.stroke(&line, gridline_stroke);
@@ -150,7 +150,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 						frame.paste(grid_frame);
 					}
 
-					let border_stroke = Stroke::default().with_color((self.style.layer_gridline_color)(theme)).with_width(self.style.layer_gridline_width * 2.0);
+					let border_stroke = geometry::Stroke::default().with_color((self.style.layer_gridline_color)(theme)).with_width(self.style.layer_gridline_width * 2.0);
 					frame.stroke_rectangle(Point::ORIGIN, map_size, border_stroke);
 
 					renderer.draw_geometry(frame.into_geometry());
@@ -199,7 +199,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 								frame.stroke_rectangle(Point::new((start_x * tile_width) as f32, (start_y * tile_height) as f32), 
 														Size::new((size_x * tile_width) as f32, (size_y * tile_height) as f32), 
-														Stroke::default().with_color(selection_color).with_width(self.style.layer_gridline_width));
+														geometry::Stroke::default().with_color(selection_color).with_width(self.style.layer_gridline_width));
 
 								renderer.draw_geometry(frame.into_geometry());
 							});
@@ -217,7 +217,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 
 								frame.stroke_rectangle(Point::new((start_x * tile_width) as f32, (start_y * tile_height) as f32), 
 														Size::new((width * tile_width) as f32, (height * tile_height) as f32), 
-														Stroke::default().with_color(selection_color).with_width(self.style.layer_gridline_width * 2.0));
+														geometry::Stroke::default().with_color(selection_color).with_width(self.style.layer_gridline_width * 2.0));
 
 								renderer.draw_geometry(frame.into_geometry());
 							});
@@ -251,24 +251,24 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 							let mut frame = renderer.new_frame(*viewport - map_pos);
 
 							// draw border 
-							let border_stroke = Stroke::default().with_color(selection_color).with_width(self.style.drag_border_width);
+							let border_stroke = geometry::Stroke::default().with_color(selection_color).with_width(self.style.drag_border_width);
 
-							let border_rect = Path::rectangle(drag_rect.position(), drag_rect.size());
+							let border_rect = geometry::Path::rectangle(drag_rect.position(), drag_rect.size());
 
 							frame.stroke(&border_rect, border_stroke);
 
 							const OFFSET: f32 = globals::RESIZE_NODE_RADIUS + globals::RESIZE_NODE_OFFSET;
 
-							let top_left_drag = Path::circle(drag_rect.position() + Vector::new(-OFFSET, -OFFSET), globals::RESIZE_NODE_RADIUS);
-							let top_drag = Path::circle(drag_rect.position() + Vector::new(drag_rect.width * 0.5, -OFFSET), globals::RESIZE_NODE_RADIUS);
-							let top_right_drag = Path::circle(drag_rect.position() + Vector::new(drag_rect.width + OFFSET, -OFFSET), globals::RESIZE_NODE_RADIUS);
+							let top_left_drag = geometry::Path::circle(drag_rect.position() + Vector::new(-OFFSET, -OFFSET), globals::RESIZE_NODE_RADIUS);
+							let top_drag = geometry::Path::circle(drag_rect.position() + Vector::new(drag_rect.width * 0.5, -OFFSET), globals::RESIZE_NODE_RADIUS);
+							let top_right_drag = geometry::Path::circle(drag_rect.position() + Vector::new(drag_rect.width + OFFSET, -OFFSET), globals::RESIZE_NODE_RADIUS);
 
-							let left_drag = Path::circle(drag_rect.position() + Vector::new(-OFFSET, drag_rect.height * 0.5), -globals::RESIZE_NODE_RADIUS);
-							let right_drag = Path::circle(drag_rect.position() + Vector::new(drag_rect.width + OFFSET, drag_rect.height * 0.5), -globals::RESIZE_NODE_RADIUS);
+							let left_drag = geometry::Path::circle(drag_rect.position() + Vector::new(-OFFSET, drag_rect.height * 0.5), -globals::RESIZE_NODE_RADIUS);
+							let right_drag = geometry::Path::circle(drag_rect.position() + Vector::new(drag_rect.width + OFFSET, drag_rect.height * 0.5), -globals::RESIZE_NODE_RADIUS);
 
-							let bottom_left_drag = Path::circle(drag_rect.position() + Vector::new(-OFFSET, drag_rect.height + OFFSET), globals::RESIZE_NODE_RADIUS);
-							let bottom_drag = Path::circle(drag_rect.position() + Vector::new(drag_rect.width * 0.5, drag_rect.height + OFFSET), globals::RESIZE_NODE_RADIUS);
-							let bottom_right_drag = Path::circle(drag_rect.position() + Vector::new(drag_rect.width + OFFSET, drag_rect.height + OFFSET), globals::RESIZE_NODE_RADIUS);
+							let bottom_left_drag = geometry::Path::circle(drag_rect.position() + Vector::new(-OFFSET, drag_rect.height + OFFSET), globals::RESIZE_NODE_RADIUS);
+							let bottom_drag = geometry::Path::circle(drag_rect.position() + Vector::new(drag_rect.width * 0.5, drag_rect.height + OFFSET), globals::RESIZE_NODE_RADIUS);
+							let bottom_right_drag = geometry::Path::circle(drag_rect.position() + Vector::new(drag_rect.width + OFFSET, drag_rect.height + OFFSET), globals::RESIZE_NODE_RADIUS);
 
 							frame.fill(&top_left_drag, selection_color);
 							frame.fill(&top_drag, selection_color);
@@ -294,7 +294,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 									let mut frame = renderer.new_frame(*viewport);
 
 									let fill = (self.style.overlap_color)(theme);
-									let stroke = Stroke::default().with_color((self.style.overlap_border_color)(theme)).with_width(self.style.overlap_border_width);
+									let stroke = geometry::Stroke::default().with_color((self.style.overlap_border_color)(theme)).with_width(self.style.overlap_border_width);
 
 									for overlap in overlaps {
 										frame.fill_rectangle(overlap.position(), overlap.size(), fill);
@@ -728,15 +728,15 @@ impl<'a> TilemapCanvas {
 		// draw background
 		renderer.with_layer(*viewport, |renderer| {
 
-			let background_line_stroke = Stroke::default().with_color((self.style.background_line_color)(theme));
+			let background_line_stroke = geometry::Stroke::default().with_color((self.style.background_line_color)(theme));
 
 			let mut frame = renderer.new_frame(*viewport);
 
 			let viewport_right = viewport.x + viewport.width;
 			let viewport_bottom = viewport.y + viewport.height;
 
-			let x_axis_line = Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
-			let y_axis_line = Path::line(Point::new(0.0, viewport.y), Point::new(0.0, viewport_bottom));
+			let x_axis_line = geometry::Path::line(Point::new(viewport.x, 0.0), Point::new(viewport_right, 0.0));
+			let y_axis_line = geometry::Path::line(Point::new(0.0, viewport.y), Point::new(0.0, viewport_bottom));
 
 			frame.stroke(&x_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
 			frame.stroke(&y_axis_line, background_line_stroke.with_width(self.style.axis_line_width));
@@ -761,11 +761,11 @@ impl<'a> TilemapCanvas {
 				
 				let mut horizontal_stroke = background_line_stroke.with_width(self.style.grid_line_width);
 				let h_segments = [self.style.grid_line_length, tile_width - self.style.grid_line_length];
-				horizontal_stroke.line_dash = LineDash { segments: &h_segments, offset: 0 };
+				horizontal_stroke.line_dash = geometry::LineDash { segments: &h_segments, offset: 0 };
 
 				let mut vertical_stroke = background_line_stroke.with_width(self.style.grid_line_width);
 				let v_segments = [self.style.grid_line_length, tile_height - self.style.grid_line_length];
-				vertical_stroke.line_dash = LineDash { segments: &v_segments, offset: 0 };
+				vertical_stroke.line_dash = geometry::LineDash { segments: &v_segments, offset: 0 };
 
 				let left = viewport.x - (viewport.x % tile_width);
 				let top = viewport.y - (viewport.y % tile_height);
@@ -775,7 +775,7 @@ impl<'a> TilemapCanvas {
 				for y in 0..v_gridline_count {
 					let y_pos = y as f32 * tile_height + top;
 
-					let line = Path::line(Point::new(left + gridline_offset, y_pos), Point::new(viewport_right, y_pos));
+					let line = geometry::Path::line(Point::new(left + gridline_offset, y_pos), Point::new(viewport_right, y_pos));
 
 					frame.stroke(&line, horizontal_stroke);
 				}
@@ -783,7 +783,7 @@ impl<'a> TilemapCanvas {
 				for x in 0..h_gridline_count {
 					let x_pos = x as f32 * tile_width + left;
 
-					let line = Path::line(Point::new(x_pos, top + gridline_offset), Point::new(x_pos, viewport_bottom));
+					let line = geometry::Path::line(Point::new(x_pos, top + gridline_offset), Point::new(x_pos, viewport_bottom));
 
 					frame.stroke(&line, vertical_stroke);
 				}
@@ -948,9 +948,9 @@ impl<'a> TilemapCanvas {
 			renderer.with_translation(map_pos, |renderer| {
 				let mut frame = renderer.new_frame(*viewport - map_pos);
 
-				let rect = Path::rectangle(Point::ORIGIN, map_rect.size());
+				let rect = geometry::Path::rectangle(Point::ORIGIN, map_rect.size());
 
-				let border_stroke = Stroke::default().with_color((self.style.placement_border_color)(theme)).with_width(self.style.placement_border_width);
+				let border_stroke = geometry::Stroke::default().with_color((self.style.placement_border_color)(theme)).with_width(self.style.placement_border_width);
 				
 				frame.fill(&rect, (self.style.placement_background_color)(theme));
 				frame.stroke(&rect, border_stroke);
@@ -967,11 +967,11 @@ impl<'a> TilemapCanvas {
 			
 			let overlap = map_rect.get_overlaps(map_rects);
 
-			let overlap_stroke = Stroke::default().with_color((self.style.overlap_border_color)(theme)).with_width(self.style.overlap_border_width);
+			let overlap_stroke = geometry::Stroke::default().with_color((self.style.overlap_border_color)(theme)).with_width(self.style.overlap_border_width);
 			let overlap_fill = (self.style.overlap_color)(theme);
 
 			for rect in overlap {
-				let path = Path::rectangle(rect.position(), rect.size());
+				let path = geometry::Path::rectangle(rect.position(), rect.size());
 
 				frame.stroke(&path, overlap_stroke);
 				frame.fill(&path, overlap_fill);
