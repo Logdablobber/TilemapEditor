@@ -1,337 +1,374 @@
-use std::{path::PathBuf, rc::Rc, sync::{Arc, Mutex}};
+use std::{ path::PathBuf, rc::Rc, sync::{ Arc, Mutex } };
 
-use iced::{Color, Point, Rectangle, Size, Task, Vector, advanced::graphics::geometry, widget::{canvas, image::{Allocation, FilterMethod, Handle}}};
+use iced::{
+    Color,
+    Point,
+    Rectangle,
+    Size,
+    Task,
+    Vector,
+    advanced::graphics::geometry,
+    widget::{ canvas, image::{ Allocation, FilterMethod, Handle } },
+};
 use image::Pixel;
-use serde::{Deserialize, Serialize};
+use serde::{ Deserialize, Serialize };
 
-use crate::{Message, log_err, tilesets::tile_animation::TileAnimation, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, id::ID, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
+use crate::{
+    Message,
+    log_err,
+    tilesets::tile_animation::TileAnimation,
+    updating::dialog::{ DialogsEvent, TilesetDialogEvent },
+    utils::{ extensions::vector::as_point as _, id::ID, image_loader::{ ImageLoader, ImgBuffer } },
+    widgets::property_editor::property::{ HasProperties, Property, PropertyGroup, PropertyType },
+};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TilesetData {
-	pub text: String,
-	pub id: ID,
-	pub source_file: PathBuf,
-	pub tile_height: u32,
-	pub tile_width: u32,
-	pub first_guid: usize, // just for serialization
-	pub animations: Vec<TileAnimation>
+    pub text: String,
+    pub id: ID,
+    pub source_file: PathBuf,
+    pub tile_height: u32,
+    pub tile_width: u32,
+    pub first_guid: usize, // just for serialization
+    pub animations: Vec<TileAnimation>,
 }
 
 impl TilesetData {
-	fn on_modified(id: ID, value: Property) -> Message {
-		Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::UpdateProperty(id, value))))
-	}
+    fn on_modified(id: ID, value: Property) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::UpdateProperty(id, value)))
+        )
+    }
 }
 
 impl HasProperties for TilesetData {
-	fn get_properties(&self) -> Vec<PropertyGroup> {
-		vec![
-			PropertyGroup {
-				name: "Tileset".to_string(),
-				properties: vec![
-					Property::new(
-						self.id.clone(), 
-						"Name",
-						PropertyType::String(self.text.clone()),
-						Some(Box::new(Self::on_modified))),
-					Property::new(
-						self.id.clone(),
-						"Id",
-						PropertyType::String(self.id.to_string()),
-						None),
-					Property::new(
-						self.id.clone(),
-						"File",
-						PropertyType::String(self.source_file.clone().into_string().unwrap()),
-						None),
-					// TODO: add tileset image preview
-				]
-			},
-			PropertyGroup {
-				name: String::new(),
-				properties: vec![
-					Property::new(
-						self.id.clone(),
-						"Tile Width",
-						PropertyType::Uint(self.tile_width.to_string()),
-						Some(Box::new(Self::on_modified))
-					),
-					Property::new(
-						self.id.clone(),
-						"Tile Height",
-						PropertyType::Uint(self.tile_height.to_string()),
-						Some(Box::new(Self::on_modified))
-					)
-				]
-			}
-		]
-	}
+    fn get_properties(&self) -> Vec<PropertyGroup> {
+        vec![
+            PropertyGroup {
+                name: "Tileset".to_string(),
+                properties: vec![
+                    Property::new(
+                        self.id.clone(),
+                        "Name",
+                        PropertyType::String(self.text.clone()),
+                        Some(Box::new(Self::on_modified))
+                    ),
+                    Property::new(
+                        self.id.clone(),
+                        "Id",
+                        PropertyType::String(self.id.to_string()),
+                        None
+                    ),
+                    Property::new(
+                        self.id.clone(),
+                        "File",
+                        PropertyType::String(self.source_file.clone().into_string().unwrap()),
+                        None
+                    )
+                    // TODO: add tileset image preview
+                ],
+            },
+            PropertyGroup {
+                name: String::new(),
+                properties: vec![
+                    Property::new(
+                        self.id.clone(),
+                        "Tile Width",
+                        PropertyType::Uint(self.tile_width.to_string()),
+                        Some(Box::new(Self::on_modified))
+                    ),
+                    Property::new(
+                        self.id.clone(),
+                        "Tile Height",
+                        PropertyType::Uint(self.tile_height.to_string()),
+                        Some(Box::new(Self::on_modified))
+                    )
+                ],
+            }
+        ]
+    }
 
-	fn update_property(&mut self, value: &Property) {
-		match value.name.as_str() {
-			"Name" => {
-				if let PropertyType::String(name) = &value.value {
-					self.text = name.clone();
-				}
-			},
-			"File" => {
-				if let PropertyType::String(file) = &value.value {
-					self.source_file = PathBuf::from(file);
-				}
-			},
-			"Tile Width" => {
-				if let PropertyType::Uint(width) = &value.value {
-					self.tile_width = width.parse().unwrap();
-				}
-			},
-			"Tile Height" => {
-				if let PropertyType::Uint(height) = &value.value {
-					self.tile_height = height.parse().unwrap();
-				}
-			},
-			_ => {
-				log_err!("Unknown tileset property '{}'", value.name)
-			}
-		}
-	}
+    fn update_property(&mut self, value: &Property) {
+        match value.name.as_str() {
+            "Name" => {
+                if let PropertyType::String(name) = &value.value {
+                    self.text = name.clone();
+                }
+            }
+            "File" => {
+                if let PropertyType::String(file) = &value.value {
+                    self.source_file = PathBuf::from(file);
+                }
+            }
+            "Tile Width" => {
+                if let PropertyType::Uint(width) = &value.value {
+                    self.tile_width = width.parse().unwrap();
+                }
+            }
+            "Tile Height" => {
+                if let PropertyType::Uint(height) = &value.value {
+                    self.tile_height = height.parse().unwrap();
+                }
+            }
+            _ => { log_err!("Unknown tileset property '{}'", value.name) }
+        }
+    }
 }
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetImage {
-	pub source_file: PathBuf,
-	pub source: Arc<ImgBuffer>,
-	pub alloc: Arc<Mutex<Option<Allocation>>>,
+    pub source_file: PathBuf,
+    pub source: Arc<ImgBuffer>,
+    pub alloc: Arc<Mutex<Option<Allocation>>>,
 }
 #[derive(Debug, Default, Clone)]
 pub struct Tileset {
-	pub text: Box<str>,
-	pub id: ID,
-	pub cols: u32,
-	pub rows: u32,
-	pub image: TilesetImage,
-	tile_average_colors: Rc<Vec<Option<Color>>>,
-	pub tile_height: u32,
-	pub tile_width: u32,
-	pub first_guid: usize,
-	pub animations: Vec<TileAnimation>
+    pub text: Box<str>,
+    pub id: ID,
+    pub cols: u32,
+    pub rows: u32,
+    pub image: TilesetImage,
+    tile_average_colors: Rc<Vec<Option<Color>>>,
+    pub tile_height: u32,
+    pub tile_width: u32,
+    pub first_guid: usize,
+    pub animations: Vec<TileAnimation>,
 }
 
 impl Tileset {
-	pub fn new(mut data: TilesetData) -> Option<Self> {
-		if data.tile_width < 1 {
-			data.tile_width = 1;
-		}
-		
-		if data.tile_height < 1 {
-			data.tile_height = 1;
-		}
+    pub fn new(mut data: TilesetData) -> Option<Self> {
+        if data.tile_width < 1 {
+            data.tile_width = 1;
+        }
 
-		let image = ImageLoader::load(&data.source_file.clone().into_string().unwrap(), false);
+        if data.tile_height < 1 {
+            data.tile_height = 1;
+        }
 
-		if image.is_none() {
-			return None;
-		}
+        let image = ImageLoader::load(&data.source_file.clone().into_string().unwrap(), false);
 
-		let tileset_image = TilesetImage {
-			source_file: data.source_file.to_owned(),
-			source: Arc::new(image.unwrap()),
-			alloc: Arc::new(Mutex::new(None))
-		};
+        if image.is_none() {
+            return None;
+        }
 
-		return Some(Self::with_source(data, tileset_image));
-	}
+        let tileset_image = TilesetImage {
+            source_file: data.source_file.to_owned(),
+            source: Arc::new(image.unwrap()),
+            alloc: Arc::new(Mutex::new(None)),
+        };
 
-	pub fn with_source(data: TilesetData, source: TilesetImage) -> Self {
+        return Some(Self::with_source(data, tileset_image));
+    }
 
-		let source_image = &source.source;
+    pub fn with_source(data: TilesetData, source: TilesetImage) -> Self {
+        let source_image = &source.source;
 
-		let cols = source_image.width() / data.tile_width;
-		let rows = source_image.height() / data.tile_height;
+        let cols = source_image.width() / data.tile_width;
+        let rows = source_image.height() / data.tile_height;
 
-		let mut tile_average_colors = Vec::with_capacity((cols * rows) as usize);
+        let mut tile_average_colors = Vec::with_capacity((cols * rows) as usize);
 
-		for y in 0..rows {
-			for x in 0..cols {
-				let mut total_red = 0.0;
-				let mut total_green = 0.0;
-				let mut total_blue = 0.0;
-				let mut pixel_count = 0.0_f32;
+        for y in 0..rows {
+            for x in 0..cols {
+                let mut total_red = 0.0;
+                let mut total_green = 0.0;
+                let mut total_blue = 0.0;
+                let mut pixel_count = 0.0_f32;
 
-				for y1 in 0..data.tile_height {
-					for x1 in 0..data.tile_width {
-						let x_pos = x * data.tile_width + x1;
-						let y_pos = y * data.tile_height + y1;
+                for y1 in 0..data.tile_height {
+                    for x1 in 0..data.tile_width {
+                        let x_pos = x * data.tile_width + x1;
+                        let y_pos = y * data.tile_height + y1;
 
-						let pixel = source_image.get_pixel(x_pos, y_pos);
+                        let pixel = source_image.get_pixel(x_pos, y_pos);
 
-						if pixel.alpha() == 0 {
-							continue;
-						}
+                        if pixel.alpha() == 0 {
+                            continue;
+                        }
 
-						// divide alpha by 255^2 so that I don't have to divide
-						// each of the other components too
-						let alpha_f32 = pixel.alpha() as f32 / (255.0 * 255.0);
-						total_red += pixel[0] as f32 * alpha_f32;
-						total_green += pixel[1] as f32 * alpha_f32;
-						total_blue += pixel[2] as f32 * alpha_f32;
-						pixel_count += 1.0;
-					}
-				}
+                        // divide alpha by 255^2 so that I don't have to divide
+                        // each of the other components too
+                        let alpha_f32 = (pixel.alpha() as f32) / (255.0 * 255.0);
+                        total_red += (pixel[0] as f32) * alpha_f32;
+                        total_green += (pixel[1] as f32) * alpha_f32;
+                        total_blue += (pixel[2] as f32) * alpha_f32;
+                        pixel_count += 1.0;
+                    }
+                }
 
-				if pixel_count == 0.0 {
-					tile_average_colors.push(None);
-					continue;
-				}
+                if pixel_count == 0.0 {
+                    tile_average_colors.push(None);
+                    continue;
+                }
 
-				let color = Color::from_rgba(total_red / pixel_count, total_green / pixel_count, total_blue / pixel_count, 1.0);
+                let color = Color::from_rgba(
+                    total_red / pixel_count,
+                    total_green / pixel_count,
+                    total_blue / pixel_count,
+                    1.0
+                );
 
-				tile_average_colors.push(Some(color));
-			}
-		}
+                tile_average_colors.push(Some(color));
+            }
+        }
 
-		return Self::with_averages(data, source, Rc::new(tile_average_colors))
-	}
+        return Self::with_averages(data, source, Rc::new(tile_average_colors));
+    }
 
-	pub fn with_averages(data: TilesetData, source: TilesetImage, averages: Rc<Vec<Option<Color>>>) -> Self {
-		let cols = source.source.width() / data.tile_width;
-		let rows = source.source.height() / data.tile_height;
+    pub fn with_averages(
+        data: TilesetData,
+        source: TilesetImage,
+        averages: Rc<Vec<Option<Color>>>
+    ) -> Self {
+        let cols = source.source.width() / data.tile_width;
+        let rows = source.source.height() / data.tile_height;
 
-		return Self {
-			text: data.text.into_boxed_str(),
-			id: data.id,
-			cols: cols,
-			rows: rows,
-			image: source,
-			tile_average_colors: averages,
-			tile_height: data.tile_height,
-			tile_width: data.tile_width,
-			first_guid: 1, // this will get set in TileSetCollection
-			animations: data.animations
-		}
-	}
+        return Self {
+            text: data.text.into_boxed_str(),
+            id: data.id,
+            cols: cols,
+            rows: rows,
+            image: source,
+            tile_average_colors: averages,
+            tile_height: data.tile_height,
+            tile_width: data.tile_width,
+            first_guid: 1, // this will get set in TileSetCollection
+            animations: data.animations,
+        };
+    }
 
-	pub fn init(&self) -> Task<Message> {
+    pub fn init(&self) -> Task<Message> {
+        if self.image.alloc.lock().unwrap().is_some() {
+            return Task::none();
+        }
 
-		if self.image.alloc.lock().unwrap().is_some() {
-			return Task::none();
-		}
+        let handle = Handle::from_rgba(
+            self.image.source.width(),
+            self.image.source.height(),
+            self.image.source.as_raw().to_owned()
+        );
 
-		let handle = Handle::from_rgba(self.image.source.width(), self.image.source.height(), self.image.source.as_raw().to_owned());
+        let alloc_clone = self.image.alloc.clone();
 
-		let alloc_clone = self.image.alloc.clone();
+        return iced::widget::image::allocate(handle).map(move |alloc_res| {
+            if let Ok(alloc) = alloc_res {
+                let mut alloc_lock = alloc_clone.lock().unwrap();
 
-		return iced::widget::image::allocate(handle).map(move |alloc_res| {
-			if let Ok(alloc) = alloc_res {
-				
-				let mut alloc_lock = alloc_clone.lock().unwrap();
+                *alloc_lock = Some(alloc);
+            }
+            Message::None
+        });
+    }
 
-				*alloc_lock = Some(alloc);
-			}
-			Message::None
-		});
-	}
+    pub fn draw_tile(
+        &self,
+        frame: &mut canvas::Frame,
+        tile_id: u32,
+        pos: Vector,
+        bounds: &Rectangle
+    ) {
+        let alloc_lock = self.image.alloc.lock().unwrap();
 
-	pub fn draw_tile(&self, 
-						frame: &mut canvas::Frame, 
-						tile_id: u32, 
-						pos: Vector,
-						bounds: &Rectangle) {
-		let alloc_lock = self.image.alloc.lock().unwrap();
+        if let Some(source) = alloc_lock.as_ref() {
+            let x = ((tile_id % self.cols) * self.tile_width) as f32;
+            let y = ((tile_id / self.cols) * self.tile_height) as f32;
 
-		if let Some(source) = alloc_lock.as_ref() {
+            let size = Size::new(
+                (self.tile_width * self.cols) as f32,
+                (self.tile_height * self.rows) as f32
+            );
 
-			let x = ((tile_id % self.cols) * self.tile_width) as f32;
-			let y = ((tile_id / self.cols) * self.tile_height) as f32;
+            let image_bounds = Rectangle::new(Point::new(-x, -y) + pos, size);
 
-			let size = Size::new((self.tile_width * self.cols) as f32, (self.tile_height * self.rows) as f32);
+            let clip_bounds = Rectangle::new(
+                pos.as_point(),
+                Size::new(self.tile_width as f32, self.tile_height as f32)
+            ).intersection(bounds);
 
-			let image_bounds = Rectangle::new(Point::new(-x, -y) + pos, size);
+            if clip_bounds.is_none() {
+                return;
+            }
 
-			let clip_bounds = Rectangle::new(pos.as_point(), Size::new(self.tile_width as f32, self.tile_height as f32)).intersection(bounds);
+            let image = geometry::Image
+                ::new(source.handle())
+                .filter_method(FilterMethod::Nearest)
+                .snap(true);
 
-			if clip_bounds.is_none() {
-				return;
-			}
+            frame.with_clip(clip_bounds.unwrap(), |frame| {
+                frame.draw_image(image_bounds, image);
+            });
+        }
+    }
 
-			let image = geometry::Image::new(source.handle()).filter_method(FilterMethod::Nearest).snap(true);
+    pub fn get_averages(&self) -> Rc<Vec<Option<Color>>> {
+        self.tile_average_colors.clone()
+    }
 
-			frame.with_clip(clip_bounds.unwrap(), |frame| {
-				frame.draw_image(image_bounds, image);
-			});
-		}
-	}
+    pub fn get_tile_average(&self, index: usize) -> Option<Color> {
+        self.tile_average_colors[index]
+    }
 
-	pub fn get_averages(&self) -> Rc<Vec<Option<Color>>> {
-		self.tile_average_colors.clone()
-	}
-
-	pub fn get_tile_average(&self, index: usize) -> Option<Color> {
-
-		self.tile_average_colors[index]
-	}
-
-	pub fn count(&self) -> usize {
-		(self.cols * self.rows) as usize
-	}
+    pub fn count(&self) -> usize {
+        (self.cols * self.rows) as usize
+    }
 }
 
 impl std::fmt::Display for Tileset {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		f.write_str(&self.text)
-	}
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
 }
 
 impl std::fmt::Display for TilesetData {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		f.write_str(&self.text)
-	}
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
 }
 
 impl From<&Tileset> for TilesetData {
-	fn from(value: &Tileset) -> Self {
-		Self {
-			text: value.text.clone().into_string(),
-			id: value.id,
-			source_file: value.image.source_file.to_owned(),
-			tile_height: value.tile_height,
-			tile_width: value.tile_width,
-			first_guid: value.first_guid,
-			animations: value.animations.clone()
-		}
-	}
+    fn from(value: &Tileset) -> Self {
+        Self {
+            text: value.text.clone().into_string(),
+            id: value.id,
+            source_file: value.image.source_file.to_owned(),
+            tile_height: value.tile_height,
+            tile_width: value.tile_width,
+            first_guid: value.first_guid,
+            animations: value.animations.clone(),
+        }
+    }
 }
 
 impl From<&TilesetData> for Tileset {
-	fn from(value: &TilesetData) -> Self {
-		Self::new(value.clone()).expect(format!("Failed to load tileset with source file {:?}", value.source_file).as_str())
-	}
+    fn from(value: &TilesetData) -> Self {
+        Self::new(value.clone()).expect(
+            format!("Failed to load tileset with source file {:?}", value.source_file).as_str()
+        )
+    }
 }
 
 impl From<TilesetData> for Tileset {
-	fn from(value: TilesetData) -> Self {
-		let source = value.source_file.clone();
+    fn from(value: TilesetData) -> Self {
+        let source = value.source_file.clone();
 
-		Self::new(value).expect(format!("Failed to load tileset with source file {:?}", source).as_str())
-	}
+        Self::new(value).expect(
+            format!("Failed to load tileset with source file {:?}", source).as_str()
+        )
+    }
 }
 
 impl Serialize for Tileset {
-	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-	where
-		S: serde::Serializer {
-		let data = TilesetData::from(self);
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        let data = TilesetData::from(self);
 
-		data.serialize(serializer)
-	}
+        data.serialize(serializer)
+    }
 }
 
 impl<'de> Deserialize<'de> for Tileset {
-	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-	where
-		D: serde::Deserializer<'de>
-	{
-		let data = TilesetData::deserialize(deserializer);
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        let data = TilesetData::deserialize(deserializer);
 
-		data.map(|tileset_data| tileset_data.into())
-	}
+        data.map(|tileset_data| tileset_data.into())
+    }
 }

@@ -1,187 +1,203 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{ cell::RefCell, rc::Rc };
 
-use iced::{Point, Rectangle, Size};
-use serde::{Deserialize, Serialize};
+use iced::{ Point, Rectangle, Size };
+use serde::{ Deserialize, Serialize };
 
-use crate::{Message, tile_selection::TileSelectionPoint, tilemap::{layer_definition::{LayerDefinitionCollection, LayerType}, tilemap_layer::{LayerData, TileLayer, TilemapLayer}}, updating::tilemap::TilemapEvent, utils::{extensions::vec::find_pop, id::ID}, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}, tilemap_canvas::ResizeDrag}};
+use crate::{
+    Message,
+    tile_selection::TileSelectionPoint,
+    tilemap::{
+        layer_definition::{ LayerDefinitionCollection, LayerType },
+        tilemap_layer::{ LayerData, TileLayer, TilemapLayer },
+    },
+    updating::tilemap::TilemapEvent,
+    utils::{ extensions::vec::find_pop, id::ID },
+    widgets::{
+        property_editor::property::{ HasProperties, Property, PropertyGroup, PropertyType },
+        tilemap_canvas::ResizeDrag,
+    },
+};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Tilemap {
-	pub name: String,
-	pub id: ID,
-	pub x: i32,
-	pub y: i32,
-	pub width: usize,
-	pub height: usize,
-	pub depth: i32, // TODO: Implement
-	pub layers: Vec<TilemapLayer>,
-	pub properties: Vec<Property>
+    pub name: String,
+    pub id: ID,
+    pub x: i32,
+    pub y: i32,
+    pub width: usize,
+    pub height: usize,
+    pub depth: i32, // TODO: Implement
+    pub layers: Vec<TilemapLayer>,
+    pub properties: Vec<Property>,
 }
 
 impl Tilemap {
-	pub fn init(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
-		for layer in &mut self.layers {
-			layer.init(layer_defs.clone());
-		}
-	}
+    pub fn init(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
+        for layer in &mut self.layers {
+            layer.init(layer_defs.clone());
+        }
+    }
 
-	pub fn get_layer(&self, id: ID) -> Option<&TilemapLayer> {
-		self.layers.iter().find(|x| x.id == id)
-	}
+    pub fn get_layer(&self, id: ID) -> Option<&TilemapLayer> {
+        self.layers.iter().find(|x| x.id == id)
+    }
 
-	pub fn get_layer_mut(&mut self, id: ID) -> Option<&mut TilemapLayer> {
-		self.layers.iter_mut().find(|x| x.id == id)
-	}
+    pub fn get_layer_mut(&mut self, id: ID) -> Option<&mut TilemapLayer> {
+        self.layers.iter_mut().find(|x| x.id == id)
+    }
 
-	pub fn update_layers(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
+    pub fn update_layers(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
+        let new_layer_defs = layer_defs.borrow();
+        let layer_count = new_layer_defs.count();
 
-		let new_layer_defs = layer_defs.borrow();
-		let layer_count = new_layer_defs.count();
+        let mut new_layers = Vec::with_capacity(layer_count);
 
-		let mut new_layers = Vec::with_capacity(layer_count);
-	
-		for i in 0..layer_count {
+        for i in 0..layer_count {
+            let layer_def = new_layer_defs.get_layer(i);
 
-			let layer_def = new_layer_defs.get_layer(i);
+            if
+                let Some(existing_layer) = self.layers.find_pop(
+                    |layer: &TilemapLayer| layer.id == layer_def.id
+                ) &&
+                layer_def.layer_type.is_same(&existing_layer)
+            {
+                new_layers.push(existing_layer.clone());
+            } else {
+                let mut layer = TilemapLayer {
+                    layer_defs: layer_defs.clone(),
+                    id: layer_def.id,
+                    enabled: true,
+                    visible: true,
 
-			if let Some(existing_layer) = self.layers.find_pop(|layer: &TilemapLayer| layer.id == layer_def.id) &&
-				layer_def.layer_type.is_same(&existing_layer) {
-				new_layers.push(existing_layer.clone());
-			}
-			else {
-				let mut layer = TilemapLayer {
-					layer_defs: layer_defs.clone(),
-					id: layer_def.id,
-					enabled: true,
-					visible: true,
-					
-					layer_data: match layer_def.layer_type {
-						LayerType::None => panic!("Added non-existent layer"),
-						LayerType::TileLayer(tile_layer) => {
-							let cols = (self.width as f32 / tile_layer.tile_width as f32).ceil() as usize;
-							let rows = (self.height as f32 / tile_layer.tile_height as f32).ceil() as usize;
+                    layer_data: match layer_def.layer_type {
+                        LayerType::None => panic!("Added non-existent layer"),
+                        LayerType::TileLayer(tile_layer) => {
+                            let cols = (
+                                (self.width as f32) / (tile_layer.tile_width as f32)
+                            ).ceil() as usize;
+                            let rows = (
+                                (self.height as f32) / (tile_layer.tile_height as f32)
+                            ).ceil() as usize;
 
-							LayerData::TileLayer(TileLayer::new(cols, rows))},
-						LayerType::ObjectLayer => todo!(),
-					}
-				};
+                            LayerData::TileLayer(TileLayer::new(cols, rows))
+                        }
+                        LayerType::ObjectLayer => todo!(),
+                    },
+                };
 
-				layer.init(layer_defs.clone());
+                layer.init(layer_defs.clone());
 
-				new_layers.push(layer);
-			}
-		}
+                new_layers.push(layer);
+            }
+        }
 
-		self.layers = new_layers;
-	}
+        self.layers = new_layers;
+    }
 
-	pub fn update_size(&mut self, 
-						anchor: ResizeDrag, 
-						new_pos: Point, 
-						new_size: Size) {
-		self.x = new_pos.x as i32;
-		self.y = new_pos.y as i32;
+    pub fn update_size(&mut self, anchor: ResizeDrag, new_pos: Point, new_size: Size) {
+        self.x = new_pos.x as i32;
+        self.y = new_pos.y as i32;
 
-		self.width = new_size.width as usize;
-		self.height = new_size.height as usize;
+        self.width = new_size.width as usize;
+        self.height = new_size.height as usize;
 
-		if matches!(anchor, ResizeDrag::None | ResizeDrag::Center) {
-			return;
-		}
+        if matches!(anchor, ResizeDrag::None | ResizeDrag::Center) {
+            return;
+        }
 
-		for layer in &mut self.layers {
-			if let Some(tile_layer) = layer.tile_layer_mut() {
-				tile_layer.update_size(anchor, new_size);
-			}
-		}
-	}
+        for layer in &mut self.layers {
+            if let Some(tile_layer) = layer.tile_layer_mut() {
+                tile_layer.update_size(anchor, new_size);
+            }
+        }
+    }
 
-	pub fn get_rect(&self) -> Rectangle {
-		Rectangle::new(Point::new(self.x as f32, self.y as f32), Size::new(self.width as f32, self.height as f32))
-	}
+    pub fn get_rect(&self) -> Rectangle {
+        Rectangle::new(
+            Point::new(self.x as f32, self.y as f32),
+            Size::new(self.width as f32, self.height as f32)
+        )
+    }
 
-	fn on_modified(id: ID, value: Property) -> Message {
-		Message::Tilemap(TilemapEvent::UpdateProperty(id, value))
-	}
+    fn on_modified(id: ID, value: Property) -> Message {
+        Message::Tilemap(TilemapEvent::UpdateProperty(id, value))
+    }
 
-	pub fn get_tiles(&mut self, 
-					layer_id: ID,
-					x: usize,
-					y: usize,
-					width: usize,
-					height: usize,
-					replace: Option<u32>) -> Option<Vec<TileSelectionPoint>> {
+    pub fn get_tiles(
+        &mut self,
+        layer_id: ID,
+        x: usize,
+        y: usize,
+        width: usize,
+        height: usize,
+        replace: Option<u32>
+    ) -> Option<Vec<TileSelectionPoint>> {
+        let layer_maybe = self.get_layer_mut(layer_id);
 
-		let layer_maybe = self.get_layer_mut(layer_id);
+        if let Some(layer) = layer_maybe && let Some(tile_layer) = layer.tile_layer_mut() {
+            return Some(tile_layer.get_tiles(x, y, width, height, replace));
+        }
 
-		if let Some(layer) = layer_maybe &&
-			let Some(tile_layer) = layer.tile_layer_mut() {
-			return Some(tile_layer.get_tiles(x, y, width, height, replace));
-		}
-
-		None
-	}
+        None
+    }
 }
 
 impl HasProperties for Tilemap {
-	fn get_properties(&self) -> Vec<PropertyGroup> {
-		vec![
-			PropertyGroup {
-				name: "Map Properties".to_string(),
-				properties: vec![
-					Property::new(
-						self.id, 
-						"Name", 
-						PropertyType::String(self.name.clone()), 
-						Some(Box::new(Self::on_modified))
-					),
-					Property::new(
-						self.id,
-						"Id",
-						PropertyType::String(self.id.to_string()),
-						None
-					),
-					Property::new(
-						self.id,
-						"Position",
-						PropertyType::Point(self.x.to_string(), self.y.to_string()),
-						Some(Box::new(Self::on_modified))
-					),
-					Property::new(
-						self.id,
-						"Size",
-						PropertyType::Size(self.width.to_string(), self.height.to_string()),
-						Some(Box::new(Self::on_modified))
-					),
-				]
-			},
-			PropertyGroup {
-				name: "Custom Properties".to_string(),
-				properties: self.properties.clone()
-			}
-		]
-	}
+    fn get_properties(&self) -> Vec<PropertyGroup> {
+        vec![
+            PropertyGroup {
+                name: "Map Properties".to_string(),
+                properties: vec![
+                    Property::new(
+                        self.id,
+                        "Name",
+                        PropertyType::String(self.name.clone()),
+                        Some(Box::new(Self::on_modified))
+                    ),
+                    Property::new(self.id, "Id", PropertyType::String(self.id.to_string()), None),
+                    Property::new(
+                        self.id,
+                        "Position",
+                        PropertyType::Point(self.x.to_string(), self.y.to_string()),
+                        Some(Box::new(Self::on_modified))
+                    ),
+                    Property::new(
+                        self.id,
+                        "Size",
+                        PropertyType::Size(self.width.to_string(), self.height.to_string()),
+                        Some(Box::new(Self::on_modified))
+                    )
+                ],
+            },
+            PropertyGroup {
+                name: "Custom Properties".to_string(),
+                properties: self.properties.clone(),
+            }
+        ]
+    }
 
-	fn update_property(&mut self, value: &Property) {
-		match value.name.as_str() {
-			"Name" if let PropertyType::String(name) = &value.value => {
-				self.name = name.clone();
-			},
-			"Position" if let PropertyType::Point(x, y) = &value.value => {
-				self.x = x.parse().unwrap_or_default();
-				self.y = y.parse().unwrap_or_default();
-			},
-			"Size" if let PropertyType::Size(width, height) = &value.value => {
-				self.width = width.parse().unwrap_or_default();
-				self.height = height.parse().unwrap_or_default();
-			},
-			_ => {
-				let property_maybe = self.properties.iter_mut().find(|property| property.name == value.name);
+    fn update_property(&mut self, value: &Property) {
+        match value.name.as_str() {
+            "Name" if let PropertyType::String(name) = &value.value => {
+                self.name = name.clone();
+            }
+            "Position" if let PropertyType::Point(x, y) = &value.value => {
+                self.x = x.parse().unwrap_or_default();
+                self.y = y.parse().unwrap_or_default();
+            }
+            "Size" if let PropertyType::Size(width, height) = &value.value => {
+                self.width = width.parse().unwrap_or_default();
+                self.height = height.parse().unwrap_or_default();
+            }
+            _ => {
+                let property_maybe = self.properties
+                    .iter_mut()
+                    .find(|property| property.name == value.name);
 
-				if let Some(property) = property_maybe {
-					property.value = value.value.clone();
-				}
-			}
-		}
-	}
+                if let Some(property) = property_maybe {
+                    property.value = value.value.clone();
+                }
+            }
+        }
+    }
 }

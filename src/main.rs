@@ -3,23 +3,23 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock};
+use std::sync::{ Arc, LazyLock };
 use std::fmt::Debug;
 
 use iced::advanced::Widget;
 use iced::window::Settings;
-use iced::{Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard};
-use iced::widget::{Id, Stack, container, float, themer};
-use iced_anim::{Animated, Easing};
+use iced::{ Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard };
+use iced::widget::{ Id, Stack, container, float, themer };
+use iced_anim::{ Animated, Easing };
 use iced_anim::animation::animation;
 use pathdiff::diff_paths;
 use rfd::FileDialog;
 
-use include_assets::{NamedArchive, include_dir};
-use crate::brush::tile_brush::{DefaultBrush, FillBrush, TileBrush};
-use crate::serialization::tilemap_serializer::{deserialize, serialize};
+use include_assets::{ NamedArchive, include_dir };
+use crate::brush::tile_brush::{ DefaultBrush, FillBrush, TileBrush };
+use crate::serialization::tilemap_serializer::{ deserialize, serialize };
 use crate::states::state_manager::StateManager;
-use crate::tile_selection::{TileSelection, TileSelectionPoint};
+use crate::tile_selection::{ TileSelection, TileSelectionPoint };
 use crate::tilemap::tilemap_world::TilemapWorld;
 use crate::tilesets::tileset::TilesetData;
 use crate::updating::animation::AnimationEvent;
@@ -30,12 +30,12 @@ use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
-use crate::utils::{globals, id};
-use crate::widgets::dialog_panel::{self, Dialog};
+use crate::utils::{ globals, id };
+use crate::widgets::dialog_panel::{ self, Dialog };
 use crate::widgets::primatives::nav_area::nav_area;
-use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
+use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
 use crate::widgets::tileset_canvas::TilesetSelection;
-use crate::widgets::{brush_selector, sidebar, toolbar};
+use crate::widgets::{ brush_selector, sidebar, toolbar };
 
 mod tilesets;
 mod utils;
@@ -49,296 +49,320 @@ mod tile_selection;
 mod updating;
 mod brush;
 
-static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(|| Arc::new(NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 19))));
+static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(||
+    Arc::new(NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 19)))
+);
 static ASSETS: LazyLock<Arc<Assets>> = LazyLock::new(|| Arc::new(Assets::init()));
 
 fn main() -> iced::Result {
+    let settings = Settings {
+        min_size: Some(Size::new(650.0, 480.0)),
 
-	let settings = Settings {
-		min_size: Some(Size::new(650.0, 480.0)),
+        ..Default::default()
+    };
 
-		..Default::default()
-	};
+    log!("Booting");
 
-	log!("Booting");
-
-	iced::application(Editor::default, Editor::update, Editor::view)
-		.subscription(key_subscription)
-		.title("Entropy Editor")
-		.window(settings)
-		.run()
+    iced::application(Editor::default, Editor::update, Editor::view)
+        .subscription(key_subscription)
+        .title("Entropy Editor")
+        .window(settings)
+        .run()
 }
 
 struct Editor {
-	world: Rc<RefCell<TilemapWorld>>,
-	theme: Theme,
+    world: Rc<RefCell<TilemapWorld>>,
+    theme: Theme,
 
-	sidebar_width: f32,
-	sidebar_padding: f32,
-	sidebar_open: bool,
-	sidebar_offset: Animated<f32>,
+    sidebar_width: f32,
+    sidebar_padding: f32,
+    sidebar_open: bool,
+    sidebar_offset: Animated<f32>,
 
-	toolbar_width: f32,
+    toolbar_width: f32,
 
-	tile_selection: TileSelection,
-	tileset_selection: TilesetSelection,
-	map_selection: MapSelectionState,
+    tile_selection: TileSelection,
+    tileset_selection: TilesetSelection,
+    map_selection: MapSelectionState,
 
-	state_manager: StateManager,
-	current_dialog: Option<Box<dyn Dialog>>,
+    state_manager: StateManager,
+    current_dialog: Option<Box<dyn Dialog>>,
 
-	editing_world: bool,
-	current_depth: i32,
+    editing_world: bool,
+    current_depth: i32,
 
-	brushes: Vec<Box<dyn TileBrush>>,
-	selected_brush: usize,
-	brush_selector_open: bool,
-	brush_icon_rotation: Animated<f32>,
+    brushes: Vec<Box<dyn TileBrush>>,
+    selected_brush: usize,
+    brush_selector_open: bool,
+    brush_icon_rotation: Animated<f32>,
 
-	copy_buffer: Vec<TileSelectionPoint>
+    copy_buffer: Vec<TileSelectionPoint>,
 }
 
 impl Default for Editor {
-	fn default() -> Self {
-		Self {
-			world: Default::default(),
-			theme: Theme::Dark,
+    fn default() -> Self {
+        Self {
+            world: Default::default(),
+            theme: Theme::Dark,
 
-			sidebar_width: 300.0,
-			sidebar_padding: 10.0,
-			sidebar_open: true,
-			sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
+            sidebar_width: 300.0,
+            sidebar_padding: 10.0,
+            sidebar_open: true,
+            sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
 
-			toolbar_width: 40.0,
+            toolbar_width: 40.0,
 
-			// TODO: Move these to TilemapWorld as non-serialized values
-			tile_selection: Default::default(),
-			tileset_selection: Default::default(),
-			map_selection: Default::default(),
+            // TODO: Move these to TilemapWorld as non-serialized values
+            tile_selection: Default::default(),
+            tileset_selection: Default::default(),
+            map_selection: Default::default(),
 
-			current_dialog: Default::default(),
-			state_manager: StateManager::new(100),
+            current_dialog: Default::default(),
+            state_manager: StateManager::new(100),
 
-			editing_world: false,
-			current_depth: 0,
+            editing_world: false,
+            current_depth: 0,
 
-			brushes: vec![Box::new(DefaultBrush {}), Box::new(FillBrush {})],
-			selected_brush: 0,
-			brush_selector_open: false,
-			brush_icon_rotation: Animated::transition(0.0, Easing::LINEAR).very_quick(),
+            brushes: vec![Box::new(DefaultBrush {}), Box::new(FillBrush {})],
+            selected_brush: 0,
+            brush_selector_open: false,
+            brush_icon_rotation: Animated::transition(0.0, Easing::LINEAR).very_quick(),
 
-			copy_buffer: vec![]
-		}
-	}
+            copy_buffer: vec![],
+        }
+    }
 }
 
 fn key_subscription(_editor: &Editor) -> Subscription<Message> {
-	keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
+    keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
 }
 
 #[derive(Debug, Clone)]
 pub enum Message {
-	Input(InputEvent),
-	Tileset(TilesetEvent),
-	Tilemap(TilemapEvent),
-	World(WorldEvent),
-	State(StateEvent),
-	Dialog(DialogsEvent),
-	Animation(AnimationEvent),
-	Custom(String, String),
-	None,
+    Input(InputEvent),
+    Tileset(TilesetEvent),
+    Tilemap(TilemapEvent),
+    World(WorldEvent),
+    State(StateEvent),
+    Dialog(DialogsEvent),
+    Animation(AnimationEvent),
+    Custom(String, String),
+    None,
 }
 
 impl Editor {
-	// these are split up by update type
-	// each update method is in the updating folder
+    // these are split up by update type
+    // each update method is in the updating folder
     fn update(&mut self, message: Message) -> Task<Message> {
-		match message {
-			Message::Input(event) => {
-				return self.update_input(event)
-			},
+        match message {
+            Message::Input(event) => {
+                return self.update_input(event);
+            }
 
-			Message::Tilemap(event) => {
-				return self.update_tilemap(event)
-			},
+            Message::Tilemap(event) => {
+                return self.update_tilemap(event);
+            }
 
-			Message::Tileset(event) => {
-				return self.update_tileset(event)
-			},
+            Message::Tileset(event) => {
+                return self.update_tileset(event);
+            }
 
-			Message::State(event) => {
-				return self.update_state(event)
-			},
+            Message::State(event) => {
+                return self.update_state(event);
+            }
 
-			Message::Dialog(event) => {
-				return self.update_dialog(event)
-			},
+            Message::Dialog(event) => {
+                return self.update_dialog(event);
+            }
 
-			Message::World(event) => {
-				return self.update_world(event)
-			},
+            Message::World(event) => {
+                return self.update_world(event);
+            }
 
-			Message::Animation(event) => {
-				return self.update_animation(event)
-			}
-			_ => {}
-		}
+            Message::Animation(event) => {
+                return self.update_animation(event);
+            }
+            _ => {}
+        }
 
-		Task::none()
+        Task::none()
     }
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
+        let tilemap_canvas = Box::new(
+            TilemapCanvas::view(
+                Id::new("tilemap canvas"),
+                self.world.clone(),
+                self.tile_selection.clone(),
+                self.map_selection.clone(),
+                self.editing_world
+            )
+        );
 
-		let tilemap_canvas = Box::new(TilemapCanvas::view(Id::new("tilemap canvas"), self.world.clone(), self.tile_selection.clone(), self.map_selection.clone(), self.editing_world));
+        let content_offset = self.sidebar_width + self.sidebar_padding * 2.0;
 
-		let content_offset = self.sidebar_width + self.sidebar_padding * 2.0;
+        let mut content = vec![
+            container(
+                nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
+                    .id(Id::new("tilemap"))
+                    .zoom_threshold(globals::ZOOM_THRESHOLD)
+                    .on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
+                    .additional_offset(
+                        Vector::new(content_offset + *self.sidebar_offset.value(), 0.0)
+                    )
+            ).into(),
 
-		let mut content = vec![
-			container(
-				nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
-					.id(Id::new("tilemap"))
-					.zoom_threshold(globals::ZOOM_THRESHOLD)
-					.on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
-					.additional_offset(Vector::new(content_offset + *self.sidebar_offset.value(), 0.0))
-					).into(),
+            float(
+                sidebar::view(
+                    self.editing_world,
+                    self.world.clone(),
+                    &self.map_selection,
+                    &self.tileset_selection,
+                    self.sidebar_width,
+                    self.sidebar_padding
+                )
+            )
+                .translate(|_, _| Vector::new(*self.sidebar_offset.value(), 0.0))
+                .into(),
 
-			float(sidebar::view(
-						self.editing_world,
-						self.world.clone(), 
-						&self.map_selection, 
-						&self.tileset_selection,
-						self.sidebar_width,
-						self.sidebar_padding)).translate(|_,_| Vector::new(*self.sidebar_offset.value(), 0.0)).into(),
+            toolbar::view(
+                &self.tile_selection,
+                content_offset + *self.sidebar_offset.value(),
+                self.sidebar_padding,
+                &self.brush_icon_rotation,
+                self.toolbar_width
+            )
+        ];
 
-			toolbar::view(&self.tile_selection, content_offset + *self.sidebar_offset.value(), self.sidebar_padding, &self.brush_icon_rotation, self.toolbar_width),
-		];
+        if let Some(current_dialog) = &self.current_dialog {
+            content.push(dialog_panel::view(current_dialog.as_ref()));
+        }
 
-		if let Some(current_dialog) = &self.current_dialog {
-			content.push(dialog_panel::view(current_dialog.as_ref()));
-		}
+        if self.brush_selector_open {
+            content.push(
+                brush_selector::view(
+                    &self.brushes,
+                    self.selected_brush,
+                    content_offset +
+                        *self.sidebar_offset.value() +
+                        self.toolbar_width +
+                        self.sidebar_padding,
+                    self.sidebar_padding,
+                    self.toolbar_width
+                )
+            );
+        }
 
-		if self.brush_selector_open {
-			content.push(brush_selector::view(&self.brushes, self.selected_brush, content_offset + *self.sidebar_offset.value() + self.toolbar_width + self.sidebar_padding, self.sidebar_padding, self.toolbar_width));
-		}
-
-		themer(Some(self.theme.clone()),
-			animation(
-				&self.sidebar_offset,
-				Stack::from_vec(content))
-					.on_update(|value| Message::Animation(AnimationEvent::SidebarOffset(value))),
-			).background(get_background).into()
-		
+        themer(
+            Some(self.theme.clone()),
+            animation(&self.sidebar_offset, Stack::from_vec(content)).on_update(|value|
+                Message::Animation(AnimationEvent::SidebarOffset(value))
+            )
+        )
+            .background(get_background)
+            .into()
     }
 
-	fn toggle_sidebar(&mut self) {
-		self.sidebar_open = !self.sidebar_open;
+    fn toggle_sidebar(&mut self) {
+        self.sidebar_open = !self.sidebar_open;
 
-		if self.sidebar_open {
-			self.sidebar_offset.set_target(0.0);
-			log!("Opened Sidebar");
-		} else {
-			self.sidebar_offset.set_target(-(self.sidebar_width + self.sidebar_padding * 2.0));
-			log!("Closed Sidebar");
-		}
-	}
+        if self.sidebar_open {
+            self.sidebar_offset.set_target(0.0);
+            log!("Opened Sidebar");
+        } else {
+            self.sidebar_offset.set_target(-(self.sidebar_width + self.sidebar_padding * 2.0));
+            log!("Closed Sidebar");
+        }
+    }
 
-	fn load_world(&mut self, world: TilemapWorld) -> Message {
-		self.state_manager = StateManager::new(100);
-		self.world = Rc::new(RefCell::new(world));	
+    fn load_world(&mut self, world: TilemapWorld) -> Message {
+        self.state_manager = StateManager::new(100);
+        self.world = Rc::new(RefCell::new(world));
 
-		let world = self.world.borrow();
+        let world = self.world.borrow();
 
-		self.state_manager.save_state(&world);
+        self.state_manager.save_state(&world);
 
-		let selected_id;
+        let selected_id;
 
-		if let Some(first_map) = world.tilemaps.first() {
-			selected_id = Some(first_map.id);
-		}
-		else {
-			selected_id = None;
-		}
+        if let Some(first_map) = world.tilemaps.first() {
+            selected_id = Some(first_map.id);
+        } else {
+            selected_id = None;
+        }
 
-		self.map_selection = MapSelectionState { selected_map: selected_id, selected_layer: None };
-		self.tile_selection = TileSelection::default();
-		self.current_dialog = None;
-		self.sidebar_open = true;
-		self.tileset_selection = TilesetSelection::default();
+        self.map_selection = MapSelectionState { selected_map: selected_id, selected_layer: None };
+        self.tile_selection = TileSelection::default();
+        self.current_dialog = None;
+        self.sidebar_open = true;
+        self.tileset_selection = TilesetSelection::default();
 
-		Message::Tilemap(TilemapEvent::SetBrushIndex(0))
-	}
+        Message::Tilemap(TilemapEvent::SetBrushIndex(0))
+    }
 
-	fn new_world(&mut self) -> Message {
-		let world = TilemapWorld::new(globals::DEFAULT_MAP_WIDTH, globals::DEFAULT_MAP_HEIGHT);
+    fn new_world(&mut self) -> Message {
+        let world = TilemapWorld::new(globals::DEFAULT_MAP_WIDTH, globals::DEFAULT_MAP_HEIGHT);
 
-		self.load_world(world)
-	}
+        self.load_world(world)
+    }
 
-	pub fn load(&mut self) -> Option<Task<Message>> {
+    pub fn load(&mut self) -> Option<Task<Message>> {
+        let file = FileDialog::new().add_filter("Tilemap", &["etm"]).pick_file();
 
-		let file = FileDialog::new()
-												.add_filter("Tilemap", &["etm"])
-												.pick_file();
+        if let Some(load_file) = file {
+            let mut world = deserialize(load_file.as_path()).unwrap();
 
-		if let Some(load_file) = file {
-			let mut world = deserialize(load_file.as_path()).unwrap();
+            let tasks = world.init().chain(Task::done(self.load_world(world)));
 
-			let tasks = world.init().chain(Task::done(self.load_world(world)));
+            return Some(tasks);
+        }
 
-			return Some(tasks);
-		}
+        return None;
+    }
 
-		return None;
-	}
+    pub fn save(&self, to_existing: bool) -> Result<(), Box<dyn std::error::Error>> {
+        let mut world = self.world.borrow_mut();
 
-	pub fn save(&self, to_existing: bool) -> Result<(), Box<dyn std::error::Error>> {
-		let mut world = self.world.borrow_mut();
+        if to_existing && let Some(ref existing_path) = world.save_path {
+            serialize(&world, existing_path)?;
+        } else {
+            let file = FileDialog::new().add_filter("Tilemap", &["etm"]).save_file();
 
-		if to_existing && let Some(ref existing_path) = world.save_path {
-			serialize(&world, existing_path)?;
-		} else {
-			let file = FileDialog::new()
-										.add_filter("Tilemap", &["etm"])
-										.save_file();
+            if let Some(save_file) = file {
+                serialize(world.set_save_path(save_file.clone()), &save_file)?;
+            }
+        }
 
-			if let Some(save_file) = file {
-				serialize(world.set_save_path(save_file.clone()), &save_file)?;
-			}
-		}
-
-		Ok(())
-	}
+        Ok(())
+    }
 }
 
 fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
+    let file = FileDialog::new().add_filter("Tileset", &["png", "webp", "jpeg"]).pick_file();
 
-		let file = FileDialog::new()
-												.add_filter("Tileset", &["png", "webp", "jpeg"])
-												.pick_file();
+    if let Some(load_file) = file {
+        let path = if let Some(local) = local_path {
+            diff_paths(&load_file, local.parent().unwrap()).unwrap()
+        } else {
+            PathBuf::from(load_file.to_str().unwrap())
+        };
 
-		if let Some(load_file) = file {
-			let path = if let Some(local) = local_path {
-				diff_paths(&load_file, local.parent().unwrap()).unwrap()
-			} else {
-				PathBuf::from(load_file.to_str().unwrap())
-			};
+        let data = TilesetData {
+            text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
+            id: id::unique(),
+            source_file: path,
+            tile_height: 16,
+            tile_width: 16,
+            first_guid: 0,
+            animations: vec![],
+        };
 
-			let data = TilesetData {
-				text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
-				id: id::unique(),
-				source_file: path,
-				tile_height: 16,
-				tile_width: 16,
-				first_guid: 0,
-				animations: vec![]
-			};
+        return Some(data);
+    }
 
-			return Some(data);
-		}
-
-		return None;
-	}
+    return None;
+}
 
 fn get_background(theme: &Theme) -> Background {
-	return Background::Color(theme.palette().background);
+    return Background::Color(theme.palette().background);
 }

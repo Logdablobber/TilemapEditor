@@ -1,33 +1,48 @@
 use std::sync::Arc;
 
-use iced::Task ;
+use iced::Task;
 
-use crate::{Editor, Message, log, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{CloseDialogs, OpenLayerDialog, OpenTilesetDialog, UpdateDialog}, utils::id::ID, widgets::{dialogs::{layer_dialog::LayerDialog, tileset_dialog::TilesetDialog}, property_editor::property::Property}};
+use crate::{
+    Editor,
+    Message,
+    log,
+    tilemap::layer_definition::LayerDefinition,
+    tilesets::tileset::TilesetData,
+    updating::dialog::DialogsEvent::{
+        CloseDialogs,
+        OpenLayerDialog,
+        OpenTilesetDialog,
+        UpdateDialog,
+    },
+    utils::id::ID,
+    widgets::{
+        dialogs::{ layer_dialog::LayerDialog, tileset_dialog::TilesetDialog },
+        property_editor::property::Property,
+    },
+};
 
 #[derive(Debug, Clone)]
 pub enum DialogsEvent {
-	OpenTilesetDialog,
-	OpenLayerDialog,
-	CloseDialogs,
+    OpenTilesetDialog,
+    OpenLayerDialog,
+    CloseDialogs,
 
-	UpdateDialog(Arc<dyn DialogEvent>)
+    UpdateDialog(Arc<dyn DialogEvent>),
 }
 
 pub trait DialogEvent: std::any::Any + std::fmt::Debug + Send + Sync {}
 
 #[derive(Debug, Clone)]
-pub enum TypedDialogEvent<T>
-	where T: std::any::Any + std::fmt::Debug + Send + Sync {
+pub enum TypedDialogEvent<T> where T: std::any::Any + std::fmt::Debug + Send + Sync {
+    NewItem,
+    AddItem(T),
 
-	NewItem,
-	AddItem(T),
+    SelectItem(usize),
 
-	SelectItem(usize),
+    Save,
+    Saved(Vec<usize>),
 
-	Save,
-	Saved(Vec<usize>),
-
-	UpdateProperty(ID, Property)
+    UpdateProperty(ID, Property),
 }
 
 impl<T: std::any::Any + std::fmt::Debug + Send + Sync> DialogEvent for TypedDialogEvent<T> {}
@@ -36,49 +51,52 @@ pub type TilesetDialogEvent = TypedDialogEvent<TilesetData>;
 pub type LayerDialogEvent = TypedDialogEvent<LayerDefinition>;
 
 impl Editor {
-	pub fn update_dialog(&mut self, event: DialogsEvent) -> Task<Message> {
-	
-		match event {
-			OpenTilesetDialog => {
-				log!("Openning Tileset Dialog!");
-				let world = self.world.borrow();
+    pub fn update_dialog(&mut self, event: DialogsEvent) -> Task<Message> {
+        match event {
+            OpenTilesetDialog => {
+                log!("Openning Tileset Dialog!");
+                let world = self.world.borrow();
 
-				let tilesets = world.tilesets.get_tileset_data();
+                let tilesets = world.tilesets.get_tileset_data();
 
-				drop(world);
+                drop(world);
 
-				self.current_dialog = Some(Box::new(TilesetDialog { 
-									selected_index: 0, 
-									tilesets: tilesets,
-									world: self.world.clone() 
-								}));
-			},
-			OpenLayerDialog => {
-				log!("Openning Layer Dialog!");
-				let world = self.world.borrow();
-				let layer_defs = world.layer_definitions.borrow();
+                self.current_dialog = Some(
+                    Box::new(TilesetDialog {
+                        selected_index: 0,
+                        tilesets: tilesets,
+                        world: self.world.clone(),
+                    })
+                );
+            }
+            OpenLayerDialog => {
+                log!("Openning Layer Dialog!");
+                let world = self.world.borrow();
+                let layer_defs = world.layer_definitions.borrow();
 
-				let layers = layer_defs.get_layers().clone();
-				drop(layer_defs);
-				drop(world);
+                let layers = layer_defs.get_layers().clone();
+                drop(layer_defs);
+                drop(world);
 
-				self.current_dialog = Some(Box::new(LayerDialog { 
-									selected_index: 0, 
-									layers: layers,
-									world: self.world.clone()
-								}));
-			}
-			CloseDialogs => {
-				self.current_dialog = None;
-			},
+                self.current_dialog = Some(
+                    Box::new(LayerDialog {
+                        selected_index: 0,
+                        layers: layers,
+                        world: self.world.clone(),
+                    })
+                );
+            }
+            CloseDialogs => {
+                self.current_dialog = None;
+            }
 
-			UpdateDialog(event) => {
-				if let Some(current_dialog) = &mut self.current_dialog {
-					return current_dialog.update(event.as_ref());
-				}
-			}
-		}
+            UpdateDialog(event) => {
+                if let Some(current_dialog) = &mut self.current_dialog {
+                    return current_dialog.update(event.as_ref());
+                }
+            }
+        }
 
-		Task::none()
-	}
+        Task::none()
+    }
 }

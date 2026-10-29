@@ -1,94 +1,148 @@
+use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use iced::{
+    Length,
+    Renderer,
+    Task,
+    Theme,
+    advanced::widget::operate,
+    alignment::Horizontal,
+    widget::{ Id, Space, column, container, row },
+};
 
-use iced::{Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{Id, Space, column, container, row}};
-
-use crate::{Message, load_tileset, log, tilemap::tilemap_world::TilemapWorld, tilesets::tileset::TilesetData, updating::{dialog::{DialogsEvent, TilesetDialogEvent}, state::StateEvent}, widgets::{dialog_panel::Dialog, operations::list_operations, primatives::{button::button, reorderable_list::ReorderableList}, property_editor::{property::HasProperties as _, property_editor}}};
+use crate::{
+    Message,
+    load_tileset,
+    log,
+    tilemap::tilemap_world::TilemapWorld,
+    tilesets::tileset::TilesetData,
+    updating::{ dialog::{ DialogsEvent, TilesetDialogEvent }, state::StateEvent },
+    widgets::{
+        dialog_panel::Dialog,
+        operations::list_operations,
+        primatives::{ button::button, reorderable_list::ReorderableList },
+        property_editor::{ property::HasProperties as _, property_editor },
+    },
+};
 
 pub struct TilesetDialog {
-	pub selected_index: usize,
-	pub tilesets: Vec<TilesetData>,
-	pub world: Rc<RefCell<TilemapWorld>>
+    pub selected_index: usize,
+    pub tilesets: Vec<TilesetData>,
+    pub world: Rc<RefCell<TilemapWorld>>,
 }
 
 impl Dialog for TilesetDialog {
-	fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
-		let selected_tileset = self.tilesets.get(self.selected_index);
+    fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
+        let selected_tileset = self.tilesets.get(self.selected_index);
 
-		container(
-			column![
-				"Tilesets",
+        container(
+            column![
+                "Tilesets",
 
-				row![
-					container(
-						ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
-							.selected_index(self.selected_index)
-							.on_selected(|index| Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::SelectItem(index)))))
-					).width(Length::FillPortion(1)).height(Length::Fill),	
+                row![
+                    container(
+                        ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
+                            .selected_index(self.selected_index)
+                            .on_selected(|index|
+                                Message::Dialog(
+                                    DialogsEvent::UpdateDialog(
+                                        Arc::new(TilesetDialogEvent::SelectItem(index))
+                                    )
+                                )
+                            )
+                    )
+                        .width(Length::FillPortion(1))
+                        .height(Length::Fill),
 
-					Space::new().width(5.0),
+                    Space::new().width(5.0),
 
-					container(property_editor::view(selected_tileset.map(|l| l.get_properties()))).width(Length::FillPortion(1)).height(Length::Fill)
-				],
+                    container(property_editor::view(selected_tileset.map(|l| l.get_properties())))
+                        .width(Length::FillPortion(1))
+                        .height(Length::Fill)
+                ],
 
-				button("Load PNG").on_press(Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::NewItem)))),
-				button("Save").on_press(Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Save)))),
-				button("Cancel").on_press(Message::Dialog(DialogsEvent::CloseDialogs))
-			].align_x(Horizontal::Center)
-		).width(Length::Fixed(600.0)).height(Length::Fixed(400.0)).into()
-	}
+                button("Load PNG").on_press(
+                    Message::Dialog(
+                        DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::NewItem))
+                    )
+                ),
+                button("Save").on_press(
+                    Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Save)))
+                ),
+                button("Cancel").on_press(Message::Dialog(DialogsEvent::CloseDialogs))
+            ].align_x(Horizontal::Center)
+        )
+            .width(Length::Fixed(600.0))
+            .height(Length::Fixed(400.0))
+            .into()
+    }
 
-	fn update(&mut self, event: &dyn std::any::Any) -> Task<Message> {
-		let tileset_event_maybe = event.downcast_ref::<TilesetDialogEvent>();
+    fn update(&mut self, event: &dyn std::any::Any) -> Task<Message> {
+        let tileset_event_maybe = event.downcast_ref::<TilesetDialogEvent>();
 
-		if let Some(tileset_event) = tileset_event_maybe {
-			match tileset_event {
-				TilesetDialogEvent::NewItem => {
-					let tileset_data = load_tileset(self.world.borrow().save_path.as_ref());
+        if let Some(tileset_event) = tileset_event_maybe {
+            match tileset_event {
+                TilesetDialogEvent::NewItem => {
+                    let tileset_data = load_tileset(self.world.borrow().save_path.as_ref());
 
-					if let Some(tileset) = tileset_data {
-						return Task::done(Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::AddItem(tileset)))));
-					}
-				}
-				TilesetDialogEvent::AddItem(item) => {
-					self.tilesets.push(item.clone());
+                    if let Some(tileset) = tileset_data {
+                        return Task::done(
+                            Message::Dialog(
+                                DialogsEvent::UpdateDialog(
+                                    Arc::new(TilesetDialogEvent::AddItem(tileset))
+                                )
+                            )
+                        );
+                    }
+                }
+                TilesetDialogEvent::AddItem(item) => {
+                    self.tilesets.push(item.clone());
 
-					return Task::map(operate(list_operations::add_list_item(Id::new("tilesets"))), |_| Message::None)
-				}
-				TilesetDialogEvent::SelectItem(index) => {
-					self.selected_index = *index;
-				},
-				TilesetDialogEvent::Save => {
-					log!("Updating Tilesets!");
-					let operation = list_operations::get_list_order(Id::new("tilesets"));
+                    return Task::map(
+                        operate(list_operations::add_list_item(Id::new("tilesets"))),
+                        |_| Message::None
+                    );
+                }
+                TilesetDialogEvent::SelectItem(index) => {
+                    self.selected_index = *index;
+                }
+                TilesetDialogEvent::Save => {
+                    log!("Updating Tilesets!");
+                    let operation = list_operations::get_list_order(Id::new("tilesets"));
 
-					return Task::map(operate(operation), |order| Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Saved(order)))));
-				},
-				TilesetDialogEvent::Saved(order) => {
-					let inits;
+                    return Task::map(operate(operation), |order|
+                        Message::Dialog(
+                            DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Saved(order)))
+                        )
+                    );
+                }
+                TilesetDialogEvent::Saved(order) => {
+                    let inits;
 
-					let mut world = self.world.borrow_mut();
+                    let mut world = self.world.borrow_mut();
 
-					let tileset_collection = &mut world.tilesets;
+                    let tileset_collection = &mut world.tilesets;
 
-					inits = tileset_collection.set_tilesets(self.tilesets.clone());
+                    inits = tileset_collection.set_tilesets(self.tilesets.clone());
 
-					tileset_collection.reorder_tilesets(order);
+                    tileset_collection.reorder_tilesets(order);
 
-					drop(world);
-					return inits.chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs))).chain(Task::done(Message::State(StateEvent::SaveState)));
-				},
-				TilesetDialogEvent::UpdateProperty(id, property) => {
-					for tileset in &mut self.tilesets {
-						if tileset.id == *id {
-							tileset.update_property(property);
-							break;
-						}
-					}
-				}
-			}
-		}
+                    drop(world);
+                    return inits
+                        .chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs)))
+                        .chain(Task::done(Message::State(StateEvent::SaveState)));
+                }
+                TilesetDialogEvent::UpdateProperty(id, property) => {
+                    for tileset in &mut self.tilesets {
+                        if tileset.id == *id {
+                            tileset.update_property(property);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
 
-		Task::none()
-	}
+        Task::none()
+    }
 }

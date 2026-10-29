@@ -1,226 +1,252 @@
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{ cell::RefCell, path::PathBuf, rc::Rc };
 
-use iced::{Point, Rectangle, Size, Task};
-use serde::{Deserialize, Serialize};
+use iced::{ Point, Rectangle, Size, Task };
+use serde::{ Deserialize, Serialize };
 
-use crate::{Message, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
+use crate::{
+    Message,
+    tile_selection::{ TileSelection, TileSelectionPoint },
+    tilemap::{ layer_definition::LayerDefinitionCollection, tilemap::Tilemap },
+    tilesets::tileset_collection::TilesetCollection,
+    utils::id::{ self, ID },
+    widgets::tilemap_canvas::TilemapCanvas,
+};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct TilemapWorld {
-	pub tilesets: TilesetCollection,
-	pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
-	pub tilemaps: Vec<Tilemap>,
-	
-	#[serde(skip)]
-	pub save_path: Option<PathBuf>
+    pub tilesets: TilesetCollection,
+    pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
+    pub tilemaps: Vec<Tilemap>,
+
+    #[serde(skip)]
+    pub save_path: Option<PathBuf>,
 }
 
 impl TilemapWorld {
+    pub fn new(width: usize, height: usize) -> Self {
+        let tilemap = Tilemap {
+            name: "0".to_string(),
+            id: id::unique(),
+            layers: vec![],
+            x: 0,
+            y: 0,
+            depth: 0,
+            width: width,
+            height: height,
+            properties: vec![],
+        };
 
-	pub fn new(width: usize, height: usize) -> Self {
+        Self {
+            tilemaps: vec![tilemap],
+            layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
+            tilesets: TilesetCollection::new(),
+            save_path: None,
+        }
+    }
 
-		let tilemap = Tilemap {
-			name: "0".to_string(),
-			id: id::unique(),
-			layers: vec![],
-			x: 0,
-			y: 0,
-			depth: 0,
-			width: width,
-			height: height,
-			properties: vec![]
-		};
+    pub fn set_save_path(&mut self, path: PathBuf) -> &mut Self {
+        let parent_path = path.parent().unwrap().to_path_buf();
 
-		Self {
-			tilemaps: vec![tilemap],
-			layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
-			tilesets: TilesetCollection::new(),
-			save_path: None
-		}
-	}
-	
-	pub fn set_save_path(&mut self, path: PathBuf) -> &mut Self {
-		let parent_path = path.parent().unwrap().to_path_buf();
+        self.tilesets.update_save_file(self.save_path.as_ref(), &parent_path);
 
-		self.tilesets.update_save_file(self.save_path.as_ref(), &parent_path);
+        self.save_path = Some(path.clone());
 
-		self.save_path = Some(path.clone());
+        let _ = std::env::set_current_dir(parent_path);
 
-		let _ = std::env::set_current_dir(parent_path);
+        self
+    }
 
-		self
-	}
+    pub fn init(&mut self) -> Task<Message> {
+        for tilemap in &mut self.tilemaps {
+            tilemap.init(self.layer_definitions.clone());
+        }
 
-	pub fn init(&mut self) -> Task<Message> {
-		for tilemap in &mut self.tilemaps {
-			tilemap.init(self.layer_definitions.clone());
-		}
+        self.tilesets.init_all()
+    }
 
-		self.tilesets.init_all()
-	}
+    // calculates the size of the world
+    // tilemap positions can never be negative
+    pub fn get_rect(&self) -> Rectangle {
+        let mut world_left: i32 = 0;
+        let mut world_right: i32 = 0;
+        let mut world_bottom: i32 = 0;
+        let mut world_top: i32 = 0;
 
-	// calculates the size of the world
-	// tilemap positions can never be negative
-	pub fn get_rect(&self) -> Rectangle {
-		let mut world_left: i32 = 0;
-		let mut world_right: i32 = 0;
-		let mut world_bottom: i32 = 0;
-		let mut world_top: i32 = 0;
+        for tilemap in &self.tilemaps {
+            // TODO: make this autodetect tile size
+            let right = tilemap.x + (tilemap.width as i32);
+            let bottom = tilemap.y + (tilemap.height as i32);
 
-		for tilemap in &self.tilemaps {
-			// TODO: make this autodetect tile size
-			let right = tilemap.x + tilemap.width as i32;
-			let bottom = tilemap.y + tilemap.height as i32;
+            if tilemap.x < world_left {
+                world_left = tilemap.x;
+            }
 
-			if tilemap.x < world_left {
-				world_left = tilemap.x;
-			}
+            if right > world_right {
+                world_right = right;
+            }
 
-			if right > world_right {
-				world_right = right;
-			}
+            if tilemap.y < world_top {
+                world_top = tilemap.y;
+            }
 
-			if tilemap.y < world_top {
-				world_top = tilemap.y;
-			}
+            if bottom > world_bottom {
+                world_bottom = bottom;
+            }
+        }
 
-			if bottom > world_bottom {
-				world_bottom = bottom;
-			}	
-		}
+        return Rectangle::new(
+            Point::new(world_left as f32, world_top as f32),
+            Size::new((world_right - world_left) as f32, (world_bottom - world_top) as f32)
+        );
+    }
 
-		return Rectangle::new(Point::new(world_left as f32, world_top as f32), Size::new((world_right - world_left) as f32, (world_bottom - world_top) as f32));
-	}
+    // TODO: Make this faster?
+    pub fn get_map(&self, id: ID) -> Option<&Tilemap> {
+        self.tilemaps.iter().find(|x| x.id == id)
+    }
 
-	// TODO: Make this faster?
-	pub fn get_map(&self, id: ID) -> Option<&Tilemap> {
-		self.tilemaps.iter().find(|x| x.id == id)
-	}
+    pub fn get_map_mut(&mut self, id: ID) -> Option<&mut Tilemap> {
+        self.tilemaps.iter_mut().find(|x| x.id == id)
+    }
 
-	pub fn get_map_mut(&mut self, id: ID) -> Option<&mut Tilemap> {
-		self.tilemaps.iter_mut().find(|x| x.id == id)
-	}
+    pub fn set_tile(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, tile_id: u32) {
+        let map = self.get_map_mut(map_id);
 
-	pub fn set_tile(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, tile_id: u32) {
-	
-		let map = self.get_map_mut(map_id);
+        if map.is_none() {
+            return;
+        }
 
-		if map.is_none() {
-			return;
-		}
+        let map = map.unwrap();
 
-		let map = map.unwrap();
+        let layer = map.get_layer_mut(layer_id);
 
-		let layer = map.get_layer_mut(layer_id);
-		
-		if layer.is_none() {
-			return;
-		}
+        if layer.is_none() {
+            return;
+        }
 
-		let layer = layer.unwrap();
+        let layer = layer.unwrap();
 
-		if let Some(tile_layer) = layer.tile_layer_mut() {
-		
-			tile_layer.set_tile(x, y, tile_id);
-		}
-	}
+        if let Some(tile_layer) = layer.tile_layer_mut() {
+            tile_layer.set_tile(x, y, tile_id);
+        }
+    }
 
-	pub fn set_tiles(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, tiles: &TileSelection) {
-	
-		let map = self.get_map_mut(map_id);
+    pub fn set_tiles(
+        &mut self,
+        map_id: ID,
+        layer_id: ID,
+        x: usize,
+        y: usize,
+        tiles: &TileSelection
+    ) {
+        let map = self.get_map_mut(map_id);
 
-		if map.is_none() {
-			return;
-		}
+        if map.is_none() {
+            return;
+        }
 
-		let map = map.unwrap();
+        let map = map.unwrap();
 
-		let layer = map.get_layer_mut(layer_id);
-		
-		if layer.is_none() {
-			return;
-		}
+        let layer = map.get_layer_mut(layer_id);
 
-		let layer = layer.unwrap();
+        if layer.is_none() {
+            return;
+        }
 
-		if let Some(tile_layer) = layer.tile_layer_mut() {
-			for tile in &tiles.selected_tiles {
-				let x1 = tile.x + x;
-				let y1 = tile.y + y;
+        let layer = layer.unwrap();
 
-				if x1 >= tile_layer.cols || y1 >= tile_layer.rows {
-					continue;
-				}
+        if let Some(tile_layer) = layer.tile_layer_mut() {
+            for tile in &tiles.selected_tiles {
+                let x1 = tile.x + x;
+                let y1 = tile.y + y;
 
-				if !TilemapCanvas::is_in_selection(x1, y1, tiles) { continue; }
-				
-				tile_layer.set_tile(x1, y1, tile.tile_id);
-			}
-		}
-	}
+                if x1 >= tile_layer.cols || y1 >= tile_layer.rows {
+                    continue;
+                }
 
-	pub fn clear_tiles(&mut self, map_id: ID, layer_id: ID, x: usize, y: usize, width: usize, height: usize) {
-		let map = self.get_map_mut(map_id);
+                if !TilemapCanvas::is_in_selection(x1, y1, tiles) {
+                    continue;
+                }
 
-		if map.is_none() {
-			return;
-		}
+                tile_layer.set_tile(x1, y1, tile.tile_id);
+            }
+        }
+    }
 
-		let map = map.unwrap();
+    pub fn clear_tiles(
+        &mut self,
+        map_id: ID,
+        layer_id: ID,
+        x: usize,
+        y: usize,
+        width: usize,
+        height: usize
+    ) {
+        let map = self.get_map_mut(map_id);
 
-		let layer = map.get_layer_mut(layer_id);
-		
-		if layer.is_none() {
-			return;
-		}
+        if map.is_none() {
+            return;
+        }
 
-		let layer = layer.unwrap();
+        let map = map.unwrap();
 
-		if let Some(tile_layer) = layer.tile_layer_mut() {
-			for y1 in y..(y + height) {
-				for x1 in x..(x + width) {
-					tile_layer.set_tile(x1, y1, 0);
-				}
-			}
-		}
-	}
+        let layer = map.get_layer_mut(layer_id);
 
-	// updates layers on all maps based on layer definitions
-	pub fn update_layers(&mut self) {
+        if layer.is_none() {
+            return;
+        }
 
-		for map in &mut self.tilemaps {
-			map.update_layers(self.layer_definitions.clone());
-		}
-	}
+        let layer = layer.unwrap();
 
-	pub fn get_map_rects(&self, ignore: Option<ID>) -> Vec<Rectangle> {
-		self.tilemaps.iter().filter_map(|map| {
-			if ignore.is_some_and(|id| map.id == id) {
-				return None;
-			}
+        if let Some(tile_layer) = layer.tile_layer_mut() {
+            for y1 in y..y + height {
+                for x1 in x..x + width {
+                    tile_layer.set_tile(x1, y1, 0);
+                }
+            }
+        }
+    }
 
-			Some(map.get_rect())
-		}).collect()
-	}
+    // updates layers on all maps based on layer definitions
+    pub fn update_layers(&mut self) {
+        for map in &mut self.tilemaps {
+            map.update_layers(self.layer_definitions.clone());
+        }
+    }
 
-	pub fn add_map(&mut self, map: Tilemap) {
-		self.tilemaps.push(map);
-	}
+    pub fn get_map_rects(&self, ignore: Option<ID>) -> Vec<Rectangle> {
+        self.tilemaps
+            .iter()
+            .filter_map(|map| {
+                if ignore.is_some_and(|id| map.id == id) {
+                    return None;
+                }
 
-	pub fn get_tiles(&mut self,
-					map_id: ID,
-					layer_id: ID,
-					x: usize,
-					y: usize,
-					width: usize,
-					height: usize,
-					replace: Option<u32>) -> Option<Vec<TileSelectionPoint>> {
-		let map_maybe = self.get_map_mut(map_id);
+                Some(map.get_rect())
+            })
+            .collect()
+    }
 
-		if let Some(map) = map_maybe {
-			return map.get_tiles(layer_id, x, y, width, height, replace);
-		}			
+    pub fn add_map(&mut self, map: Tilemap) {
+        self.tilemaps.push(map);
+    }
 
-		None
-	}
+    pub fn get_tiles(
+        &mut self,
+        map_id: ID,
+        layer_id: ID,
+        x: usize,
+        y: usize,
+        width: usize,
+        height: usize,
+        replace: Option<u32>
+    ) -> Option<Vec<TileSelectionPoint>> {
+        let map_maybe = self.get_map_mut(map_id);
+
+        if let Some(map) = map_maybe {
+            return map.get_tiles(layer_id, x, y, width, height, replace);
+        }
+
+        None
+    }
 }
