@@ -1,6 +1,6 @@
-use iced::{Border, Element, Length, Padding, Shadow, Theme, alignment::{Horizontal, Vertical}, border::Radius, widget::{Button, Column, Space, button, container, image, svg}};
+use iced::{Border, Element, Length, Padding, Shadow, Theme, alignment::{Horizontal, Vertical}, border::Radius, widget::{self, Column, Space, container, image, svg}};
 
-use crate::{Message, brush::tile_brush::{BrushIcon, TileBrush}, updating::tilemap::TilemapEvent, widgets::panel::panel};
+use crate::{Message, brush::tile_brush::{BrushIcon, TileBrush}, updating::tilemap::TilemapEvent, widgets::primatives::{button::button, panel::panel}};
 
 pub fn view<'a>(brushes: &Vec<Box<dyn TileBrush>>, 
                 selected_brush: usize,
@@ -24,7 +24,7 @@ pub fn view<'a>(brushes: &Vec<Box<dyn TileBrush>>,
 
         let selected = selected_brush == i;
 
-        let button = Button::new(
+        let button = button(
 			container(button_content)
 				.align_x(Horizontal::Center)
 				.align_y(Vertical::Center)
@@ -39,7 +39,7 @@ pub fn view<'a>(brushes: &Vec<Box<dyn TileBrush>>,
 					theme.extended_palette().primary.base
 				};
 
-				button::Style { 
+				widget::button::Style { 
 					background: Some(palette.color.into()), 
 					text_color: palette.text, 
 					border: Border::default().rounded(Radius::new(4.0)), 

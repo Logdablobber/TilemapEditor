@@ -1,7 +1,7 @@
-use iced::{Border, Element, Length, Padding, Radians, Rotation, Shadow, Theme, alignment::{Horizontal, Vertical}, border::Radius, widget::{Button, Space, button, column, container, svg}};
+use iced::{Border, Element, Length, Padding, Radians, Rotation, Shadow, Theme, alignment::{Horizontal, Vertical}, border::Radius, widget::{self, Space, column, container, svg}};
 use iced_anim::{Animated, animation::animation};
 
-use crate::{ASSETS, Message, tile_selection::TileSelection, updating::{animation::AnimationEvent, tilemap::TilemapEvent, world::WorldEvent}, widgets::panel::panel};
+use crate::{ASSETS, Message, tile_selection::TileSelection, updating::{animation::AnimationEvent, tilemap::TilemapEvent, world::WorldEvent}, widgets::primatives::{button::button, panel::panel}};
 
 pub fn view<'a>(tile_selection: &TileSelection, 
 				horizontal_offset: f32, 
@@ -13,7 +13,7 @@ pub fn view<'a>(tile_selection: &TileSelection,
 	let selection_enabled = tile_selection.selection_enabled;
 
 	panel(column![
-		Button::new(
+		button(
 			animation(
 				brush_rotation,
 				container(svg(ASSETS.svgs["angle-right"].clone()).width(Length::Fixed(40.0)).rotation(Rotation::Floating(Radians(*brush_rotation.value()))))
@@ -27,7 +27,7 @@ pub fn view<'a>(tile_selection: &TileSelection,
 			.style(move |theme: &Theme, _status| {
 				let palette = theme.extended_palette().primary.base;
 
-				button::Style { 
+				widget::button::Style { 
 					background: Some(palette.color.into()), 
 					text_color: palette.text, 
 					border: Border::default().rounded(Radius::new(4.0)), 
@@ -38,7 +38,7 @@ pub fn view<'a>(tile_selection: &TileSelection,
 
 		Space::new().height(spacing),
 
-		Button::new(
+		button(
 			container(svg(ASSETS.svgs["square-dashed"].clone()).width(Length::Fixed(40.0)))
 				.align_x(Horizontal::Center)
 				.align_y(Vertical::Center)
@@ -53,7 +53,7 @@ pub fn view<'a>(tile_selection: &TileSelection,
 					theme.extended_palette().primary.base
 				};
 
-				button::Style { 
+				widget::button::Style { 
 					background: Some(palette.color.into()), 
 					text_color: palette.text, 
 					border: Border::default().rounded(Radius::new(4.0)), 
@@ -64,7 +64,7 @@ pub fn view<'a>(tile_selection: &TileSelection,
 
 		Space::new().height(spacing),
 
-		Button::new(
+		button(
 			container(svg(ASSETS.svgs["dice"].clone()).width(Length::Fixed(30.0)))
 				.align_x(Horizontal::Center)
 				.align_y(Vertical::Center)
@@ -79,7 +79,7 @@ pub fn view<'a>(tile_selection: &TileSelection,
 					theme.extended_palette().primary.base
 				};
 
-				button::Style { 
+				widget::button::Style { 
 					background: Some(palette.color.into()), 
 					text_color: palette.text, 
 					border: Border::default().rounded(Radius::new(4.0)), 

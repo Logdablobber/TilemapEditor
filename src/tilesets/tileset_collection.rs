@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use iced::{Color, Rectangle, Task, Vector, widget::canvas};
-use relative_path::RelativePath;
+use pathdiff::diff_paths;
 use serde::{Deserialize, Serialize};
 
 use crate::{Message, log, log_err, tilesets::tileset::{Tileset, TilesetData}, utils::{extensions::vec::reorder, id::ID}};
@@ -170,7 +170,7 @@ impl TilesetCollection {
 				new_tilesets.push(tileset);
 			}
 			else {
-				log_err!("Failed to load tileset: {}", source_file);
+				log_err!("Failed to load tileset: {:?}", source_file);
 				return Task::none();
 			}
 		}
@@ -229,16 +229,15 @@ impl TilesetCollection {
 		Some(new_first_guids)
 	}
 
-	pub fn update_save_file(&mut self, old_path: Option<&PathBuf>, path: &RelativePath) {
+	pub fn update_save_file(&mut self, old_path: Option<&PathBuf>, path: &PathBuf) {
 		for tileset in &mut self.tilesets {
 			let abs_path = if let Some(old_path) = old_path {
-				tileset.image.source_file.to_path(old_path)
+				old_path.join(tileset.image.source_file.clone())
 			} else {
-				tileset.image.source_file.to_path("")
+				tileset.image.source_file.clone()
 			};
 
-			log!("{} from {}", &abs_path.to_str().unwrap(), path);
-			tileset.image.source_file = RelativePath::new(&abs_path.to_str().unwrap()).relative(path);
+			tileset.image.source_file = diff_paths(abs_path, path).unwrap();
 		}
 	}
 }

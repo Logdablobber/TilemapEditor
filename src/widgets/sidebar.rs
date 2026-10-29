@@ -1,8 +1,8 @@
 use std::{cell::RefCell, rc::Rc};
 
-use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{Button, Space, column, container, row, svg}};
+use iced::{Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{Space, column, container, row, svg}};
 
-use crate::{ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{dialog::DialogsEvent::{OpenLayerDialog, OpenTilesetDialog}, world::WorldEvent}, widgets::{layer_selector, nav_area::nav_area, panel::panel, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
+use crate::{ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{dialog::DialogsEvent::{OpenLayerDialog, OpenTilesetDialog}, world::WorldEvent}, widgets::{layer_selector, primatives::{button::button, nav_area::nav_area, panel::panel}, property_editor::{property::HasProperties, property_editor}, tilemap_canvas::MapSelectionState, tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector}};
 
 pub fn view<'a>(editing_world: bool,
 				world: Rc<RefCell<TilemapWorld>>, 
@@ -17,15 +17,15 @@ pub fn view<'a>(editing_world: bool,
 			Space::new().height(10.0),
 
 			row![
-				Button::new(svg(ASSETS.svgs["apps"].clone()).width(Length::Fixed(30.0))).on_press(Message::Dialog(OpenTilesetDialog)).width(Length::Shrink),
+				button(svg(ASSETS.svgs["apps"].clone()).width(Length::Fixed(30.0))).on_press(Message::Dialog(OpenTilesetDialog)).width(Length::Shrink),
 
 				Space::new().width(5.0),
 
-				Button::new(svg(ASSETS.svgs["layers"].clone()).width(Length::Fixed(30.0))).on_press(Message::Dialog(OpenLayerDialog)).width(Length::Shrink),
+				button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fixed(30.0))).on_press(Message::Dialog(OpenLayerDialog)).width(Length::Shrink),
 
 				Space::new().width(5.0),
 
-				Button::new(svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0))).on_press(Message::World(WorldEvent::AddTilemap)).width(Length::Shrink)
+				button(svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0))).on_press(Message::World(WorldEvent::AddTilemap)).width(Length::Shrink)
 			],
 
 			Space::new().height(10.0),

@@ -1,8 +1,7 @@
-use std::{rc::Rc, sync::{Arc, Mutex}};
+use std::{path::PathBuf, rc::Rc, sync::{Arc, Mutex}};
 
 use iced::{Color, Point, Rectangle, Size, Task, Vector, advanced::graphics::geometry, widget::{canvas, image::{Allocation, FilterMethod, Handle}}};
 use image::Pixel;
-use relative_path::RelativePathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::{Message, log_err, tilesets::tile_animation::TileAnimation, updating::dialog::{DialogsEvent, TilesetDialogEvent}, utils::{extensions::vector::as_point as _, id::ID, image_loader::{ImageLoader, ImgBuffer}}, widgets::property_editor::property::{HasProperties, Property, PropertyGroup, PropertyType}};
@@ -11,7 +10,7 @@ use crate::{Message, log_err, tilesets::tile_animation::TileAnimation, updating:
 pub struct TilesetData {
 	pub text: String,
 	pub id: ID,
-	pub source_file: RelativePathBuf,
+	pub source_file: PathBuf,
 	pub tile_height: u32,
 	pub tile_width: u32,
 	pub first_guid: usize, // just for serialization
@@ -43,7 +42,7 @@ impl HasProperties for TilesetData {
 					Property::new(
 						self.id.clone(),
 						"File",
-						PropertyType::String(self.source_file.as_str().to_string()),
+						PropertyType::String(self.source_file.clone().into_string().unwrap()),
 						None),
 					// TODO: add tileset image preview
 				]
@@ -77,7 +76,7 @@ impl HasProperties for TilesetData {
 			},
 			"File" => {
 				if let PropertyType::String(file) = &value.value {
-					self.source_file = RelativePathBuf::from_path(file).unwrap();
+					self.source_file = PathBuf::from(file);
 				}
 			},
 			"Tile Width" => {
@@ -99,7 +98,7 @@ impl HasProperties for TilesetData {
 
 #[derive(Debug, Default, Clone)]
 pub struct TilesetImage {
-	pub source_file: RelativePathBuf,
+	pub source_file: PathBuf,
 	pub source: Arc<ImgBuffer>,
 	pub alloc: Arc<Mutex<Option<Allocation>>>,
 }
@@ -127,7 +126,7 @@ impl Tileset {
 			data.tile_height = 1;
 		}
 
-		let image = ImageLoader::load(data.source_file.as_str(), false);
+		let image = ImageLoader::load(&data.source_file.clone().into_string().unwrap(), false);
 
 		if image.is_none() {
 			return None;
@@ -304,7 +303,7 @@ impl From<&Tileset> for TilesetData {
 
 impl From<&TilesetData> for Tileset {
 	fn from(value: &TilesetData) -> Self {
-		Self::new(value.clone()).expect(format!("Failed to load tileset with source file {}", value.source_file).as_str())
+		Self::new(value.clone()).expect(format!("Failed to load tileset with source file {:?}", value.source_file).as_str())
 	}
 }
 
@@ -312,7 +311,7 @@ impl From<TilesetData> for Tileset {
 	fn from(value: TilesetData) -> Self {
 		let source = value.source_file.clone();
 
-		Self::new(value).expect(format!("Failed to load tileset with source file {}", source).as_str())
+		Self::new(value).expect(format!("Failed to load tileset with source file {:?}", source).as_str())
 	}
 }
 

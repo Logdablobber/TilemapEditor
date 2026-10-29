@@ -1,6 +1,4 @@
 pub mod tilemap_canvas;
-pub mod nav_area;
-pub mod panel;
 pub mod tileset_canvas;
 pub mod tileset_selector;
 pub mod layer_selector;
@@ -10,5 +8,5 @@ pub mod dialog_panel;
 pub mod dialogs;
 pub mod property_editor;
 pub mod operations;
-pub mod reorderable_list;
 pub mod brush_selector;
+pub mod primatives;

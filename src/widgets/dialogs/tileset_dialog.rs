@@ -1,9 +1,9 @@
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-use iced::{Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{Id, Space, button, column, container, row}};
+use iced::{Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{Id, Space, column, container, row}};
 
-use crate::{Message, load_tileset, log, tilemap::tilemap_world::TilemapWorld, tilesets::tileset::TilesetData, updating::{dialog::{DialogsEvent, TilesetDialogEvent}, state::StateEvent}, widgets::{dialog_panel::Dialog, operations::list_operations, property_editor::{property::HasProperties as _, property_editor}, reorderable_list::ReorderableList}};
+use crate::{Message, load_tileset, log, tilemap::tilemap_world::TilemapWorld, tilesets::tileset::TilesetData, updating::{dialog::{DialogsEvent, TilesetDialogEvent}, state::StateEvent}, widgets::{dialog_panel::Dialog, operations::list_operations, primatives::{button::button, reorderable_list::ReorderableList}, property_editor::{property::HasProperties as _, property_editor}}};
 
 pub struct TilesetDialog {
 	pub selected_index: usize,

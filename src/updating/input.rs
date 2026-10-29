@@ -1,6 +1,6 @@
 use iced::{Point, Task, keyboard::{self, Event::KeyReleased, key::Named}, mouse};
 
-use crate::{Editor, Message, TilesetEvent, log_err, updating::state::StateEvent};
+use crate::{Editor, Message, TilesetEvent, updating::{state::StateEvent, world::WorldEvent}};
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -21,17 +21,11 @@ impl Editor {
 							keyboard::Key::Character(c) => {
 								match c.as_str() {
 									"p" if self.current_dialog.is_none() => {
-										if let Some(task) = self.load() {
-											return task;
-										}
+										return self.update(Message::World(WorldEvent::LoadFromFile));
 									},
-									"s" if self.current_dialog.is_none() => {
-										let res = self.save();
-
-										if res.is_err() {
-											log_err!("{:?}", res);
-										}
-									}
+									"s" if self.current_dialog.is_none() && modifiers.control() => {
+										return self.update(Message::World(WorldEvent::SaveToFile(!modifiers.shift())));
+									},
 									"l" if self.current_dialog.is_none() => {
 										return self.update(Message::Tileset(TilesetEvent::ToggleSidebar));
 									},

@@ -1,7 +1,6 @@
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use iced::{Point, Rectangle, Size, Task};
-use relative_path::RelativePath;
 use serde::{Deserialize, Serialize};
 
 use crate::{Message, tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{layer_definition::LayerDefinitionCollection, tilemap::Tilemap}, tilesets::tileset_collection::TilesetCollection, utils::id::{self, ID}, widgets::tilemap_canvas::TilemapCanvas};
@@ -26,6 +25,7 @@ impl TilemapWorld {
 			layers: vec![],
 			x: 0,
 			y: 0,
+			depth: 0,
 			width: width,
 			height: height,
 			properties: vec![]
@@ -40,9 +40,13 @@ impl TilemapWorld {
 	}
 	
 	pub fn set_save_path(&mut self, path: PathBuf) -> &mut Self {
-		self.tilesets.update_save_file(self.save_path.as_ref(), RelativePath::new(&path.to_str().unwrap()));
+		let parent_path = path.parent().unwrap().to_path_buf();
 
-		self.save_path = Some(path);
+		self.tilesets.update_save_file(self.save_path.as_ref(), &parent_path);
+
+		self.save_path = Some(path.clone());
+
+		let _ = std::env::set_current_dir(parent_path);
 
 		self
 	}

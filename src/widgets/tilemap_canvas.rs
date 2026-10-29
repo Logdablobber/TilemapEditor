@@ -113,7 +113,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
 					let mut frame = renderer.new_frame(*viewport - map_pos);
 
 					// draw layer backdrop
-					frame.fill_rectangle(Point::ORIGIN, map_size, (self.style.layer_background_color)(theme));
+					frame.fill_rectangle(Point::ORIGIN, map_size, (self.style.layer_background_color)(theme).scale_alpha(if selected {1.0} else {0.3}));
 					
 					if !self.editing_world && 
 						let Some(selected_layer_id) = self.map_selection.selected_layer &&

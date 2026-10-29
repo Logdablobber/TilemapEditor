@@ -12,7 +12,7 @@ use iced::{Background, Element, Renderer, Size, Subscription, Task, Theme, Vecto
 use iced::widget::{Id, Stack, container, float, themer};
 use iced_anim::{Animated, Easing};
 use iced_anim::animation::animation;
-use relative_path::RelativePath;
+use pathdiff::diff_paths;
 use rfd::FileDialog;
 
 use include_assets::{NamedArchive, include_dir};
@@ -32,7 +32,7 @@ use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
 use crate::utils::{globals, id};
 use crate::widgets::dialog_panel::{self, Dialog};
-use crate::widgets::nav_area::nav_area;
+use crate::widgets::primatives::nav_area::nav_area;
 use crate::widgets::tilemap_canvas::{MapSelectionState, TilemapCanvas};
 use crate::widgets::tileset_canvas::TilesetSelection;
 use crate::widgets::{brush_selector, sidebar, toolbar};
@@ -88,6 +88,7 @@ struct Editor {
 	current_dialog: Option<Box<dyn Dialog>>,
 
 	editing_world: bool,
+	current_depth: i32,
 
 	brushes: Vec<Box<dyn TileBrush>>,
 	selected_brush: usize,
@@ -102,29 +103,34 @@ impl Default for Editor {
 		Self {
 			world: Default::default(),
 			theme: Theme::Dark,
+
 			sidebar_width: 300.0,
 			sidebar_padding: 10.0,
 			sidebar_open: true,
 			sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
+
 			toolbar_width: 40.0,
+
+			// TODO: Move these to TilemapWorld as non-serialized values
 			tile_selection: Default::default(),
 			tileset_selection: Default::default(),
 			map_selection: Default::default(),
+
 			current_dialog: Default::default(),
 			state_manager: StateManager::new(100),
+
 			editing_world: false,
+			current_depth: 0,
+
 			brushes: vec![Box::new(DefaultBrush {}), Box::new(FillBrush {})],
 			selected_brush: 0,
 			brush_selector_open: false,
 			brush_icon_rotation: Animated::transition(0.0, Easing::LINEAR).very_quick(),
+
 			copy_buffer: vec![]
 		}
 	}
 }
-
-
-
-
 
 fn key_subscription(_editor: &Editor) -> Subscription<Message> {
 	keyboard::listen().map(|event| Message::Input(InputEvent::KeyEvent(event)))
@@ -285,15 +291,19 @@ impl Editor {
 		return None;
 	}
 
-	pub fn save(&self) -> Result<(), Box<dyn std::error::Error>> {
-		let file = FileDialog::new()
-									.add_filter("Tilemap", &["etm"])
-									.save_file();
+	pub fn save(&self, to_existing: bool) -> Result<(), Box<dyn std::error::Error>> {
+		let mut world = self.world.borrow_mut();
 
-		if let Some(save_file) = file {
-			let mut world = self.world.borrow_mut();
+		if to_existing && let Some(ref existing_path) = world.save_path {
+			serialize(&world, existing_path)?;
+		} else {
+			let file = FileDialog::new()
+										.add_filter("Tilemap", &["etm"])
+										.save_file();
 
-			serialize(world.set_save_path(save_file.clone()), &save_file)?;
+			if let Some(save_file) = file {
+				serialize(world.set_save_path(save_file.clone()), &save_file)?;
+			}
 		}
 
 		Ok(())
@@ -303,17 +313,15 @@ impl Editor {
 fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
 
 		let file = FileDialog::new()
-												.add_filter("Tileset", &["png"])
+												.add_filter("Tileset", &["png", "webp", "jpeg"])
 												.pick_file();
 
 		if let Some(load_file) = file {
-			let path;
-
-			if let Some(local) = local_path {
-				path = RelativePath::new(&local.to_str().unwrap()).relative(RelativePath::new(&load_file.clone().into_string().unwrap()));
+			let path = if let Some(local) = local_path {
+				diff_paths(&load_file, local.parent().unwrap()).unwrap()
 			} else {
-				path = RelativePath::new(&load_file.to_str().unwrap()).to_relative_path_buf();
-			}
+				PathBuf::from(load_file.to_str().unwrap())
+			};
 
 			let data = TilesetData {
 				text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),

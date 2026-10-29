@@ -18,6 +18,10 @@ pub enum WorldEvent {
 
 	SelectMap(ID),
 	UpdateMap(ResizeDrag, Point, Size),
+
+	// bool is whether or not it saves at the existing save location, if it exists
+	SaveToFile(bool),
+	LoadFromFile
 }
 
 impl Editor {
@@ -69,6 +73,7 @@ impl Editor {
 						layers: vec![],
 						x: x,
 						y: y,
+						depth: self.current_depth,
 						width: globals::DEFAULT_MAP_WIDTH,
 						height: globals::DEFAULT_MAP_HEIGHT,
 						properties: vec![],
@@ -115,6 +120,19 @@ impl Editor {
 
 					drop(world);
 					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+				}
+			},
+
+			WorldEvent::SaveToFile(to_existing) => {
+				let res = self.save(to_existing);
+
+				if res.is_err() {
+					log_err!("{:?}", res);
+				}
+			},
+			WorldEvent::LoadFromFile => {
+				if let Some(task) = self.load() {
+					return task;
 				}
 			}
 		}

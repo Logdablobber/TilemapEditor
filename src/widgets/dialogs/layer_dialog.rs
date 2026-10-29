@@ -1,9 +1,9 @@
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-use iced::{Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{Id, Space, button, column, container, row}};
+use iced::{Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{Id, Space, column, container, row}};
 
-use crate::{Message, log, tilemap::{layer_definition::{LayerDefinition, LayerType, TileLayerDefinition}, tilemap_world::TilemapWorld}, updating::{dialog::{DialogsEvent, LayerDialogEvent}, state::StateEvent}, utils::{globals, id}, widgets::{dialog_panel::Dialog, operations::list_operations, property_editor::{property::HasProperties as _, property_editor}, reorderable_list::ReorderableList}};
+use crate::{Message, log, tilemap::{layer_definition::{LayerDefinition, LayerType, TileLayerDefinition}, tilemap_world::TilemapWorld}, updating::{dialog::{DialogsEvent, LayerDialogEvent}, state::StateEvent}, utils::{globals, id}, widgets::{dialog_panel::Dialog, operations::list_operations, primatives::{button::button, reorderable_list::ReorderableList}, property_editor::{property::HasProperties as _, property_editor}}};
 
 pub struct LayerDialog {
 	pub selected_index: usize,

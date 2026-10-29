@@ -1,9 +1,9 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use iced::{Length, Padding, Renderer, Task, Theme, alignment::Horizontal, widget::{button, column, container, pick_list, row, scrollable, text}};
+use iced::{Length, Padding, Renderer, Task, Theme, alignment::Horizontal, widget::{column, container, pick_list, row, scrollable, text}};
 
-use crate::{Message, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{dialog::{DialogEvent, DialogsEvent}, tileset::TilesetEvent}, utils::clipboard_funcs::MiniTilesetData, widgets::dialog_panel::Dialog };
+use crate::{Message, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{dialog::{DialogEvent, DialogsEvent}, tileset::TilesetEvent}, utils::clipboard_funcs::MiniTilesetData, widgets::{dialog_panel::Dialog, primatives::button::button} };
 
 #[derive(Debug, Clone)]
 pub enum TilesetBindingDialogEvent {

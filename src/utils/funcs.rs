@@ -1,5 +1,6 @@
-use std::sync::LazyLock;
+use std::{ops::{AddAssign, BitAnd, Shl, Shr}, sync::LazyLock};
 
+use num_traits::{AsPrimitive, FromPrimitive, Num};
 use regex::Regex;
 
 pub fn is_uint(value: &str) -> bool {
@@ -18,56 +19,35 @@ static UINT_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]*$").unw
 static FLOAT_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^-?[0-9]*\\.?[0-9]*$").unwrap());
 static INT_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^-?[0-9]*$").unwrap());
 
-const SIZE_USIZE: usize = size_of::<usize>();
-const SIZE_U32: usize = size_of::<u32>();
+// TODO: make this use const expressions
+pub fn encode<T>(value: T) -> Vec<u8>
+	where T: Num + FromPrimitive + Shl<T> + Copy,
+		<T as Shl<T>>::Output: BitAnd<T>,
+		<<T as Shl<T>>::Output as BitAnd<T>>::Output: AsPrimitive<u8> {
+	let mut res = vec![0; size_of::<T>()];
 
-pub fn encode_usize(value: usize) -> [u8; SIZE_USIZE] {
-	let mut res = [0; SIZE_USIZE];
+	let bit_and: T = T::from_u8(0b1111).unwrap();
 
-	for i in 0..SIZE_USIZE {
-		res[i] = ((value << (i * 8)) & 0b1111) as u8;
+	for i in 0..size_of::<T>() {
+		res[i] = ((value << T::from_usize(i * 8).unwrap()) & bit_and).as_();
 	}
 
 	res
 }
 
-pub fn encode_u32(value: u32) -> [u8; SIZE_U32] {
-	let mut res = [0; SIZE_U32];
+pub fn decode<T>(data: &[u8]) -> Result<T, &'static str> 
+	where T: Num + FromPrimitive + Shr<T> + AddAssign + Copy + 'static,
+		<T as Shr<T>>::Output: AsPrimitive<T> {
+	let len = data.len();
 
-	for i in 0..SIZE_U32 {
-		res[i] = ((value << (i * 8)) & 0b1111) as u8;
-	}
-
-	res
-}
-
-pub fn decode_usize(value: &[u8]) -> Result<usize, &'static str> {
-	let len = value.len();
-
-	if len != SIZE_USIZE {
+	if len != size_of::<T>() {
 		return Err("Input slice is the wrong size");
 	}
 
-	let mut res = 0;
+	let mut res: T = T::from_u8(0).unwrap();
 
-	for i in 0..len {
-		res += value[i] as usize >> (i * 8);
-	}
-
-	Ok(res)
-}
-
-pub fn decode_u32(value: &[u8]) -> Result<u32, &'static str> {
-	let len = value.len();
-
-	if len != SIZE_U32 {
-		return Err("Input slice is the wrong size");
-	}
-
-	let mut res = 0;
-
-	for i in 0..len {
-		res += value[i] as u32 >> (i * 8);
+	for i in 0..size_of::<T>() {
+		res += (T::from_u8(data[i]).unwrap() >> T::from_usize(i * 8).unwrap()).as_();
 	}
 
 	Ok(res)

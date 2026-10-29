@@ -13,6 +13,7 @@ pub struct Tilemap {
 	pub y: i32,
 	pub width: usize,
 	pub height: usize,
+	pub depth: i32, // TODO: Implement
 	pub layers: Vec<TilemapLayer>,
 	pub properties: Vec<Property>
 }

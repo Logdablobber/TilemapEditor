@@ -110,9 +110,9 @@ impl TileSelectionPoint {
 	pub fn serialize(&self) -> [u8; DATA_BYTES] {
 		let mut res = [0; DATA_BYTES];
 
-		res[..POS_BYTES].copy_from_slice(&funcs::encode_usize(self.x));
-		res[POS_BYTES..(POS_BYTES * 2)].copy_from_slice(&funcs::encode_usize(self.y));
-		res[(POS_BYTES * 2)..].copy_from_slice(&funcs::encode_u32(self.tile_id));
+		res[..POS_BYTES].copy_from_slice(&funcs::encode(self.x));
+		res[POS_BYTES..(POS_BYTES * 2)].copy_from_slice(&funcs::encode(self.y));
+		res[(POS_BYTES * 2)..].copy_from_slice(&funcs::encode(self.tile_id));
 
 		res
 	}
@@ -120,9 +120,9 @@ impl TileSelectionPoint {
 	pub fn deserialize(data: &[u8]) -> Self {
 		let mut new_pt = Self::new(0, 0, 0);
 
-		new_pt.x = funcs::decode_usize(&data[..POS_BYTES]).unwrap();
-		new_pt.y = funcs::decode_usize(&data[POS_BYTES..(POS_BYTES * 2)]).unwrap();
-		new_pt.tile_id = funcs::decode_u32(&data[(POS_BYTES * 2)..]).unwrap();
+		new_pt.x = funcs::decode(&data[..POS_BYTES]).unwrap();
+		new_pt.y = funcs::decode(&data[POS_BYTES..(POS_BYTES * 2)]).unwrap();
+		new_pt.tile_id = funcs::decode(&data[(POS_BYTES * 2)..]).unwrap();
 
 		new_pt
 	}
