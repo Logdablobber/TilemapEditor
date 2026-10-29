@@ -63,13 +63,19 @@ impl Dialog for LayerDialog {
                         .height(Length::Fill)
                 ],
 
-                button("Add Layer").on_press(
+                button("Add Layer",
+                        |theme| theme.palette().primary,
+                        false).on_press(
                     Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::NewItem)))
                 ),
-                button("Save").on_press(
+                button("Save",
+                        |theme| theme.palette().primary,
+                        false).on_press(
                     Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::Save)))
                 ),
-                button("Cancel").on_press(Message::Dialog(DialogsEvent::CloseDialogs))
+                button("Cancel",
+                        |theme| theme.palette().primary,
+                        false).on_press(Message::Dialog(DialogsEvent::CloseDialogs))
             ].align_x(Horizontal::Center)
         )
             .width(Length::Fixed(600.0))

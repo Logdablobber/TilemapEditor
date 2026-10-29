@@ -7,21 +7,12 @@ use iced::{
     Renderer,
     Theme,
     advanced::Widget,
-    widget::{ Space, column, container, row, svg },
+    widget::{ Space, column, container, svg },
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    tilemap::tilemap_world::TilemapWorld,
-    updating::{ dialog::DialogsEvent::{ OpenLayerDialog, OpenTilesetDialog }, world::WorldEvent },
-    widgets::{
-        layer_selector,
-        primatives::{ button::button, nav_area::nav_area, panel::panel },
-        property_editor::{ property::HasProperties, property_editor },
-        tilemap_canvas::MapSelectionState,
-        tileset_canvas::{ TilesetCanvas, TilesetSelection },
-        tileset_selector,
+    ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{ dialog::DialogsEvent::{ OpenLayerDialog, OpenTilesetDialog }, world::WorldEvent }, widgets::{
+        layer_selector, primatives::{ button::{button, button_group}, nav_area::nav_area, panel::panel }, property_editor::{ property::HasProperties, property_editor }, tilemap_canvas::MapSelectionState, tileset_canvas::{ TilesetCanvas, TilesetSelection }, tileset_selector,
     },
 };
 
@@ -37,23 +28,26 @@ pub fn view<'a>(
         column![
             Space::new().height(10.0),
 
-            row![
-                button(svg(ASSETS.svgs["apps"].clone()).width(Length::Fixed(30.0)))
-                    .on_press(Message::Dialog(OpenTilesetDialog))
-                    .width(Length::Shrink),
+            button_group(vec![
+                button(svg(ASSETS.svgs["menu-burger"].clone()).width(Length::Fill),
+                        |theme| theme.palette().primary,
+                        false),
 
-                Space::new().width(5.0),
+                button(svg(ASSETS.svgs["apps"].clone()).width(Length::Fill),
+                        |theme| theme.palette().warning,
+                        false)
+                    .on_press(Message::Dialog(OpenTilesetDialog)),
 
-                button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fixed(30.0)))
-                    .on_press(Message::Dialog(OpenLayerDialog))
-                    .width(Length::Shrink),
+                button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fill),
+                        |theme| theme.palette().warning,
+                        false)
+                    .on_press(Message::Dialog(OpenLayerDialog)),
 
-                Space::new().width(5.0),
-
-                button(svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0)))
+                button(svg(ASSETS.svgs["add"].clone()).width(Length::Fill),
+                        |theme| theme.palette().success,
+                        false)
                     .on_press(Message::World(WorldEvent::AddTilemap))
-                    .width(Length::Shrink)
-            ],
+            ], true, Length::Fixed(30.0)),
 
             Space::new().height(10.0),
 

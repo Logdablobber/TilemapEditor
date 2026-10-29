@@ -1,13 +1,10 @@
 use iced::{
-    Border,
     Element,
     Length,
     Padding,
-    Shadow,
     Theme,
     alignment::{ Horizontal, Vertical },
-    border::Radius,
-    widget::{ self, Column, Space, container, image, svg },
+    widget::{ Column, Space, container, image, svg },
 };
 
 use crate::{
@@ -43,26 +40,13 @@ pub fn view<'a>(
         let selected = selected_brush == i;
 
         let button = button(
-            container(button_content).align_x(Horizontal::Center).align_y(Vertical::Center)
+            container(button_content).align_x(Horizontal::Center).align_y(Vertical::Center),
+            |theme| theme.extended_palette().primary.base.color,
+            selected
         )
             .padding(Padding::new(2.0))
             .on_press(Message::Tilemap(TilemapEvent::SetBrushIndex(i)))
-            .height(Length::Fixed(30.0))
-            .style(move |theme: &Theme, _status| {
-                let palette = if selected {
-                    theme.extended_palette().primary.weak
-                } else {
-                    theme.extended_palette().primary.base
-                };
-
-                widget::button::Style {
-                    background: Some(palette.color.into()),
-                    text_color: palette.text,
-                    border: Border::default().rounded(Radius::new(4.0)),
-                    shadow: Shadow::default(),
-                    snap: false,
-                }
-            });
+            .height(Length::Fixed(30.0));
 
         contents.push(button.into());
     }

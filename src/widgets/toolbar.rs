@@ -1,15 +1,11 @@
 use iced::{
-    Border,
     Element,
     Length,
     Padding,
     Radians,
     Rotation,
-    Shadow,
-    Theme,
     alignment::{ Horizontal, Vertical },
-    border::Radius,
-    widget::{ self, Space, column, container, svg },
+    widget::{ Space, column, container, svg },
 };
 use iced_anim::{ Animated, animation::animation };
 
@@ -45,77 +41,43 @@ pub fn view<'a>(
                         .align_y(Vertical::Center)
                 ).on_update(|value|
                     Message::Animation(AnimationEvent::BrushSelectorRotation(value))
-                )
+                ),
+                |theme| theme.extended_palette().primary.base.color,
+                false
             )
                 .padding(Padding::new(2.0))
                 .on_press(Message::Tilemap(TilemapEvent::ToggleBrushSelector))
                 .width(Length::Fill)
-                .height(Length::Fixed(30.0))
-                .style(move |theme: &Theme, _status| {
-                    let palette = theme.extended_palette().primary.base;
-
-                    widget::button::Style {
-                        background: Some(palette.color.into()),
-                        text_color: palette.text,
-                        border: Border::default().rounded(Radius::new(4.0)),
-                        shadow: Shadow::default(),
-                        snap: false,
-                    }
-                }),
+                .height(Length::Fixed(30.0)),
 
             Space::new().height(spacing),
 
             button(
                 container(svg(ASSETS.svgs["square-dashed"].clone()).width(Length::Fixed(40.0)))
                     .align_x(Horizontal::Center)
-                    .align_y(Vertical::Center)
+                    .align_y(Vertical::Center),
+                |theme| theme.extended_palette().primary.base.color,
+                selection_enabled
+
             )
                 .padding(Padding::new(2.0))
                 .on_press(Message::World(WorldEvent::ToggleSelectionMode))
                 .width(Length::Fill)
-                .height(Length::Fixed(30.0))
-                .style(move |theme: &Theme, _status| {
-                    let palette = if selection_enabled {
-                        theme.extended_palette().primary.weak
-                    } else {
-                        theme.extended_palette().primary.base
-                    };
-
-                    widget::button::Style {
-                        background: Some(palette.color.into()),
-                        text_color: palette.text,
-                        border: Border::default().rounded(Radius::new(4.0)),
-                        shadow: Shadow::default(),
-                        snap: false,
-                    }
-                }),
+                .height(Length::Fixed(30.0)),
 
             Space::new().height(spacing),
 
             button(
                 container(svg(ASSETS.svgs["dice"].clone()).width(Length::Fixed(30.0)))
                     .align_x(Horizontal::Center)
-                    .align_y(Vertical::Center)
+                    .align_y(Vertical::Center),
+                |theme| theme.extended_palette().primary.base.color,
+                random_enabled
             )
                 .padding(Padding::new(2.0))
                 .on_press(Message::World(WorldEvent::ToggleRandom))
                 .width(Length::Fill)
                 .height(Length::Fixed(30.0))
-                .style(move |theme: &Theme, _status| {
-                    let palette = if random_enabled {
-                        theme.extended_palette().primary.weak
-                    } else {
-                        theme.extended_palette().primary.base
-                    };
-
-                    widget::button::Style {
-                        background: Some(palette.color.into()),
-                        text_color: palette.text,
-                        border: Border::default().rounded(Radius::new(4.0)),
-                        shadow: Shadow::default(),
-                        snap: false,
-                    }
-                })
         ].into(),
         Padding::new(5.0),
         width,

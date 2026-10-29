@@ -76,8 +76,12 @@ impl Dialog for TilesetBindingDialog {
                 scrollable(column(items)).direction(
                     scrollable::Direction::Vertical(scrollable::Scrollbar::new())
                 ),
-                button("Confirm").on_press_maybe(confirm_message),
-                button("Cancel").on_press(Message::Dialog(DialogsEvent::CloseDialogs))
+                button("Confirm",
+                        |theme| theme.palette().primary,
+                        false).on_press_maybe(confirm_message),
+                button("Cancel",
+                        |theme| theme.palette().primary,
+                        false).on_press(Message::Dialog(DialogsEvent::CloseDialogs))
             ]
                 .align_x(Horizontal::Center)
                 .padding(Padding::new(10.0))

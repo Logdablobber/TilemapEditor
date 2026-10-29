@@ -105,3 +105,19 @@ pub mod rectangle {
             pt.y < self.y + self.height;
     }
 }
+
+
+pub mod color {
+    use extfn::extfn;
+use iced::Color;
+
+    #[extfn]
+    pub fn blend_mul(self: &Color, other: &Color) -> Color {
+        Color {
+            r: self.r * other.r,
+            g: self.g * other.g,
+            b: self.b * other.b,
+            a: self.a * other.a
+        }
+    }
+}
