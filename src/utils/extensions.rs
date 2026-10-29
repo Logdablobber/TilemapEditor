@@ -99,11 +99,9 @@ pub mod rectangle {
     pub fn contains_pt<T>(self: &Rectangle<T>, pt: Point<T>) -> bool
         where T: Num + std::cmp::PartialOrd + Copy
     {
-        return (
-            pt.x >= self.x &&
+        return pt.x >= self.x &&
             pt.y >= self.y &&
             pt.x < self.x + self.width &&
-            pt.y < self.y + self.height
-        );
+            pt.y < self.y + self.height;
     }
 }

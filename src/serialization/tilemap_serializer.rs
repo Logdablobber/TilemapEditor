@@ -19,8 +19,11 @@ pub fn deserialize(path: &Path) -> Result<TilemapWorld, Box<dyn std::error::Erro
     let mut buf = Default::default();
 
     file.read_to_string(&mut buf)?;
-    let world = serde_json::from_str(&buf)?;
+    let mut world: TilemapWorld = serde_json::from_str(&buf)?;
 
+    std::env::set_current_dir(path.parent().unwrap())?;
+    world.save_path = Some(path.to_path_buf());
+    
     log!("Loaded map from {:?}", path);
 
     Ok(world)

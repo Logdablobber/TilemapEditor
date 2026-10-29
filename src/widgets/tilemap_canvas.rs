@@ -1613,7 +1613,11 @@ impl<'a> TilemapCanvas {
                 let x = (mouse_x + globals::RESIZE_NODE_OFFSET).ceil();
 
                 if let Some(width) = tile_width {
-                    (x - (x % width)).min(map_size.width - (map_size.width % width))
+                    if x >= 0.0 {
+                        (x - (x % width) + width).min(map_size.width - (map_size.width % width) - width)
+                    } else {
+                        (x - (x % width)).min(map_size.width - (map_size.width % width))
+                    }
                 } else {
                     x.min(map_size.width)
                 }
@@ -1627,6 +1631,7 @@ impl<'a> TilemapCanvas {
             | ResizeDrag::Bottom
             | ResizeDrag::BottomLeft
             | ResizeDrag::BottomRight => 0.0,
+
             ResizeDrag::Center => {
                 if let Some(height) = tile_height {
                     let diff = mouse_y - pressed_y;
@@ -1641,7 +1646,11 @@ impl<'a> TilemapCanvas {
                 let y = (mouse_y + globals::RESIZE_NODE_OFFSET).ceil();
 
                 if let Some(height) = tile_height {
-                    (y - (y % height)).min(map_size.height - (map_size.height % height))
+                    if y >= 0.0 {
+                    (   y - (y % height) + height).min(map_size.height - (map_size.height % height) - height)
+                    } else {
+                        (y - (y % height)).min(map_size.height - (map_size.height % height))
+                    }
                 } else {
                     y.min(map_size.height)
                 }
@@ -1656,9 +1665,11 @@ impl<'a> TilemapCanvas {
                 let x = (mouse_x + globals::RESIZE_NODE_OFFSET).ceil();
 
                 if let Some(width) = tile_width {
-                    let diff = map_size.width - x + width;
-
-                    (diff - (diff % width)).max(width)
+                    if x >= 0.0 {
+                        (map_size.width - x + (x % width) - width).max(width)
+                    } else {
+                        (map_size.width - x + (x % width)).max(width)
+                    }
                 } else {
                     (map_size.width - x).max(1.0)
                 }
@@ -1668,7 +1679,7 @@ impl<'a> TilemapCanvas {
                 let x = (mouse_x - globals::RESIZE_NODE_OFFSET).floor();
 
                 if let Some(width) = tile_width {
-                    (x + width - (x % width)).max(width)
+                    (x  - (x % width)).max(width)
                 } else {
                     x.max(1.0)
                 }
@@ -1683,9 +1694,11 @@ impl<'a> TilemapCanvas {
                 let y = (mouse_y + globals::RESIZE_NODE_OFFSET).ceil();
 
                 if let Some(height) = tile_height {
-                    let diff = map_size.height - y + height;
-
-                    (diff - (diff % height)).max(height)
+                    if y >= 0.0 {
+                        (map_size.height - y + (y % height) - height).max(height)
+                    } else {
+                        (map_size.height - y + (y % height)).max(height)
+                    }
                 } else {
                     (map_size.height - y).max(1.0)
                 }
@@ -1695,7 +1708,7 @@ impl<'a> TilemapCanvas {
                 let y = (mouse_y - globals::RESIZE_NODE_OFFSET).floor();
 
                 if let Some(height) = tile_height {
-                    (y + height - (y % height)).max(height)
+                    (y - (y % height)).max(height)
                 } else {
                     y.max(1.0)
                 }

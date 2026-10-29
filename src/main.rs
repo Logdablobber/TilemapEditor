@@ -310,6 +310,8 @@ impl Editor {
         let file = FileDialog::new().add_filter("Tilemap", &["etm"]).pick_file();
 
         if let Some(load_file) = file {
+            let _ = std::env::set_current_dir(load_file.parent().unwrap());
+
             let mut world = deserialize(load_file.as_path()).unwrap();
 
             let tasks = world.init().chain(Task::done(self.load_world(world)));
