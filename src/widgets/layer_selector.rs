@@ -13,7 +13,7 @@ use iced::{
         container,
         mouse_area,
         row,
-        scrollable::{ self, Direction, Scrollbar },
+        scrollable::{ Direction, Scrollbar },
         text,
     },
 };

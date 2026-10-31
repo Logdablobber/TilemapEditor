@@ -1,11 +1,9 @@
 use std::{ fmt::Display, sync::Arc };
 
-use iced::wgpu::naga::SwizzleComponent::W;
 use serde::{ Deserialize, Serialize };
 
 use crate::{
     Message,
-    log_err,
     tilemap::tilemap_layer::TilemapLayer,
     updating::dialog::{ DialogsEvent, LayerDialogEvent },
     utils::{ extensions::vec::reorder, id::ID },

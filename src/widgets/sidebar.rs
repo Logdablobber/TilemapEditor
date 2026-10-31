@@ -1,7 +1,7 @@
 use std::{ cell::RefCell, rc::Rc };
 
 use iced::{
-    Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{ PaneGrid, Space, column, container, pane_grid::{self, Content}, svg },
+    Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{ PaneGrid, Space, column, container, pane_grid, svg },
 };
 
 use crate::{
