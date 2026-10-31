@@ -9,7 +9,7 @@ use std::fmt::Debug;
 use iced::advanced::Widget;
 use iced::window::Settings;
 use iced::{ Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard };
-use iced::widget::{ Id, Stack, container, float, themer };
+use iced::widget::{ Id, Stack, container, float, pane_grid, themer };
 use iced_anim::{ Animated, Easing };
 use iced_anim::animation::animation;
 use pathdiff::diff_paths;
@@ -25,6 +25,7 @@ use crate::tilesets::tileset::TilesetData;
 use crate::updating::animation::AnimationEvent;
 use crate::updating::dialog::DialogsEvent;
 use crate::updating::input::InputEvent;
+use crate::updating::pane::PaneEvent;
 use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
@@ -33,6 +34,7 @@ use crate::utils::assets::Assets;
 use crate::utils::{ globals, id };
 use crate::widgets::dialog_panel::{ self, Dialog };
 use crate::widgets::primatives::nav_area::nav_area;
+use crate::widgets::sidebar::SidebarPane;
 use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
 use crate::widgets::tileset_canvas::TilesetSelection;
 use crate::widgets::{ brush_selector, sidebar, toolbar };
@@ -50,7 +52,7 @@ mod updating;
 mod brush;
 
 static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(||
-    Arc::new(NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 19)))
+    Arc::new(NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 10)))
 );
 static ASSETS: LazyLock<Arc<Assets>> = LazyLock::new(|| Arc::new(Assets::init()));
 
@@ -78,6 +80,7 @@ struct Editor {
     sidebar_padding: f32,
     sidebar_open: bool,
     sidebar_offset: Animated<f32>,
+	sidebar_state: pane_grid::State<SidebarPane>,
 
     toolbar_width: f32,
 
@@ -109,6 +112,13 @@ impl Default for Editor {
             sidebar_padding: 10.0,
             sidebar_open: true,
             sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
+			sidebar_state: {
+				let (mut state, first_pane) = pane_grid::State::new(SidebarPane::Layers);
+
+				state.split(pane_grid::Axis::Horizontal, first_pane, SidebarPane::Tilesets);
+
+				state
+			},
 
             toolbar_width: 40.0,
 
@@ -146,7 +156,7 @@ pub enum Message {
     State(StateEvent),
     Dialog(DialogsEvent),
     Animation(AnimationEvent),
-    Custom(String, String),
+	Pane(PaneEvent),
     None,
 }
 
@@ -182,6 +192,10 @@ impl Editor {
             Message::Animation(event) => {
                 return self.update_animation(event);
             }
+
+			Message::Pane(event) => {
+				return self.update_pane(event);
+			}
             _ => {}
         }
 
@@ -218,6 +232,7 @@ impl Editor {
                     self.world.clone(),
                     &self.map_selection,
                     &self.tileset_selection,
+					&self.sidebar_state,
                     self.sidebar_width,
                     self.sidebar_padding
                 )

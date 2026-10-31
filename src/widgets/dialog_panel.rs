@@ -17,7 +17,9 @@ use crate::Message;
 pub trait Dialog {
     fn view<'a>(&'a self) -> Element<'a, Message, Theme, Renderer>;
 
-    fn update(&mut self, event: &dyn any::Any) -> Task<Message>;
+    fn update(&mut self, _event: &dyn any::Any) -> Task<Message> {
+        Task::none()
+    }
 }
 
 pub fn view<'a>(dialog: &'a dyn Dialog) -> Element<'a, Message, Theme, Renderer> {

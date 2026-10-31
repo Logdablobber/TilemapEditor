@@ -3,21 +3,10 @@ use std::sync::Arc;
 use iced::Task;
 
 use crate::{
-    Editor,
-    Message,
-    log,
-    tilemap::layer_definition::LayerDefinition,
-    tilesets::tileset::TilesetData,
-    updating::dialog::DialogsEvent::{
-        CloseDialogs,
-        OpenLayerDialog,
-        OpenTilesetDialog,
-        UpdateDialog,
-    },
-    utils::id::ID,
-    widgets::{
-        dialogs::{ layer_dialog::LayerDialog, tileset_dialog::TilesetDialog },
-        property_editor::property::Property,
+    Editor, Message, log, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{
+        CloseDialogs, OpenLayerDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog, UpdateDialog,
+    }, utils::id::ID, widgets::{
+        dialogs::{ layer_dialog::LayerDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::Property,
     },
 };
 
@@ -25,6 +14,8 @@ use crate::{
 pub enum DialogsEvent {
     OpenTilesetDialog,
     OpenLayerDialog,
+	OpenSettingsDialog,
+	OpenSaveDialog,
     CloseDialogs,
 
     UpdateDialog(Arc<dyn DialogEvent>),
@@ -86,6 +77,20 @@ impl Editor {
                     })
                 );
             }
+			OpenSettingsDialog => {
+				log!("Opening Settings Dialog!");
+				self.current_dialog = Some(
+					Box::new(SettingsDialog {
+						world: self.world.clone()
+					})
+				)
+			}
+			OpenSaveDialog => {
+				log!("Opening Save Dialog!");
+				self.current_dialog = Some(
+					Box::new(SaveDialog {})
+				)
+			}
             CloseDialogs => {
                 self.current_dialog = None;
             }

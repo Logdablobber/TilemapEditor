@@ -4,10 +4,7 @@ use iced::Size;
 use serde::{ Deserialize, Serialize };
 
 use crate::{
-    tile_selection::TileSelectionPoint,
-    tilemap::layer_definition::{ LayerDefinitionCollection, LayerType },
-    utils::id::ID,
-    widgets::tilemap_canvas::ResizeDrag,
+    tile_selection::TileSelectionPoint, tilemap::layer_definition::{ LayerDefinitionCollection, LayerType }, utils::id::ID, widgets::{property_editor::property::{HasProperties, Property, PropertyGroup}, tilemap_canvas::ResizeDrag},
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

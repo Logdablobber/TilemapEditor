@@ -28,7 +28,7 @@ pub enum WorldEvent {
     SelectMap(ID),
     UpdateMap(ResizeDrag, Point, Size),
 
-    // bool is whether or not it saves at the existing save location, if it exists
+    /// bool is whether or not it saves at the existing save location, if it exists
     SaveToFile(bool),
     LoadFromFile,
 }

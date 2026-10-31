@@ -143,7 +143,7 @@ impl Tilemap {
 }
 
 impl HasProperties for Tilemap {
-    fn get_properties(&self) -> Vec<PropertyGroup> {
+    fn get_properties(&self, _override_id: Option<ID>) -> Vec<PropertyGroup> {
         vec![
             PropertyGroup {
                 name: "Map Properties".to_string(),
@@ -161,6 +161,12 @@ impl HasProperties for Tilemap {
                         PropertyType::Point(self.x.to_string(), self.y.to_string()),
                         Some(Box::new(Self::on_modified))
                     ),
+					Property::new(
+						self.id,
+						"Depth",
+						PropertyType::Int(self.depth.to_string()),
+						Some(Box::new(Self::on_modified))
+					),
                     Property::new(
                         self.id,
                         "Size",
@@ -176,18 +182,25 @@ impl HasProperties for Tilemap {
         ]
     }
 
-    fn update_property(&mut self, value: &Property) {
+    fn update_property(&mut self, value: &Property) -> bool {
         match value.name.as_str() {
             "Name" if let PropertyType::String(name) = &value.value => {
                 self.name = name.clone();
+				return true;
             }
             "Position" if let PropertyType::Point(x, y) = &value.value => {
                 self.x = x.parse().unwrap_or_default();
                 self.y = y.parse().unwrap_or_default();
+				return true;
             }
+			"Depth" if let PropertyType::Int(depth) = &value.value => {
+				self.depth = depth.parse().unwrap_or_default();
+				return true;
+			}
             "Size" if let PropertyType::Size(width, height) = &value.value => {
                 self.width = width.parse().unwrap_or_default();
                 self.height = height.parse().unwrap_or_default();
+				return true;
             }
             _ => {
                 let property_maybe = self.properties
@@ -196,8 +209,11 @@ impl HasProperties for Tilemap {
 
                 if let Some(property) = property_maybe {
                     property.value = value.value.clone();
+					return true;
                 }
             }
         }
+
+		return false;
     }
 }

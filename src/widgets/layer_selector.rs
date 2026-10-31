@@ -5,7 +5,17 @@ use iced::{
     Length,
     Renderer,
     Theme,
-    widget::{ Space, checkbox, column, container, mouse_area, row, text },
+    widget::{
+        Scrollable,
+        Space,
+        checkbox,
+        column,
+        container,
+        mouse_area,
+        row,
+        scrollable::{ self, Direction, Scrollbar },
+        text,
+    },
 };
 
 use crate::{
@@ -75,5 +85,8 @@ pub fn view<'a>(
         items.push(item);
     }
 
-    column(items).into()
+    Scrollable::new(column(items))
+        .direction(Direction::Vertical(Scrollbar::new()))
+        .auto_scroll(true)
+        .into()
 }

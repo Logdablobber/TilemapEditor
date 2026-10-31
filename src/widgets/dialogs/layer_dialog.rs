@@ -58,7 +58,7 @@ impl Dialog for LayerDialog {
 
                     Space::new().width(5.0),
 
-                    container(property_editor::view(selected_layer.map(|l| l.get_properties())))
+                    container(property_editor::view(selected_layer.map(|l| l.get_properties(None))))
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
                 ],
@@ -96,6 +96,7 @@ impl Dialog for LayerDialog {
                             tile_width: globals::DEFAULT_TILE_WIDTH,
                             tile_height: globals::DEFAULT_TILE_HEIGHT,
                         }),
+						properties: vec![]
                     };
 
                     return Task::done(

@@ -42,7 +42,7 @@ impl TilesetData {
 }
 
 impl HasProperties for TilesetData {
-    fn get_properties(&self) -> Vec<PropertyGroup> {
+    fn get_properties(&self, _override_id: Option<ID>) -> Vec<PropertyGroup> {
         vec![
             PropertyGroup {
                 name: "Tileset".to_string(),
@@ -88,30 +88,38 @@ impl HasProperties for TilesetData {
         ]
     }
 
-    fn update_property(&mut self, value: &Property) {
+    fn update_property(&mut self, value: &Property) -> bool {
         match value.name.as_str() {
             "Name" => {
                 if let PropertyType::String(name) = &value.value {
                     self.text = name.clone();
+                    return true;
                 }
             }
             "File" => {
                 if let PropertyType::String(file) = &value.value {
                     self.source_file = PathBuf::from(file);
+                    return true;
                 }
             }
             "Tile Width" => {
                 if let PropertyType::Uint(width) = &value.value {
                     self.tile_width = width.parse().unwrap();
+                    return true;
                 }
             }
             "Tile Height" => {
                 if let PropertyType::Uint(height) = &value.value {
                     self.tile_height = height.parse().unwrap();
+                    return true;
                 }
             }
-            _ => { log_err!("Unknown tileset property '{}'", value.name) }
+            _ => {
+                log_err!("Unknown tileset property '{}'", value.name);
+            }
         }
+
+        return false;
     }
 }
 

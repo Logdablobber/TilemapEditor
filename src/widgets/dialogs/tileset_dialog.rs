@@ -56,7 +56,7 @@ impl Dialog for TilesetDialog {
 
                     Space::new().width(5.0),
 
-                    container(property_editor::view(selected_tileset.map(|l| l.get_properties())))
+                    container(property_editor::view(selected_tileset.map(|l| l.get_properties(None))))
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
                 ],

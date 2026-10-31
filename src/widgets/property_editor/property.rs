@@ -5,7 +5,7 @@ use serde::{ Deserialize, Serialize };
 
 use crate::{ Message, utils::id::ID };
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum PropertyType {
     None,
     Bool(bool),
@@ -26,6 +26,16 @@ pub struct Property {
     pub value: PropertyType,
     #[serde(skip)]
     pub on_modified: Option<Box<dyn Fn(PropertyType) -> Message>>,
+}
+
+impl PartialEq for Property {
+	fn eq(&self, other: &Self) -> bool {
+		self.name == other.name && self.value == other.value
+	}
+
+	fn ne(&self, other: &Self) -> bool {
+		!self.eq(other)
+	}
 }
 
 unsafe impl Send for Property {}
@@ -86,7 +96,8 @@ pub struct PropertyGroup {
 }
 
 pub trait HasProperties {
-    fn get_properties(&self) -> Vec<PropertyGroup>;
+    fn get_properties(&self, id: Option<ID>) -> Vec<PropertyGroup>;
 
-    fn update_property(&mut self, value: &Property);
+	/// returns whether or not the property was updated
+    fn update_property(&mut self, value: &Property) -> bool;
 }
