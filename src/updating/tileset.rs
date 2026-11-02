@@ -414,7 +414,7 @@ impl Editor {
                 }
 
                 for (tileset_data, tiles) in tile_bindings {
-                    let tileset = &world.tilesets.get_tileset_by_name(tileset_data.text).unwrap();
+                    let tileset = &world.tilesets.get_tileset_by_name(tileset_data.name).unwrap();
 
                     for tile in tiles {
                         let tile_id = tile.tile_id + (tileset.first_guid as u32);

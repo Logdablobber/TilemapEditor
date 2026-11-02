@@ -19,34 +19,20 @@ pub enum PropertyType {
 }
 
 unsafe impl Send for PropertyType {}
+unsafe impl Sync for PropertyType {}
 
-#[derive(Serialize, Deserialize)]
 pub struct Property {
     pub name: String,
     pub value: PropertyType,
-    #[serde(skip)]
-    pub on_modified: Option<Box<dyn Fn(PropertyType) -> Message>>,
+    pub on_modified: Option<Arc<dyn (Fn(PropertyType) -> Message) + Send + Sync>>,
 }
-
-impl PartialEq for Property {
-	fn eq(&self, other: &Self) -> bool {
-		self.name == other.name && self.value == other.value
-	}
-
-	fn ne(&self, other: &Self) -> bool {
-		!self.eq(other)
-	}
-}
-
-unsafe impl Send for Property {}
-unsafe impl Sync for Property {}
 
 impl Property {
     pub fn new(
         parent_id: ID,
         name: &str,
         value: PropertyType,
-        on_modified: Option<Box<dyn (Fn(ID, Property) -> Message) + 'static>>
+        on_modified: Option<Arc<dyn (Fn(ID, PropertyData) -> Message) + Sync + Send + 'static>>
     ) -> Self {
         let function = Self::get_on_modified(parent_id, name.to_string(), on_modified);
 
@@ -56,15 +42,15 @@ impl Property {
     fn get_on_modified(
         parent_id: ID,
         name: String,
-        on_modified: Option<Box<dyn (Fn(ID, Property) -> Message) + 'static>>
-    ) -> Option<Box<dyn (Fn(PropertyType) -> Message) + 'static>> {
+        on_modified: Option<Arc<dyn (Fn(ID, PropertyData) -> Message) + Sync + Send + 'static>>
+    ) -> Option<Arc<dyn (Fn(PropertyType) -> Message) + Sync + Send + 'static>> {
         if let Some(modified) = on_modified {
             return Some(
-                Box::new(move |new_value: PropertyType| {
-                    modified(parent_id, Property {
+                Arc::new(move |new_value: PropertyType| {
+                    modified(parent_id, PropertyData {
                         name: name.clone(),
                         value: new_value,
-                        on_modified: None,
+                        can_modify: false,
                     })
                 })
             );
@@ -74,30 +60,85 @@ impl Property {
     }
 }
 
-impl Debug for Property {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Property").field("name", &self.name).field("value", &self.value).finish()
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PropertyData {
+    pub name: String,
+    pub value: PropertyType,
+    #[serde(skip)]
+    pub can_modify: bool,
+}
+
+unsafe impl Send for PropertyData {}
+unsafe impl Sync for PropertyData {}
+
+impl PropertyData {
+    pub fn new(name: &'static str, value: PropertyType, can_modify: bool) -> Self {
+        Self {
+            name: name.to_string(),
+            value: value,
+            can_modify: can_modify,
+        }
     }
 }
 
-impl Clone for Property {
-    fn clone(&self) -> Self {
-        Self {
-            name: self.name.clone(),
-            value: self.value.clone(),
-            on_modified: None,
-        }
+impl PartialEq for PropertyData {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.value == other.value
     }
 }
 
 pub struct PropertyGroup {
     pub name: String,
     pub properties: Vec<Property>,
+    pub open: bool,
+    pub on_open_toggled: Box<dyn Fn() -> Message>,
+}
+
+impl PropertyGroup {
+    pub fn new(
+        name: &'static str,
+        parent_id: ID,
+        open: bool,
+        property_data: Vec<PropertyData>,
+        on_open_toggled: impl (Fn(ID, String) -> Message) + Send + 'static,
+        on_property_modified: impl (Fn(ID, PropertyData) -> Message) + Send + Sync + 'static
+    ) -> Self {
+        let name_string = name.to_string();
+        let name_string_clone = name_string.clone();
+
+        let open_toggled = Box::new(move || {
+            on_open_toggled(parent_id.clone(), name_string_clone.clone())
+        });
+
+        let property_modified = Arc::new(move |id, property| {
+            on_property_modified(id, property)
+        });
+
+        let properties = property_data
+            .into_iter()
+            .map(|data| {
+                Property::new(parent_id.clone(), &data.name, data.value, if data.can_modify {
+                    Some(property_modified.clone())
+                } else {
+                    None
+                })
+            })
+            .collect();
+
+        Self {
+            name: name_string,
+            properties: properties,
+            open: open,
+            on_open_toggled: open_toggled,
+        }
+    }
 }
 
 pub trait HasProperties {
     fn get_properties(&self, id: Option<ID>) -> Vec<PropertyGroup>;
 
-	/// returns whether or not the property was updated
-    fn update_property(&mut self, value: &Property) -> bool;
+    /// returns whether or not the property was updated
+    fn update_property(&mut self, value: &PropertyData) -> bool;
+
+    fn toggle_group_open(&mut self, group: String);
 }

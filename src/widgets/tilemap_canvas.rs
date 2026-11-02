@@ -18,7 +18,7 @@ use iced::{
     },
     keyboard::key::Named,
     mouse,
-    widget::{ Id, canvas },
+    widget::Id,
 };
 
 use crate::{
@@ -27,8 +27,9 @@ use crate::{
     brush::tile_brush::TileBrush,
     tile_selection::TileSelection,
     tilemap::{
+        layers::tile_layer::TileLayer,
         tilemap::Tilemap,
-        tilemap_layer::{ LayerData, TileLayer, TilemapLayer },
+        tilemap_layer::{ DrawableLayer, TilemapLayer },
         tilemap_world::TilemapWorld,
     },
     tilesets::tileset_collection::TilesetCollection,
@@ -338,7 +339,9 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                         }
                     }
 
-                    if selected && !state.placing_map && let Some(cursor_pos) = cursor.position() {
+                    if selected && !state.placing_map {
+						let cursor_pos = cursor.position().unwrap_or_default();
+
                         // the default case is used to draw the borders
                         // while the user's mouse is not pressed
                         let mouse_x_f32 = (cursor_pos.x as f32) - map_pos.x;
@@ -1241,158 +1244,18 @@ impl<'a> TilemapCanvas {
         selected_map: bool,
         viewport: &Rectangle
     ) {
-        match layer.layer_data {
-            LayerData::TileLayer(ref tile_layer) => {
-                let tile_size = Size::new(
-                    tile_layer.get_tile_width() as f32,
-                    tile_layer.get_tile_height() as f32
-                );
+        let selected_layer =
+            selected_map && self.map_selection.selected_layer.unwrap_or_default() == layer.id;
 
-                let mut frame = canvas::Frame::new(renderer, viewport.size());
-
-                // draw low res tiles if zoomed out
-                if self.editing_world {
-                    for y in 0..tile_layer.rows {
-                        for x in 0..tile_layer.cols {
-                            let tile_rect = Rectangle::new(
-                                Point::new(
-                                    (x as f32) * tile_size.width,
-                                    (y as f32) * tile_size.height
-                                ),
-                                tile_size
-                            );
-
-                            if !viewport.intersects(&tile_rect) {
-                                continue;
-                            }
-
-                            // draw low-res tiles
-                            if self.editing_world {
-                                let tile_id = tile_layer.get_tile(x, y);
-                                if tile_id == 0 {
-                                    continue;
-                                }
-
-                                let color_result = tilesets.get_tile_average(tile_id);
-
-                                if
-                                    let Ok(possible_color) = color_result &&
-                                    let Some(color) = possible_color
-                                {
-                                    frame.fill_rectangle(
-                                        tile_rect.position(),
-                                        tile_rect.size(),
-                                        color
-                                    );
-                                }
-                            }
-                        }
-                    }
-
-                    renderer.draw_geometry(frame.into_geometry());
-                    return;
-                }
-
-                let selected_layer =
-                    selected_map &&
-                    self.map_selection.selected_layer.unwrap_or_default() == layer.id;
-
-                let tile_preview = if !selected_layer || self.tile_selection.selection_enabled {
-                    vec![]
-                } else {
-                    if
-                        let Some(brush) = &state.brush &&
-                        let Some(mouse_x) = state.mouse_tile_x &&
-                        let Some(mouse_y) = state.mouse_tile_y &&
-                        mouse_x >= 0 &&
-                        mouse_y >= 0
-                    {
-                        brush.preview(
-                            tile_layer,
-                            Point::new(mouse_x as usize, mouse_y as usize),
-                            state.left_down,
-                            &self.tile_selection
-                        )
-                    } else {
-                        vec![]
-                    }
-                };
-
-                for y in 0..tile_layer.rows {
-                    for x in 0..tile_layer.cols {
-                        let x_i32 = x as i32;
-                        let y_i32 = y as i32;
-
-                        let tile_rect = Rectangle::new(
-                            Point::new((x as f32) * tile_size.width, (y as f32) * tile_size.height),
-                            tile_size
-                        );
-
-                        if !viewport.intersects(&tile_rect) {
-                            continue;
-                        }
-
-                        let mut tile_id = None;
-
-                        if selected_layer && state.over_map {
-                            if self.tile_selection.selection_enabled {
-                                if
-                                    let Some(start_x) = self.tile_selection.selection_start_x &&
-                                    x >= start_x &&
-                                    let Some(start_y) = self.tile_selection.selection_start_y &&
-                                    y >= start_y &&
-                                    let Some(width) = self.tile_selection.selection_width &&
-                                    x < start_x + width &&
-                                    let Some(height) = self.tile_selection.selection_height &&
-                                    y < start_y + height
-                                {
-                                    let x1 = x - start_x;
-                                    let y1 = y - start_y;
-
-                                    for tile in &self.tile_selection.selected_tiles {
-                                        if x1 == tile.x && y1 == tile.y {
-                                            tile_id = Some(tile.tile_id);
-                                            break;
-                                        }
-                                    }
-                                }
-                            } else if
-                                !state.right_down &&
-                                let Some(mouse_x) = state.mouse_tile_x &&
-                                let Some(mouse_y) = state.mouse_tile_y &&
-                                x_i32 >= mouse_x &&
-                                y_i32 >= mouse_y &&
-                                Self::is_in_selection(x, y, &self.tile_selection)
-                            {
-                                let x1 = x_i32 - mouse_x;
-                                let y1 = y_i32 - mouse_y;
-
-                                for tile in &tile_preview {
-                                    if x1 == (tile.x as i32) && y1 == (tile.y as i32) {
-                                        tile_id = Some(tile.tile_id);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-
-                        if tile_id == None {
-                            tile_id = Some(tile_layer.get_tile(x, y));
-                        }
-
-                        tilesets.draw_tile(
-                            &mut frame,
-                            tile_id.unwrap(),
-                            tile_rect.position().as_vector(),
-                            viewport
-                        );
-                    }
-                }
-
-                renderer.draw_geometry(frame.into_geometry());
-            }
-            _ => {}
-        }
+        layer.draw(
+            renderer,
+            state,
+            tilesets,
+            selected_layer,
+            &self.tile_selection,
+            self.editing_world,
+            viewport
+        );
     }
 
     fn draw_map_placement(
@@ -1614,7 +1477,9 @@ impl<'a> TilemapCanvas {
 
                 if let Some(width) = tile_width {
                     if x >= 0.0 {
-                        (x - (x % width) + width).min(map_size.width - (map_size.width % width) - width)
+                        (x - (x % width) + width).min(
+                            map_size.width - (map_size.width % width) - width
+                        )
                     } else {
                         (x - (x % width)).min(map_size.width - (map_size.width % width))
                     }
@@ -1647,7 +1512,9 @@ impl<'a> TilemapCanvas {
 
                 if let Some(height) = tile_height {
                     if y >= 0.0 {
-                    (   y - (y % height) + height).min(map_size.height - (map_size.height % height) - height)
+                        (y - (y % height) + height).min(
+                            map_size.height - (map_size.height % height) - height
+                        )
                     } else {
                         (y - (y % height)).min(map_size.height - (map_size.height % height))
                     }
@@ -1679,7 +1546,7 @@ impl<'a> TilemapCanvas {
                 let x = (mouse_x - globals::RESIZE_NODE_OFFSET).floor();
 
                 if let Some(width) = tile_width {
-                    (x  - (x % width)).max(width)
+                    (x - (x % width)).max(width)
                 } else {
                     x.max(1.0)
                 }
@@ -1911,7 +1778,8 @@ pub struct TilemapState {
 
     dragging_selection: bool,
     dragging_map: ResizeDrag,
-    over_map: bool,
+    /// if the mouse is over the currently selected tilemap
+    pub over_map: bool,
 
     placing_map: bool,
 }

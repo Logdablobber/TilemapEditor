@@ -1,26 +1,48 @@
-use std::rc::Rc;
+use std::{ f32::consts::PI, rc::Rc };
 
 use iced::{
+    Border,
+    Color,
+    Element,
     Length,
+    Radians,
+    Rotation,
+    Shadow,
     alignment::Horizontal,
-    widget::{ Space, checkbox, column, container, image, row, rule, text, text_input },
+    widget::{
+        Button,
+        Space,
+        button,
+        checkbox,
+        column,
+        container,
+        image,
+        row,
+        scrollable,
+        svg,
+        text,
+        text_input,
+    },
 };
 
 use crate::{
+    ASSETS,
     Message,
     utils::funcs::{ is_float, is_int, is_uint },
-    widgets::property_editor::property::{ Property, PropertyGroup, PropertyType },
+    widgets::{ property_editor::property::{ Property, PropertyGroup, PropertyType } },
 };
 
 pub fn view(
     property_groups: Option<Vec<PropertyGroup>>
 ) -> iced::Element<'static, Message, iced::Theme, iced::Renderer> {
     if let Some(properties) = property_groups {
-        return column(
-            properties
-                .into_iter()
-                .map(|v| view_group(v))
-                .collect::<Vec<_>>()
+        return scrollable(
+            column(
+                properties
+                    .into_iter()
+                    .map(|v| view_group(v))
+                    .collect::<Vec<_>>()
+            )
         ).into();
     }
 
@@ -31,14 +53,58 @@ fn view_group(
     group: PropertyGroup
 ) -> iced::Element<'static, Message, iced::Theme, iced::Renderer> {
     column![
-        container(text!("{}", group.name)).align_x(Horizontal::Center).width(Length::Fill),
-        rule::horizontal(1.0),
-        column(
-            group.properties
-                .into_iter()
-                .map(|property| view_property(property))
-                .collect::<Vec<_>>()
+        container(
+            row![
+                container(text!("{}", group.name)).align_x(Horizontal::Left).width(Length::Fill),
+                container(
+                    Button::new(
+                        svg(ASSETS.svgs["angle-right"].clone())
+                            .rotation(
+                                if group.open {
+                                    Rotation::Floating(Radians(0.5 * PI))
+                                } else {
+                                    Rotation::Floating(Radians(1.5 * PI))
+                                }
+                            )
+                            .height(Length::Fixed(7.0))
+                            .width(Length::Shrink)
+                    )
+                        .style(|_, _| {
+                            button::Style {
+                                background: None,
+                                text_color: Color::TRANSPARENT,
+                                border: Border::default(),
+                                shadow: Shadow::default(),
+                                snap: false,
+                            }
+                        })
+                        .on_press((group.on_open_toggled)())
+                )
+                    .style(container::transparent)
+                    .align_x(Horizontal::Right)
+            ]
         )
+            .align_x(Horizontal::Center)
+            .width(Length::Fill)
+            .style(|theme: &iced::Theme| {
+                container::Style {
+                    background: Some(theme.extended_palette().background.stronger.color.into()),
+                    border: Border::default()
+                        .color(theme.extended_palette().background.weakest.color)
+                        .width(1.0),
+                    ..Default::default()
+                }
+            }),
+        if group.open {
+            column(
+                group.properties
+                    .into_iter()
+                    .map(|property| view_property(property))
+                    .collect::<Vec<_>>()
+            ).into()
+        } else {
+            Into::<Element<'_, Message>>::into(Space::new().height(5.0))
+        }
     ].into()
 }
 

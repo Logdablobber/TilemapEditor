@@ -6,7 +6,7 @@ use crate::{
     Editor, Message, log, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{
         CloseDialogs, OpenLayerDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog, UpdateDialog,
     }, utils::id::ID, widgets::{
-        dialogs::{ layer_dialog::LayerDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::Property,
+        dialogs::{ layer_dialog::LayerDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::PropertyData,
     },
 };
 
@@ -33,7 +33,8 @@ pub enum TypedDialogEvent<T> where T: std::any::Any + std::fmt::Debug + Send + S
     Save,
     Saved(Vec<usize>),
 
-    UpdateProperty(ID, Property),
+    UpdateProperty(ID, PropertyData),
+	ToggleOpened(ID, String)
 }
 
 impl<T: std::any::Any + std::fmt::Debug + Send + Sync> DialogEvent for TypedDialogEvent<T> {}

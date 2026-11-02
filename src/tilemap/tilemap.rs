@@ -2,23 +2,30 @@ use std::{ cell::RefCell, rc::Rc };
 
 use iced::{ Point, Rectangle, Size };
 use serde::{ Deserialize, Serialize };
+use smart_default::SmartDefault;
 
 use crate::{
     Message,
     tile_selection::TileSelectionPoint,
     tilemap::{
         layer_definition::{ LayerDefinitionCollection, LayerType },
-        tilemap_layer::{ LayerData, TileLayer, TilemapLayer },
+        layers::tile_layer::TileLayer,
+        tilemap_layer::{ LayerData, TilemapLayer },
     },
     updating::tilemap::TilemapEvent,
     utils::{ extensions::vec::find_pop, id::ID },
     widgets::{
-        property_editor::property::{ HasProperties, Property, PropertyGroup, PropertyType },
+        property_editor::property::{
+            HasProperties,
+            PropertyData,
+            PropertyGroup,
+            PropertyType,
+        },
         tilemap_canvas::ResizeDrag,
     },
 };
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, SmartDefault, Clone, Serialize, Deserialize)]
 pub struct Tilemap {
     pub name: String,
     pub id: ID,
@@ -28,10 +35,41 @@ pub struct Tilemap {
     pub height: usize,
     pub depth: i32, // TODO: Implement
     pub layers: Vec<TilemapLayer>,
-    pub properties: Vec<Property>,
+    pub properties: Vec<PropertyData>,
+    #[serde(skip)]
+    #[default(true)]
+    main_properties_open: bool,
+    #[serde(skip)]
+    #[default(true)]
+    custom_properties_open: bool,
 }
 
 impl Tilemap {
+    pub fn new(
+        name: String,
+        id: ID,
+        x: i32,
+        y: i32,
+        width: usize,
+        height: usize,
+        depth: i32,
+        layers: Vec<TilemapLayer>,
+        properties: Vec<PropertyData>
+    ) -> Self {
+        Self {
+            name,
+            id,
+            x,
+            y,
+            width,
+            height,
+            depth,
+            layers,
+            properties,
+            ..Default::default()
+        }
+    }
+
     pub fn init(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
         for layer in &mut self.layers {
             layer.init(layer_defs.clone());
@@ -119,10 +157,6 @@ impl Tilemap {
         )
     }
 
-    fn on_modified(id: ID, value: Property) -> Message {
-        Message::Tilemap(TilemapEvent::UpdateProperty(id, value))
-    }
-
     pub fn get_tiles(
         &mut self,
         layer_id: ID,
@@ -140,67 +174,83 @@ impl Tilemap {
 
         None
     }
+
+    fn on_modified(id: ID, value: PropertyData) -> Message {
+        Message::Tilemap(TilemapEvent::UpdateProperty(id, value))
+    }
+
+    fn on_open_toggled(id: ID, group: String) -> Message {
+        Message::Tilemap(TilemapEvent::ToggleGroupOpen(id, group))
+    }
 }
 
 impl HasProperties for Tilemap {
     fn get_properties(&self, _override_id: Option<ID>) -> Vec<PropertyGroup> {
         vec![
-            PropertyGroup {
-                name: "Map Properties".to_string(),
-                properties: vec![
-                    Property::new(
-                        self.id,
+            PropertyGroup::new(
+                "Map Properties",
+				self.id.clone(),
+				self.main_properties_open,
+                vec![
+                    PropertyData::new(
                         "Name",
                         PropertyType::String(self.name.clone()),
-                        Some(Box::new(Self::on_modified))
+                        true
                     ),
-                    Property::new(self.id, "Id", PropertyType::String(self.id.to_string()), None),
-                    Property::new(
-                        self.id,
+                    PropertyData::new(
+						"Id", 
+						PropertyType::String(self.id.to_string()), 
+						false
+					),
+                    PropertyData::new(
                         "Position",
                         PropertyType::Point(self.x.to_string(), self.y.to_string()),
-                        Some(Box::new(Self::on_modified))
+                        true
                     ),
-					Property::new(
-						self.id,
-						"Depth",
-						PropertyType::Int(self.depth.to_string()),
-						Some(Box::new(Self::on_modified))
-					),
-                    Property::new(
-                        self.id,
+                    PropertyData::new(
+                        "Depth",
+                        PropertyType::Int(self.depth.to_string()),
+                        true
+                    ),
+                    PropertyData::new(
                         "Size",
                         PropertyType::Size(self.width.to_string(), self.height.to_string()),
-                        Some(Box::new(Self::on_modified))
+                        true
                     )
                 ],
-            },
-            PropertyGroup {
-                name: "Custom Properties".to_string(),
-                properties: self.properties.clone(),
-            }
+				Self::on_open_toggled,
+				Self::on_modified
+			),
+            PropertyGroup::new(
+				"Custom Properties",
+				self.id.clone(),
+                self.custom_properties_open,
+                self.properties.clone(),
+				Self::on_open_toggled,
+				Self::on_modified
+			)
         ]
     }
 
-    fn update_property(&mut self, value: &Property) -> bool {
+    fn update_property(&mut self, value: &PropertyData) -> bool {
         match value.name.as_str() {
             "Name" if let PropertyType::String(name) = &value.value => {
                 self.name = name.clone();
-				return true;
+                return true;
             }
             "Position" if let PropertyType::Point(x, y) = &value.value => {
                 self.x = x.parse().unwrap_or_default();
                 self.y = y.parse().unwrap_or_default();
-				return true;
+                return true;
             }
-			"Depth" if let PropertyType::Int(depth) = &value.value => {
-				self.depth = depth.parse().unwrap_or_default();
-				return true;
-			}
+            "Depth" if let PropertyType::Int(depth) = &value.value => {
+                self.depth = depth.parse().unwrap_or_default();
+                return true;
+            }
             "Size" if let PropertyType::Size(width, height) = &value.value => {
                 self.width = width.parse().unwrap_or_default();
                 self.height = height.parse().unwrap_or_default();
-				return true;
+                return true;
             }
             _ => {
                 let property_maybe = self.properties
@@ -209,11 +259,19 @@ impl HasProperties for Tilemap {
 
                 if let Some(property) = property_maybe {
                     property.value = value.value.clone();
-					return true;
+                    return true;
                 }
             }
         }
 
-		return false;
+        return false;
+    }
+
+    fn toggle_group_open(&mut self, group: String) {
+        if group == "Map Properties" {
+            self.main_properties_open = !self.main_properties_open;
+        } else if group == "Custom Properties" {
+            self.custom_properties_open = !self.main_properties_open;
+        }
     }
 }

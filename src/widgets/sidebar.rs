@@ -1,7 +1,13 @@
 use std::{ cell::RefCell, rc::Rc };
 
 use iced::{
-    Element, Length, Padding, Renderer, Theme, advanced::Widget, widget::{ PaneGrid, Space, column, container, pane_grid, svg },
+    Element,
+    Length,
+    Padding,
+    Renderer,
+    Theme,
+    advanced::Widget,
+    widget::{ PaneGrid, Space, column, container, pane_grid, svg },
 };
 
 use crate::{
@@ -112,7 +118,13 @@ fn get_sidebar_content<'a>(
             let world = world.borrow();
             let map = world.get_map(selected_map).unwrap();
 
-            return property_editor::view(Some(map.get_properties(None)));
+            let properties = world
+                .get_properties(None)
+                .into_iter()
+                .chain(map.get_properties(None))
+                .collect();
+
+            return property_editor::view(Some(properties));
         }
         return Space::new().into();
     }

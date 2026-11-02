@@ -1,14 +1,7 @@
 use iced::{ Point, Rectangle, Size, Task, advanced::widget::operate, widget::Id };
 
 use crate::{
-    Editor,
-    Message,
-    log,
-    log_err,
-    tilemap::tilemap::Tilemap,
-    updating::{ state::StateEvent::{ self }, tilemap::TilemapEvent, tileset::TilesetEvent },
-    utils::{ extensions::rectangle::overlaps, globals, id::{ self, ID } },
-    widgets::{ operations::tilemap_operations, tilemap_canvas::ResizeDrag },
+    Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{ state::StateEvent::{ self }, tilemap::TilemapEvent, tileset::TilesetEvent }, utils::{ extensions::rectangle::overlaps, globals, id::{ self, ID } }, widgets::{ operations::tilemap_operations, property_editor::property::{HasProperties, PropertyData}, tilemap_canvas::ResizeDrag },
 };
 
 #[derive(Debug, Clone)]
@@ -31,6 +24,9 @@ pub enum WorldEvent {
     /// bool is whether or not it saves at the existing save location, if it exists
     SaveToFile(bool),
     LoadFromFile,
+
+	UpdateProperty(PropertyData),
+	ToggleGroupOpen(String)
 }
 
 impl Editor {
@@ -91,17 +87,17 @@ impl Editor {
                         return Task::none();
                     }
 
-                    let mut new_map = Tilemap {
-                        name: "New Map".to_string(),
-                        id: id::unique(),
-                        layers: vec![],
-                        x: x,
-                        y: y,
-                        depth: self.current_depth,
-                        width: globals::DEFAULT_MAP_WIDTH,
-                        height: globals::DEFAULT_MAP_HEIGHT,
-                        properties: vec![],
-                    };
+                    let mut new_map = Tilemap::new(
+                        "New Map".to_string(),
+                        id::unique(),
+                        x,
+                        y,
+                        globals::DEFAULT_MAP_WIDTH,
+                        globals::DEFAULT_MAP_HEIGHT,
+						self.current_depth,
+						vec![],
+                        vec![],
+					);
 
                     map_id = new_map.id;
 
@@ -163,6 +159,17 @@ impl Editor {
                     return task;
                 }
             }
+
+			WorldEvent::UpdateProperty(ref property) => {
+				let mut world = self.world.borrow_mut();
+
+				world.update_property(property);
+			}
+			WorldEvent::ToggleGroupOpen(group) => {
+				let mut world = self.world.borrow_mut();
+
+				world.toggle_group_open(group);
+			}
         }
 
         Task::none()

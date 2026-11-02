@@ -364,15 +364,15 @@ fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
             PathBuf::from(load_file.to_str().unwrap())
         };
 
-        let data = TilesetData {
-            text: load_file.file_stem().unwrap().to_str().unwrap().to_string(),
-            id: id::unique(),
-            source_file: path,
-            tile_height: 16,
-            tile_width: 16,
-            first_guid: 0,
-            animations: vec![],
-        };
+        let data = TilesetData::new(
+            load_file.file_stem().unwrap().to_str().unwrap().to_string(),
+            id::unique(),
+            path,
+            globals::DEFAULT_TILE_WIDTH as u32,
+            globals::DEFAULT_MAP_HEIGHT as u32,
+            0,
+            vec![]
+		);
 
         return Some(data);
     }

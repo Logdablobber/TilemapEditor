@@ -12,31 +12,69 @@ use iced::{
 };
 use image::Pixel;
 use serde::{ Deserialize, Serialize };
+use smart_default::SmartDefault;
 
 use crate::{
     Message,
     log_err,
     tilesets::tile_animation::TileAnimation,
-    updating::dialog::{ DialogsEvent, TilesetDialogEvent },
+    updating:: dialog::{ DialogsEvent, TilesetDialogEvent } ,
     utils::{ extensions::vector::as_point as _, id::ID, image_loader::{ ImageLoader, ImgBuffer } },
-    widgets::property_editor::property::{ HasProperties, Property, PropertyGroup, PropertyType },
+    widgets::property_editor::property::{
+        HasProperties,
+        PropertyData,
+        PropertyGroup,
+        PropertyType,
+    },
 };
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, SmartDefault, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TilesetData {
-    pub text: String,
+    pub name: String,
     pub id: ID,
     pub source_file: PathBuf,
-    pub tile_height: u32,
+
     pub tile_width: u32,
+    pub tile_height: u32,
+
     pub first_guid: usize, // just for serialization
     pub animations: Vec<TileAnimation>,
+    #[serde(skip)]
+    #[default(true)]
+    properties_open: bool,
 }
 
 impl TilesetData {
-    fn on_modified(id: ID, value: Property) -> Message {
+    pub fn new(
+        name: String,
+        id: ID,
+        source_file: PathBuf,
+        tile_width: u32,
+        tile_height: u32,
+        first_guid: usize,
+        animations: Vec<TileAnimation>
+    ) -> Self {
+        Self {
+            name,
+            id,
+            source_file,
+            tile_width,
+            tile_height,
+            first_guid,
+            animations,
+            ..Default::default()
+        }
+    }
+
+    fn on_modified(id: ID, value: PropertyData) -> Message {
         Message::Dialog(
             DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::UpdateProperty(id, value)))
+        )
+    }
+
+    fn on_open_toggled(id: ID, group: String) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::ToggleOpened(id, group)))
         )
     }
 }
@@ -44,55 +82,41 @@ impl TilesetData {
 impl HasProperties for TilesetData {
     fn get_properties(&self, _override_id: Option<ID>) -> Vec<PropertyGroup> {
         vec![
-            PropertyGroup {
-                name: "Tileset".to_string(),
-                properties: vec![
-                    Property::new(
-                        self.id.clone(),
-                        "Name",
-                        PropertyType::String(self.text.clone()),
-                        Some(Box::new(Self::on_modified))
-                    ),
-                    Property::new(
-                        self.id.clone(),
-                        "Id",
-                        PropertyType::String(self.id.to_string()),
-                        None
-                    ),
-                    Property::new(
-                        self.id.clone(),
+            PropertyGroup::new(
+                "Tileset",
+                self.id.clone(),
+                self.properties_open,
+                vec![
+                    PropertyData::new("Name", PropertyType::String(self.name.clone()), true),
+                    PropertyData::new("Id", PropertyType::String(self.id.to_string()), false),
+                    PropertyData::new(
                         "File",
                         PropertyType::String(self.source_file.clone().into_string().unwrap()),
-                        None
-                    )
+                        false
+                    ),
                     // TODO: add tileset image preview
-                ],
-            },
-            PropertyGroup {
-                name: String::new(),
-                properties: vec![
-                    Property::new(
-                        self.id.clone(),
+                    PropertyData::new(
                         "Tile Width",
                         PropertyType::Uint(self.tile_width.to_string()),
-                        Some(Box::new(Self::on_modified))
+                        true
                     ),
-                    Property::new(
-                        self.id.clone(),
+                    PropertyData::new(
                         "Tile Height",
                         PropertyType::Uint(self.tile_height.to_string()),
-                        Some(Box::new(Self::on_modified))
+                        true
                     )
                 ],
-            }
+                Self::on_open_toggled,
+                Self::on_modified
+            )
         ]
     }
 
-    fn update_property(&mut self, value: &Property) -> bool {
+    fn update_property(&mut self, value: &PropertyData) -> bool {
         match value.name.as_str() {
             "Name" => {
                 if let PropertyType::String(name) = &value.value {
-                    self.text = name.clone();
+                    self.name = name.clone();
                     return true;
                 }
             }
@@ -120,6 +144,12 @@ impl HasProperties for TilesetData {
         }
 
         return false;
+    }
+
+    fn toggle_group_open(&mut self, group: String) {
+        if group == "Tileset" {
+            self.properties_open = !self.properties_open;
+        }
     }
 }
 
@@ -232,7 +262,7 @@ impl Tileset {
         let rows = source.source.height() / data.tile_height;
 
         return Self {
-            text: data.text.into_boxed_str(),
+            text: data.name.into_boxed_str(),
             id: data.id,
             cols: cols,
             rows: rows,
@@ -329,20 +359,21 @@ impl std::fmt::Display for Tileset {
 
 impl std::fmt::Display for TilesetData {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.text)
+        f.write_str(&self.name)
     }
 }
 
 impl From<&Tileset> for TilesetData {
     fn from(value: &Tileset) -> Self {
         Self {
-            text: value.text.clone().into_string(),
+            name: value.text.clone().into_string(),
             id: value.id,
             source_file: value.image.source_file.to_owned(),
             tile_height: value.tile_height,
             tile_width: value.tile_width,
             first_guid: value.first_guid,
             animations: value.animations.clone(),
+            ..Default::default()
         }
     }
 }

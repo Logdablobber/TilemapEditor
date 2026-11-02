@@ -1,6 +1,7 @@
 use std::{ fmt::Display, sync::Arc };
 
 use serde::{ Deserialize, Serialize };
+use smart_default::SmartDefault;
 
 use crate::{
     Message,
@@ -9,7 +10,7 @@ use crate::{
     utils::{ extensions::vec::reorder, id::ID },
     widgets::property_editor::property::{
         HasProperties,
-        Property,
+        PropertyData,
         PropertyGroup,
         PropertyType::{ self, Size },
     },
@@ -44,22 +45,54 @@ impl HasProperties for LayerType {
         }
     }
 
-    fn update_property(&mut self, value: &Property) -> bool {
+    fn update_property(&mut self, value: &PropertyData) -> bool {
         match self {
             LayerType::None => { false }
             LayerType::TileLayer(tile_layer) => tile_layer.update_property(value),
             LayerType::ObjectLayer => todo!(),
         }
     }
+
+    fn toggle_group_open(&mut self, group: String) {
+        match self {
+            LayerType::None => {}
+            LayerType::TileLayer(tile_layer) => tile_layer.toggle_group_open(group),
+            LayerType::ObjectLayer => todo!(),
+        }
+    }
 }
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, SmartDefault, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LayerDefinition {
     pub name: String,
     pub id: ID,
     #[serde(flatten)]
     pub layer_type: LayerType,
-    pub properties: Vec<Property>,
+    pub properties: Vec<PropertyData>,
+    #[serde(skip)]
+    #[default(true)]
+    main_properties_open: bool,
+    #[serde(skip)]
+    #[default(true)]
+    custom_properties_open: bool,
+}
+
+impl LayerDefinition {
+    pub fn new(name: String, id: ID, layer_type: LayerType, properties: Vec<PropertyData>) -> Self {
+        Self { name, id, layer_type, properties, ..Default::default() }
+    }
+
+    fn on_modified(id: ID, property: PropertyData) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::UpdateProperty(id, property)))
+        )
+    }
+
+    fn on_open_toggled(id: ID, group: String) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::ToggleOpened(id, group)))
+        )
+    }
 }
 
 impl Display for LayerDefinition {
@@ -71,55 +104,47 @@ impl Display for LayerDefinition {
 impl HasProperties for LayerDefinition {
     fn get_properties(&self, _override_id: Option<ID>) -> Vec<PropertyGroup> {
         let mut properties = vec![
-            PropertyGroup {
-                name: "Layer".to_string(),
-                properties: vec![
-                    Property::new(
-                        self.id.clone(),
-                        "Name",
-                        PropertyType::String(self.name.clone()),
-                        Some(
-                            Box::new(|id, new_value| {
-                                Message::Dialog(
-                                    DialogsEvent::UpdateDialog(
-                                        Arc::new(LayerDialogEvent::UpdateProperty(id, new_value))
-                                    )
-                                )
-                            })
-                        )
-                    ),
-                    Property::new(
-                        self.id.clone(),
-                        "Id",
-                        PropertyType::Uint(self.id.to_string()),
-                        None
-                    )
+            PropertyGroup::new(
+                "Layer",
+                self.id.clone(),
+                self.main_properties_open,
+                vec![
+                    PropertyData::new("Name", PropertyType::String(self.name.clone()), true),
+                    PropertyData::new("Id", PropertyType::Uint(self.id.to_string()), false)
                 ],
-            },
-		];
+                Self::on_open_toggled,
+                Self::on_modified
+            )
+        ];
 
-		properties.append(&mut self.layer_type.get_properties(Some(self.id)));
+        properties.append(&mut self.layer_type.get_properties(Some(self.id)));
 
-		properties.push(PropertyGroup {
-                name: "Properties".into(),
-                properties: self.properties.clone(),
-            });
-		
-		properties            
+        properties.push(
+            PropertyGroup::new(
+                "Properties",
+                self.id.clone(),
+                self.custom_properties_open,
+                self.properties.clone(),
+                Self::on_open_toggled,
+                Self::on_modified
+            )
+        );
+
+        properties
     }
 
-    fn update_property(&mut self, value: &Property) -> bool {
+    fn update_property(&mut self, value: &PropertyData) -> bool {
         match value.name.as_str() {
             "Name" => {
                 if let PropertyType::String(new_name) = &value.value {
                     self.name = new_name.clone();
-					return true;
+                    return true;
                 }
             }
             _ => {
-				if self.layer_type.update_property(value) {
-					return true;
-				}
+                if self.layer_type.update_property(value) {
+                    return true;
+                }
 
                 let property_maybe = self.properties
                     .iter_mut()
@@ -127,12 +152,22 @@ impl HasProperties for LayerDefinition {
 
                 if let Some(property) = property_maybe {
                     property.value = value.value.clone();
-					return true;
+                    return true;
                 }
             }
         }
 
-		return false;
+        return false;
+    }
+
+    fn toggle_group_open(&mut self, group: String) {
+        if group == "Layer" {
+            self.main_properties_open = !self.main_properties_open;
+        } else if group == "Properties" {
+            self.custom_properties_open = !self.custom_properties_open;
+        } else {
+            self.layer_type.toggle_group_open(group);
+        }
     }
 }
 
@@ -188,45 +223,72 @@ impl LayerDefinitionCollection {
     }
 }
 
-#[derive(Serialize, Debug, Default, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, SmartDefault, Deserialize, Clone, Copy, PartialEq, Eq)]
 pub struct TileLayerDefinition {
     pub tile_width: usize,
     pub tile_height: usize,
+
+    #[serde(skip)]
+    #[default(true)]
+    properties_open: bool,
+}
+
+impl TileLayerDefinition {
+    pub fn new(tile_width: usize, tile_height: usize) -> Self {
+        Self {
+            tile_width: tile_width,
+            tile_height: tile_height,
+            ..Default::default()
+        }
+    }
+
+    fn on_modified(id: ID, property: PropertyData) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::UpdateProperty(id, property)))
+        )
+    }
+
+	fn on_open_toggled(id: ID, group: String) -> Message {
+		Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::ToggleOpened(id, group)))
+        )
+	}
 }
 
 impl HasProperties for TileLayerDefinition {
     fn get_properties(&self, override_id: Option<ID>) -> Vec<PropertyGroup> {
-        vec![PropertyGroup {
-            name: "Tile Layer".into(),
-            properties: vec![
-                Property::new(
-                    override_id.unwrap(),
+        vec![PropertyGroup::new(
+            "Tile Layer",
+			override_id.unwrap(),
+			self.properties_open,
+           	vec![
+                PropertyData::new(
                     "Tile Size",
                     Size(self.tile_width.to_string(), self.tile_height.to_string()),
-                    Some(
-                        Box::new(|id, new_value| {
-                            Message::Dialog(
-                                DialogsEvent::UpdateDialog(
-                                    Arc::new(LayerDialogEvent::UpdateProperty(id, new_value))
-                                )
-                            )
-                        })
-                    )
+                    true
                 )
             ],
-        }]
+			Self::on_open_toggled,
+			Self::on_modified
+        )]
     }
 
-    fn update_property(&mut self, value: &Property) -> bool {
+    fn update_property(&mut self, value: &PropertyData) -> bool {
         match value.name.as_str() {
             "Tile Size" if let PropertyType::Size(width, height) = &value.value => {
                 self.tile_width = width.parse().unwrap_or_default();
                 self.tile_height = height.parse().unwrap_or_default();
-				return true;
+                return true;
             }
             _ => {}
         }
 
-		return false
+        return false;
+    }
+
+    fn toggle_group_open(&mut self, group: String) {
+        if group == "Tile Layer" {
+            self.properties_open = !self.properties_open;
+        }
     }
 }

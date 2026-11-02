@@ -2,45 +2,53 @@ use std::{ cell::RefCell, path::PathBuf, rc::Rc };
 
 use iced::{ Point, Rectangle, Size, Task };
 use serde::{ Deserialize, Serialize };
+use smart_default::SmartDefault;
 
 use crate::{
-    Message,
-    tile_selection::{ TileSelection, TileSelectionPoint },
-    tilemap::{ layer_definition::LayerDefinitionCollection, tilemap::Tilemap },
-    tilesets::tileset_collection::TilesetCollection,
-    utils::id::{ self, ID },
-    widgets::tilemap_canvas::TilemapCanvas,
+    Message, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{ layer_definition::LayerDefinitionCollection, tilemap::Tilemap }, tilesets::tileset_collection::TilesetCollection, updating::world::WorldEvent, utils::id::{ self, ID }, widgets::{
+        property_editor::property::{ HasProperties, PropertyData, PropertyGroup, PropertyType }, tilemap_canvas::TilemapCanvas,
+    },
 };
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, SmartDefault, Clone, Serialize, Deserialize)]
 pub struct TilemapWorld {
+    pub name: Box<str>,
+    pub id: ID,
+
     pub tilesets: TilesetCollection,
     pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
     pub tilemaps: Vec<Tilemap>,
 
     #[serde(skip)]
     pub save_path: Option<PathBuf>,
+
+    #[serde(skip)]
+    #[default(true)]
+    pub properties_open: bool,
 }
 
 impl TilemapWorld {
     pub fn new(width: usize, height: usize) -> Self {
-        let tilemap = Tilemap {
-            name: "0".to_string(),
-            id: id::unique(),
-            layers: vec![],
-            x: 0,
-            y: 0,
-            depth: 0,
-            width: width,
-            height: height,
-            properties: vec![],
-        };
+        let tilemap = Tilemap::new(
+            "0".to_string(),
+            id::unique(),
+            0,
+            0,
+            width,
+            height,
+			0,
+            vec![],
+			vec![]
+        );
 
         Self {
+            name: "World".into(),
             tilemaps: vec![tilemap],
+            id: id::unique(),
             layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
             tilesets: TilesetCollection::new(),
             save_path: None,
+            ..Default::default()
         }
     }
 
@@ -248,5 +256,55 @@ impl TilemapWorld {
         }
 
         None
+    }
+
+    fn on_modified(_id: ID, value: PropertyData) -> Message {
+        Message::World(WorldEvent::UpdateProperty(value))
+    }
+
+	fn on_open_toggled(_id: ID, group: String) -> Message {
+		Message::World(WorldEvent::ToggleGroupOpen(group))
+	}	
+}
+
+impl HasProperties for TilemapWorld {
+    fn get_properties(&self, _id: Option<ID>) -> Vec<PropertyGroup> {
+        vec![PropertyGroup::new(
+			"World",
+			self.id.clone(),
+            self.properties_open,
+            vec![
+                PropertyData::new(
+                    "Name",
+                    PropertyType::String(self.name.to_string()),
+                    true
+                ),
+                PropertyData::new(
+					"ID", 
+					PropertyType::String(self.id.to_string()), 
+					false
+				)
+            ],
+			Self::on_open_toggled,
+			Self::on_modified
+        )]
+    }
+
+    fn update_property(&mut self, value: &PropertyData) -> bool {
+        match value.name.as_str() {
+            "Name" if let PropertyType::String(name) = &value.value => {
+                self.name = name.clone().into_boxed_str();
+                return true;
+            }
+            _ => {}
+        }
+
+        return false;
+    }
+
+    fn toggle_group_open(&mut self, group: String) {
+        if group == "World" {
+            self.properties_open = !self.properties_open;
+        }
     }
 }

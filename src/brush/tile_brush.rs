@@ -6,7 +6,7 @@ use crate::{
     ASSETS,
     log,
     tile_selection::{ TileSelection, TileSelectionPoint },
-    tilemap::tilemap_layer::TileLayer,
+    tilemap::layers::tile_layer::TileLayer,
     utils::extensions::rectangle::contains_pt,
 };
 

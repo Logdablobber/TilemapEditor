@@ -3,16 +3,8 @@ use std::{ cell::RefCell, cmp::max, f32::consts::PI, rc::Rc };
 use iced::{ Task, advanced::widget::operate, widget::Id };
 
 use crate::{
-    Editor,
-    Message,
-    brush::tile_brush::TileBrush,
-    log,
-    log_err,
-    utils::id::ID,
-    widgets::{
-        operations::tilemap_operations,
-        property_editor::property::{ HasProperties, Property },
-        tilemap_canvas::TilemapCanvas,
+    Editor, Message, brush::tile_brush::TileBrush, log, log_err, utils::id::ID, widgets::{
+        operations::tilemap_operations, property_editor::property::{ HasProperties, PropertyData }, tilemap_canvas::TilemapCanvas,
     },
 };
 
@@ -35,7 +27,8 @@ pub enum TilemapEvent {
     SetBrush(Rc<RefCell<Box<dyn TileBrush>>>),
     ToggleBrushSelector,
 
-    UpdateProperty(ID, Property),
+    UpdateProperty(ID, PropertyData),
+	ToggleGroupOpen(ID, String)
 }
 
 unsafe impl Send for TilemapEvent {}
@@ -243,6 +236,15 @@ impl Editor {
 
                 if let Some(map) = world.get_map_mut(id) {
                     map.update_property(&property);
+                } else {
+                    log_err!("Tried to update map '{id}' but it doesn't exist");
+                }
+            }
+			TilemapEvent::ToggleGroupOpen(id, group) => {
+                let mut world = self.world.borrow_mut();
+
+                if let Some(map) = world.get_map_mut(id) {
+                    map.toggle_group_open(group);
                 } else {
                     log_err!("Tried to update map '{id}' but it doesn't exist");
                 }

@@ -63,19 +63,15 @@ impl Dialog for LayerDialog {
                         .height(Length::Fill)
                 ],
 
-                button("Add Layer",
-                        |theme| theme.palette().primary,
-                        false).on_press(
+                button("Add Layer", |theme| theme.palette().primary, false).on_press(
                     Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::NewItem)))
                 ),
-                button("Save",
-                        |theme| theme.palette().primary,
-                        false).on_press(
+                button("Save", |theme| theme.palette().primary, false).on_press(
                     Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::Save)))
                 ),
-                button("Cancel",
-                        |theme| theme.palette().primary,
-                        false).on_press(Message::Dialog(DialogsEvent::CloseDialogs))
+                button("Cancel", |theme| theme.palette().primary, false).on_press(
+                    Message::Dialog(DialogsEvent::CloseDialogs)
+                )
             ].align_x(Horizontal::Center)
         )
             .width(Length::Fixed(600.0))
@@ -89,15 +85,17 @@ impl Dialog for LayerDialog {
         if let Some(dialog_event) = dialog_event_maybe {
             match dialog_event {
                 LayerDialogEvent::NewItem => {
-                    let new_item = LayerDefinition {
-                        name: "test".to_string(),
-                        id: id::unique(),
-                        layer_type: LayerType::TileLayer(TileLayerDefinition {
-                            tile_width: globals::DEFAULT_TILE_WIDTH,
-                            tile_height: globals::DEFAULT_TILE_HEIGHT,
-                        }),
-						properties: vec![]
-                    };
+                    let new_item = LayerDefinition::new(
+                        "test".to_string(),
+                        id::unique(),
+                        LayerType::TileLayer(
+                            TileLayerDefinition::new(
+                                globals::DEFAULT_TILE_WIDTH,
+                                globals::DEFAULT_TILE_HEIGHT
+                            )
+                        ),
+                        vec![]
+                    );
 
                     return Task::done(
                         Message::Dialog(
@@ -154,6 +152,14 @@ impl Dialog for LayerDialog {
                         }
                     }
                 }
+				LayerDialogEvent::ToggleOpened(id, group) => {
+					for layer in &mut self.layers {
+                        if layer.id == *id {
+                            layer.toggle_group_open(group.clone());
+                            break;
+                        }
+                    }
+				}
             }
         }
 
