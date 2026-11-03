@@ -83,7 +83,7 @@ impl Editor {
 
                     let map_rects = world.get_map_rects(None);
                     if rect.overlaps(map_rects) {
-                        log_err!("Cannot place map! Overlap occured");
+                        log_err!("Cannot place map! Overlap occurred");
                         return Task::none();
                     }
 
