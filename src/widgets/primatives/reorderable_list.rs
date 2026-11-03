@@ -139,6 +139,12 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
                 let y = (state.order[i] as f32) * self.item_height;
                 let offset = Vector::new(bounds.x, bounds.y + y);
 
+				if offset.y >= viewport.y + viewport.height {
+					return;
+				} else if offset.y + self.item_height < viewport.y{
+					continue;
+				}
+
                 renderer.with_translation(offset, |renderer| {
                     let item_bounds = Rectangle::new(
                         Point::ORIGIN,
@@ -172,12 +178,20 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
 
                     renderer.draw_geometry(frame.into_geometry());
 
-                    let child_bounds = Rectangle::new(
+                    let mut child_bounds = Rectangle::new(
                         Point::ORIGIN,
                         Size::new(item_bounds.width - self.drag_area_width, item_bounds.height)
                     );
 
-                    let x_offset = Vector::new(self.drag_area_width, 0.0);
+					if offset.y + child_bounds.height > viewport.y + viewport.height {
+						child_bounds.height = viewport.y + viewport.height - offset.y;
+					} else if offset.y < viewport.y {
+						let offset = viewport.y - offset.y;
+						child_bounds.height -= offset;
+						child_bounds.y += offset;
+					}
+
+					let x_offset = Vector::new(self.drag_area_width, 0.0);
 
                     renderer.with_layer(child_bounds + x_offset, |renderer| {
                         renderer.with_translation(x_offset, |renderer| {

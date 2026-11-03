@@ -5,13 +5,17 @@ use serde::{ Deserialize, Serialize };
 
 use crate::{
     tile_selection::TileSelection,
-    tilemap::{ layer_definition::LayerDefinitionCollection, layers::tile_layer::TileLayer },
+    tilemap::{
+        layer_definition::LayerDefinitionCollection,
+        layers::{ object_layer::ObjectLayer, tile_layer::TileLayer },
+        object_definition::ObjectDefinitionCollection,
+    },
     tilesets::tileset_collection::TilesetCollection,
     utils::id::ID,
     widgets::tilemap_canvas::TilemapState,
 };
 
-pub trait DrawableLayer {
+pub trait Layer {
     fn draw(
         &self,
         renderer: &mut Renderer,
@@ -39,13 +43,20 @@ pub struct TilemapLayer {
 }
 
 impl TilemapLayer {
-    pub fn init(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
+    pub fn init(
+        &mut self,
+        layer_defs: &Rc<RefCell<LayerDefinitionCollection>>,
+        obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>
+    ) {
         self.layer_defs = layer_defs.clone();
 
         match &mut self.layer_data {
             LayerData::None => {}
             LayerData::TileLayer(tile_layer) => {
-                tile_layer.init(self.id, layer_defs);
+                tile_layer.init(self.id, layer_defs.clone());
+            }
+            LayerData::ObjectLayer(obj_layer) => {
+                obj_layer.init(self.id, layer_defs.clone(), obj_defs.clone());
             }
         }
     }
@@ -76,11 +87,11 @@ impl TilemapLayer {
 
     #[allow(dead_code)]
     pub fn is_object_layer(&self) -> bool {
-        todo!();
+        matches!(self.layer_data, LayerData::ObjectLayer(_))
     }
 }
 
-impl DrawableLayer for TilemapLayer {
+impl Layer for TilemapLayer {
     fn draw(
         &self,
         renderer: &mut Renderer,
@@ -106,6 +117,7 @@ impl DrawableLayer for TilemapLayer {
                     viewport
                 );
             }
+            LayerData::ObjectLayer(ref _obj_layer) => { todo!() }
         }
     }
 }
@@ -116,4 +128,5 @@ pub enum LayerData {
     #[default]
     None,
     #[serde(alias = "tileLayer")] TileLayer(TileLayer),
+    #[serde(alias = "objLayer")] ObjectLayer(ObjectLayer),
 }

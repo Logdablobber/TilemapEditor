@@ -161,7 +161,7 @@ pub struct TilesetImage {
 }
 #[derive(Debug, Default, Clone)]
 pub struct Tileset {
-    pub text: Box<str>,
+    pub name: Box<str>,
     pub id: ID,
     pub cols: u32,
     pub rows: u32,
@@ -262,7 +262,7 @@ impl Tileset {
         let rows = source.source.height() / data.tile_height;
 
         return Self {
-            text: data.name.into_boxed_str(),
+            name: data.name.into_boxed_str(),
             id: data.id,
             cols: cols,
             rows: rows,
@@ -353,7 +353,7 @@ impl Tileset {
 
 impl std::fmt::Display for Tileset {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.text)
+        f.write_str(&self.name)
     }
 }
 
@@ -366,7 +366,7 @@ impl std::fmt::Display for TilesetData {
 impl From<&Tileset> for TilesetData {
     fn from(value: &Tileset) -> Self {
         Self {
-            name: value.text.clone().into_string(),
+            name: value.name.clone().into_string(),
             id: value.id,
             source_file: value.image.source_file.to_owned(),
             tile_height: value.tile_height,

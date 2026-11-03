@@ -1,15 +1,7 @@
 use std::{ f32::consts::PI, rc::Rc };
 
 use iced::{
-    Border,
-    Color,
-    Element,
-    Length,
-    Radians,
-    Rotation,
-    Shadow,
-    alignment::Horizontal,
-    widget::{
+    Border, Color, Element, Length, Radians, Rotation, Shadow, alignment::{Horizontal, Vertical}, widget::{
         Button,
         Space,
         button,
@@ -55,7 +47,7 @@ fn view_group(
     column![
         container(
             row![
-                container(text!("{}", group.name)).align_x(Horizontal::Left).width(Length::Fill),
+                container(text!("{}", group.name)).padding([3.0, 5.0]).align_x(Horizontal::Left).width(Length::Fill),
                 container(
                     Button::new(
                         svg(ASSETS.svgs["angle-right"].clone())
@@ -82,6 +74,7 @@ fn view_group(
                 )
                     .style(container::transparent)
                     .align_x(Horizontal::Right)
+					.align_y(Vertical::Center)
             ]
         )
             .align_x(Horizontal::Center)

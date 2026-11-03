@@ -101,7 +101,7 @@ impl Editor {
 
                     map_id = new_map.id;
 
-                    new_map.update_layers(world.layer_definitions.clone());
+                    new_map.update_layers(&world.layer_definitions, &world.obj_templates);
 
                     world.add_map(new_map);
                 }

@@ -84,13 +84,13 @@ impl TilesetCollection {
         self.tilesets
             .iter()
             .find(|x| x.id == id)
-            .map(|x| x.text.clone().into_string())
+            .map(|x| x.name.clone().into_string())
     }
 
     pub fn get_tileset_by_name(&self, name: String) -> Option<&Tileset> {
         let name = name.into_boxed_str();
 
-        self.tilesets.iter().find(|x| x.text == name)
+        self.tilesets.iter().find(|x| x.name == name)
     }
 
     // TODO: add support for flags
@@ -146,7 +146,7 @@ impl TilesetCollection {
     pub fn get_tileset_names(&self) -> Vec<String> {
         return self.tilesets
             .iter()
-            .map(|x| x.text.clone().into_string())
+            .map(|x| x.name.clone().into_string())
             .collect();
     }
 

@@ -7,7 +7,7 @@ use iced::{
     Theme,
     advanced::widget::operate,
     alignment::Horizontal,
-    widget::{ Id, Space, column, container, row },
+    widget::{ Id, Space, column, container, row, scrollable },
 };
 
 use crate::{
@@ -41,18 +41,23 @@ impl Dialog for TilesetDialog {
 
                 row![
                     container(
-                        ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
-                            .selected_index(self.selected_index)
-                            .on_selected(|index|
-                                Message::Dialog(
-                                    DialogsEvent::UpdateDialog(
-                                        Arc::new(TilesetDialogEvent::SelectItem(index))
+                        scrollable(
+                            ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
+                                .selected_index(self.selected_index)
+                                .on_selected(|index|
+                                    Message::Dialog(
+                                        DialogsEvent::UpdateDialog(
+                                            Arc::new(TilesetDialogEvent::SelectItem(index))
+                                        )
                                     )
                                 )
-                            )
+                        ).direction(
+                            scrollable::Direction::Vertical(scrollable::Scrollbar::default())
+                        )
                     )
                         .width(Length::FillPortion(1))
-                        .height(Length::Fill),
+                        .height(Length::Fill)
+                        .clip(true),
 
                     Space::new().width(5.0),
 
@@ -144,13 +149,13 @@ impl Dialog for TilesetDialog {
                         }
                     }
                 }
-				TilesetDialogEvent::ToggleOpened(id, group) => {
-					for tileset in &mut self.tilesets {
-						if tileset.id == *id {
-							tileset.toggle_group_open(group.clone());
-						}
-					}
-				}
+                TilesetDialogEvent::ToggleOpened(id, group) => {
+                    for tileset in &mut self.tilesets {
+                        if tileset.id == *id {
+                            tileset.toggle_group_open(group.clone());
+                        }
+                    }
+                }
             }
         }
 

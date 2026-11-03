@@ -16,7 +16,7 @@ pub enum TilemapEvent {
     ClearTiles(usize, usize, usize, usize),
 
     SetActiveLayer(ID),
-    SetActiveLayerEnabled(bool),
+    SetLayerEnabled(ID, bool),
 
     ResetDragSelection,
     SetDragSelection(usize, usize, usize, usize),
@@ -117,10 +117,9 @@ impl Editor {
                     return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
                 }
             }
-            TilemapEvent::SetActiveLayerEnabled(enabled) => {
+            TilemapEvent::SetLayerEnabled(id, enabled) => {
                 if
-                    self.map_selection.selected_map.is_none() ||
-                    self.map_selection.selected_layer.is_none()
+                    self.map_selection.selected_map.is_none()
                 {
                     return Task::none();
                 }
@@ -133,7 +132,7 @@ impl Editor {
                     return Task::none();
                 }
 
-                let layer = map.unwrap().get_layer_mut(self.map_selection.selected_layer.unwrap());
+                let layer = map.unwrap().get_layer_mut(id);
 
                 if layer.is_none() {
                     return Task::none();

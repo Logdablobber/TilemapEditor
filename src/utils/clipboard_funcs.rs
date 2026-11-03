@@ -33,7 +33,7 @@ pub fn save_tiles(
         }
         let tileset = tileset.unwrap();
 
-        let data = MiniTilesetData { name: tileset.text.clone(), tile_count: tileset.count() };
+        let data = MiniTilesetData { name: tileset.name.clone(), tile_count: tileset.count() };
 
         let new_pt = TileSelectionPoint::new(
             tile.x,

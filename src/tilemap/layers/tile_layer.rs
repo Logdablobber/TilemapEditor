@@ -6,7 +6,7 @@ use serde::{ Deserialize, Serialize };
 use crate::{
     tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{
         layer_definition::{ LayerDefinitionCollection, LayerType },
-        tilemap_layer::DrawableLayer,
+        tilemap_layer::Layer,
     }, tilesets::tileset_collection::TilesetCollection, utils::{extensions::point::as_vector as _, id::ID}, widgets::tilemap_canvas::{ResizeDrag, TilemapCanvas, TilemapState},
 };
 
@@ -284,7 +284,7 @@ impl TileLayer {
     }
 }
 
-impl DrawableLayer for TileLayer {
+impl Layer for TileLayer {
     fn draw(
         &self,
         renderer: &mut iced::Renderer,

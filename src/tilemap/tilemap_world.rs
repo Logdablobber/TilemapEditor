@@ -5,7 +5,7 @@ use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
 
 use crate::{
-    Message, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{ layer_definition::LayerDefinitionCollection, tilemap::Tilemap }, tilesets::tileset_collection::TilesetCollection, updating::world::WorldEvent, utils::id::{ self, ID }, widgets::{
+    Message, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{ layer_definition::LayerDefinitionCollection, object_definition::ObjectDefinitionCollection, tilemap::Tilemap }, tilesets::tileset_collection::TilesetCollection, updating::world::WorldEvent, utils::id::{ self, ID }, widgets::{
         property_editor::property::{ HasProperties, PropertyData, PropertyGroup, PropertyType }, tilemap_canvas::TilemapCanvas,
     },
 };
@@ -17,6 +17,8 @@ pub struct TilemapWorld {
 
     pub tilesets: TilesetCollection,
     pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
+	#[serde(alias = "objectTemplates")]
+	pub obj_templates: Rc<RefCell<ObjectDefinitionCollection>>,
     pub tilemaps: Vec<Tilemap>,
 
     #[serde(skip)]
@@ -66,7 +68,7 @@ impl TilemapWorld {
 
     pub fn init(&mut self) -> Task<Message> {
         for tilemap in &mut self.tilemaps {
-            tilemap.init(self.layer_definitions.clone());
+            tilemap.init(&self.layer_definitions, &self.obj_templates);
         }
 
         self.tilesets.init_all()
@@ -218,7 +220,7 @@ impl TilemapWorld {
     // updates layers on all maps based on layer definitions
     pub fn update_layers(&mut self) {
         for map in &mut self.tilemaps {
-            map.update_layers(self.layer_definitions.clone());
+            map.update_layers(&self.layer_definitions, &self.obj_templates);
         }
     }
 

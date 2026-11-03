@@ -7,7 +7,6 @@ pub fn button<'a>(
         color: impl Fn(&Theme) -> Color + 'static,
         override_pressed: bool
     ) -> Button<'a, Message> {
-    // TODO: add styling
     Button::new(content).style(move |theme, status| {
         let color = if override_pressed {
             color(theme).blend_mul(&theme.extended_palette().background.weak.color).into()

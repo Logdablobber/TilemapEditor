@@ -29,7 +29,7 @@ use crate::{
     tilemap::{
         layers::tile_layer::TileLayer,
         tilemap::Tilemap,
-        tilemap_layer::{ DrawableLayer, TilemapLayer },
+        tilemap_layer::{ Layer, TilemapLayer },
         tilemap_world::TilemapWorld,
     },
     tilesets::tileset_collection::TilesetCollection,

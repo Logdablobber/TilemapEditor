@@ -5,16 +5,9 @@ use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
 
 use crate::{
-    Message,
-    tile_selection::TileSelectionPoint,
-    tilemap::{
-        layer_definition::{ LayerDefinitionCollection, LayerType },
-        layers::tile_layer::TileLayer,
-        tilemap_layer::{ LayerData, TilemapLayer },
-    },
-    updating::tilemap::TilemapEvent,
-    utils::{ extensions::vec::find_pop, id::ID },
-    widgets::{
+    Message, tile_selection::TileSelectionPoint, tilemap::{
+        layer_definition::{ LayerDefinitionCollection, LayerType }, layers::tile_layer::TileLayer, object_definition::ObjectDefinitionCollection, tilemap_layer::{ LayerData, TilemapLayer },
+    }, updating::tilemap::TilemapEvent, utils::{ extensions::vec::find_pop, id::ID }, widgets::{
         property_editor::property::{
             HasProperties,
             PropertyData,
@@ -70,9 +63,9 @@ impl Tilemap {
         }
     }
 
-    pub fn init(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
+    pub fn init(&mut self, layer_defs: &Rc<RefCell<LayerDefinitionCollection>>, obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>) {
         for layer in &mut self.layers {
-            layer.init(layer_defs.clone());
+            layer.init(layer_defs, obj_defs);
         }
     }
 
@@ -84,7 +77,7 @@ impl Tilemap {
         self.layers.iter_mut().find(|x| x.id == id)
     }
 
-    pub fn update_layers(&mut self, layer_defs: Rc<RefCell<LayerDefinitionCollection>>) {
+    pub fn update_layers(&mut self, layer_defs: &Rc<RefCell<LayerDefinitionCollection>>, obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>) {
         let new_layer_defs = layer_defs.borrow();
         let layer_count = new_layer_defs.count();
 
@@ -123,7 +116,7 @@ impl Tilemap {
                     },
                 };
 
-                layer.init(layer_defs.clone());
+                layer.init(layer_defs, obj_defs);
 
                 new_layers.push(layer);
             }

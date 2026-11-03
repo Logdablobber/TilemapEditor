@@ -60,8 +60,8 @@ pub fn view<'a>(
         let item: Element<'a, Message> = mouse_area(
             container(
                 row![
-                    checkbox::<Message, Theme, Renderer>(enabled).on_toggle(|value|
-                        Message::Tilemap(TilemapEvent::SetActiveLayerEnabled(value))
+                    checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
+                        Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
                     ),
                     text(name.unwrap_or_default())
                 ]
@@ -85,7 +85,7 @@ pub fn view<'a>(
         items.push(item);
     }
 
-    Scrollable::new(column(items))
+    Scrollable::new(column(items).clip(true))
         .direction(Direction::Vertical(Scrollbar::new()))
         .auto_scroll(true)
         .into()
