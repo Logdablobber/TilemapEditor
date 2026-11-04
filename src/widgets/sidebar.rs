@@ -26,7 +26,7 @@ use crate::{
     },
     widgets::{
         layer_selector,
-        primatives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel },
+        primitives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel },
         property_editor::{ property::HasProperties, property_editor },
         tilemap_canvas::MapSelectionState,
         tileset_canvas::{ TilesetCanvas, TilesetSelection },

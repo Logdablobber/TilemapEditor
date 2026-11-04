@@ -16,7 +16,7 @@ use crate::{
     tilesets::tileset::TilesetData,
     updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent },
     utils::clipboard_funcs::MiniTilesetData,
-    widgets::{ dialog_panel::Dialog, primatives::button::button },
+    widgets::{ dialog_panel::Dialog, primitives::button::button },
 };
 
 #[derive(Debug, Clone)]
@@ -34,6 +34,10 @@ pub struct TilesetBindingDialog {
 }
 
 impl Dialog for TilesetBindingDialog {
+	fn title(&self) -> &'static str {
+		"Missing Tilesets"
+	}
+
     fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
         let mut items = Vec::with_capacity(self.tilesets_to_bind.len());
 
@@ -71,7 +75,6 @@ impl Dialog for TilesetBindingDialog {
 
         container(
             column![
-                "Missing Tileset!",
                 "Manual Binding Required",
                 scrollable(column(items)).direction(
                     scrollable::Direction::Vertical(scrollable::Scrollbar::new())
@@ -79,9 +82,6 @@ impl Dialog for TilesetBindingDialog {
                 button("Confirm",
                         |theme| theme.palette().primary,
                         false).on_press_maybe(confirm_message),
-                button("Cancel",
-                        |theme| theme.palette().primary,
-                        false).on_press(Message::Dialog(DialogsEvent::CloseDialogs))
             ]
                 .align_x(Horizontal::Center)
                 .padding(Padding::new(10.0))

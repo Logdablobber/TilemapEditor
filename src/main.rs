@@ -33,7 +33,7 @@ use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
 use crate::utils::{ globals, id };
 use crate::widgets::dialog_panel::{ self, Dialog };
-use crate::widgets::primatives::nav_area::nav_area;
+use crate::widgets::primitives::nav_area::nav_area;
 use crate::widgets::sidebar::SidebarPane;
 use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
 use crate::widgets::tileset_canvas::TilesetSelection;
@@ -42,7 +42,7 @@ use crate::widgets::{ brush_selector, sidebar, toolbar };
 mod tilesets;
 mod utils;
 mod serialization;
-mod primatives;
+mod primitives;
 mod states;
 mod widgets;
 mod tilemap;
@@ -106,7 +106,7 @@ impl Default for Editor {
     fn default() -> Self {
         Self {
             world: Default::default(),
-            theme: Theme::Dark,
+            theme: Theme::CatppuccinFrappe,
 
             sidebar_width: 300.0,
             sidebar_padding: 10.0,
@@ -250,7 +250,7 @@ impl Editor {
         ];
 
         if let Some(current_dialog) = &self.current_dialog {
-            content.push(dialog_panel::view(current_dialog.as_ref()));
+            content.push(dialog_panel::view(current_dialog.title(), current_dialog.as_ref()));
         }
 
         if self.brush_selector_open {

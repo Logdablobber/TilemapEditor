@@ -180,7 +180,7 @@ pub fn read_tiles(
     }
 
     if counter != 0 {
-        log_err!("Tried loading clipboard, but there were imcomplete tileset entries");
+        log_err!("Tried loading clipboard, but there were incomplete tileset entries");
         return None;
     }
 

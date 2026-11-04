@@ -2,6 +2,8 @@ use std::any;
 
 use iced::{
     Background,
+    Border,
+    Color,
     Element,
     Length,
     Rectangle,
@@ -9,12 +11,15 @@ use iced::{
     Task,
     Theme,
     Vector,
-    widget::{ container, float, mouse_area },
+    alignment::Horizontal,
+    widget::{ Space, button, column, container, float, mouse_area, row, svg },
 };
 
-use crate::Message;
+use crate::{ ASSETS, Message, updating::dialog::DialogsEvent };
 
 pub trait Dialog {
+    fn title(&self) -> &'static str;
+
     fn view<'a>(&'a self) -> Element<'a, Message, Theme, Renderer>;
 
     fn update(&mut self, _event: &dyn any::Any) -> Task<Message> {
@@ -22,7 +27,10 @@ pub trait Dialog {
     }
 }
 
-pub fn view<'a>(dialog: &'a dyn Dialog) -> Element<'a, Message, Theme, Renderer> {
+pub fn view<'a>(
+    title: &'static str,
+    dialog: &'a dyn Dialog
+) -> Element<'a, Message, Theme, Renderer> {
     const LIGHT_GRAY: Background = Background::Color(iced::Color {
         r: 0.0,
         g: 0.0,
@@ -30,13 +38,33 @@ pub fn view<'a>(dialog: &'a dyn Dialog) -> Element<'a, Message, Theme, Renderer>
         a: 0.5,
     });
 
+    const CLOSE_BUTTON_SIZE: f32 = 30.0;
+
     mouse_area(
         container(
             float(
-                container(dialog.view())
+                container(
+                    column![
+                        row![
+                            Space::new().width(CLOSE_BUTTON_SIZE),
+                            container(title).align_x(Horizontal::Center).width(Length::Fill),
+                            button(svg(ASSETS.svgs["cross-small"].clone()).width(CLOSE_BUTTON_SIZE))
+                                .style(|_, _| {
+                                    button::Style {
+                                        background: None,
+                                        border: Border::default().color(Color::TRANSPARENT),
+                                        ..Default::default()
+                                    }
+                                })
+                                .on_press(Message::Dialog(DialogsEvent::CloseDialogs))
+                        ],
+                        dialog.view()
+                    ]
+                )
                     .style(|theme: &Theme| { container::rounded_box(theme) })
                     .width(Length::Shrink)
                     .height(Length::Shrink)
+                    .padding(5.0)
             ).translate(center)
         )
             .width(Length::Fill)

@@ -203,7 +203,7 @@ impl TilesetCollection {
     }
 
     /**
-	this function reorders the tilesets based on the order inputed
+	this function reorders the tilesets based on the order inputted
 
 	`[2, 0, 1]` would move the first item to the third position, the second item to first position, and so on
 

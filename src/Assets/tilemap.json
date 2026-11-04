@@ -86,7 +86,7 @@
       
       "layers": [
         {
-          "type": "tilelayer",
+          "type": "tileLayer",
 		  "id": "XXXXX",
 		  "enabled": true,
 		  "visible": true,
@@ -106,7 +106,7 @@
 		  ]
         },
 		{
-			"type": "objectlayer",
+			"type": "objectLayer",
 			"id": "XXXXX",
 			"enabled": true,
 			"visible": true,

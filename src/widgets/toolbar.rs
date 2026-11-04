@@ -14,7 +14,7 @@ use crate::{
     Message,
     tile_selection::TileSelection,
     updating::{ animation::AnimationEvent, tilemap::TilemapEvent, world::WorldEvent },
-    widgets::primatives::{ button::button, panel::panel },
+    widgets::primitives::{ button::button, panel::panel },
 };
 
 pub fn view<'a>(

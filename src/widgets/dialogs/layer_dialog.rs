@@ -7,10 +7,11 @@ use iced::{
     Theme,
     advanced::widget::operate,
     alignment::Horizontal,
-    widget::{ Id, Space, column, container, row, scrollable },
+    widget::{ Id, Space, column, container, row, scrollable, svg },
 };
 
 use crate::{
+    ASSETS,
     Message,
     log,
     tilemap::{
@@ -22,7 +23,7 @@ use crate::{
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
-        primatives::{ button::button, reorderable_list::ReorderableList },
+        primitives::{ button::button, reorderable_list::ReorderableList },
         property_editor::{ property::HasProperties as _, property_editor },
     },
 };
@@ -34,13 +35,15 @@ pub struct LayerDialog {
 }
 
 impl Dialog for LayerDialog {
+	fn title(&self) -> &'static str {
+		"Layers"
+	}
+
     fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_layer = self.layers.get(self.selected_index);
 
         container(
             column![
-                "Layers",
-
                 row![
                     container(
                         scrollable(
@@ -59,7 +62,8 @@ impl Dialog for LayerDialog {
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-						.clip(true),
+                        .style(container::bordered_box)
+                        .clip(true),
 
                     Space::new().width(5.0),
 
@@ -68,15 +72,30 @@ impl Dialog for LayerDialog {
                         .height(Length::Fill)
                 ],
 
-                button("Add Layer", |theme| theme.palette().primary, false).on_press(
-                    Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::NewItem)))
-                ),
-                button("Save", |theme| theme.palette().primary, false).on_press(
-                    Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::Save)))
-                ),
-                button("Cancel", |theme| theme.palette().primary, false).on_press(
-                    Message::Dialog(DialogsEvent::CloseDialogs)
-                )
+                row![
+                    container(
+                        button(
+                            svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0)),
+                            |theme| theme.palette().primary,
+                            false
+                        ).on_press(
+                            Message::Dialog(
+                                DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::NewItem))
+                            )
+                        )
+                    ).align_x(Horizontal::Left).width(Length::FillPortion(1)),
+                    container(
+                        button(
+                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0)),
+                            |theme| theme.palette().primary,
+                            false
+                        ).on_press(
+                            Message::Dialog(
+                                DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::Save))
+                            )
+                        )
+                    ).width(Length::FillPortion(1)).align_x(Horizontal::Right)
+                ]
             ].align_x(Horizontal::Center)
         )
             .width(Length::Fixed(600.0))

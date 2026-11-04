@@ -11,7 +11,7 @@ use crate::{
     Message,
     brush::tile_brush::{ BrushIcon, TileBrush },
     updating::tilemap::TilemapEvent,
-    widgets::primatives::{ button::button, panel::panel },
+    widgets::primitives::{ button::button, panel::panel },
 };
 
 pub fn view<'a>(

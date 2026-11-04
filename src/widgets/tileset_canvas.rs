@@ -18,7 +18,7 @@ use iced::{
 use crate::{
     Message,
     TilesetEvent,
-    primatives::line::Line,
+    primitives::line::Line,
     tilemap::tilemap_world::TilemapWorld,
     utils::id::ID,
 };
