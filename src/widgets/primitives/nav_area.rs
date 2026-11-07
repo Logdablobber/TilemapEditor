@@ -419,7 +419,11 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         renderer: &iced::Renderer,
         operation: &mut dyn iced::advanced::widget::Operation
     ) {
-        self.child.operate(&mut tree.children[0], layout.child(0), renderer, operation);
+		operation.container(None, layout.bounds());
+		
+		operation.traverse(&mut |operation| {
+        	self.child.operate(&mut tree.children[0], layout.child(0), renderer, operation);
+		});
     }
 }
 

@@ -6,7 +6,7 @@ use smart_default::SmartDefault;
 
 use crate::{
     Message, tile_selection::TileSelectionPoint, tilemap::{
-        layer_definition::{ LayerDefinitionCollection, LayerType }, layers::tile_layer::TileLayer, object_definition::ObjectDefinitionCollection, tilemap_layer::{ LayerData, TilemapLayer },
+        layer_definition::{ LayerDefinitionCollection, LayerType }, layers::{object_layer::ObjectLayer, tile_layer::TileLayer}, object_definition::ObjectDefinitionCollection, tilemap_layer::{ TilemapLayer },
     }, updating::tilemap::TilemapEvent, utils::{ extensions::vec::find_pop, id::ID }, widgets::{
         property_editor::property::{
             HasProperties,
@@ -110,9 +110,11 @@ impl Tilemap {
                                 (self.height as f32) / (tile_layer.tile_height as f32)
                             ).ceil() as usize;
 
-                            LayerData::TileLayer(TileLayer::new(cols, rows))
+                            Box::new(TileLayer::new(cols, rows))
                         }
-                        LayerType::ObjectLayer => todo!(),
+                        LayerType::ObjectLayer(_obj_layer) => {
+							Box::new(ObjectLayer::new())
+						},
                     },
                 };
 

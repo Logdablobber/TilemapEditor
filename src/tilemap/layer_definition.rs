@@ -4,15 +4,14 @@ use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
 
 use crate::{
-    Message,
-    tilemap::tilemap_layer::TilemapLayer,
-    updating::dialog::{ DialogsEvent, LayerDialogEvent },
-    utils::{ extensions::vec::reorder, id::ID },
-    widgets::property_editor::property::{
-        HasProperties,
-        PropertyData,
-        PropertyGroup,
-        PropertyType::{ self, Size },
+    Message, tilemap::tilemap_layer::TilemapLayer, updating::dialog::DialogsEvent, utils::{ extensions::vec::reorder, id::ID }, widgets::{
+        dialogs::layer_dialog::LayerDialogEvent,
+        property_editor::property::{
+            HasProperties,
+            PropertyData,
+            PropertyGroup,
+            PropertyType::{ self, Size },
+        },
     },
 };
 
@@ -22,8 +21,7 @@ pub enum LayerType {
     #[default]
     None,
     #[serde(alias = "tileLayer")] TileLayer(TileLayerDefinition),
-    #[serde(alias = "objectLayer")]
-    ObjectLayer,
+    #[serde(alias = "objectLayer")] ObjectLayer(ObjectLayerDefinition),
 }
 
 impl LayerType {
@@ -31,7 +29,7 @@ impl LayerType {
         match self {
             LayerType::None => false,
             LayerType::TileLayer(_) => other.is_tile_layer(),
-            LayerType::ObjectLayer => todo!(),
+            LayerType::ObjectLayer(_) => other.is_object_layer(),
         }
     }
 }
@@ -41,7 +39,7 @@ impl HasProperties for LayerType {
         match self {
             LayerType::None => { vec![] }
             LayerType::TileLayer(tile_layer) => tile_layer.get_properties(override_id),
-            LayerType::ObjectLayer => todo!(),
+            LayerType::ObjectLayer(obj_layer) => obj_layer.get_properties(override_id),
         }
     }
 
@@ -49,7 +47,7 @@ impl HasProperties for LayerType {
         match self {
             LayerType::None => { false }
             LayerType::TileLayer(tile_layer) => tile_layer.update_property(value),
-            LayerType::ObjectLayer => todo!(),
+            LayerType::ObjectLayer(obj_layer) => obj_layer.update_property(value),
         }
     }
 
@@ -57,7 +55,7 @@ impl HasProperties for LayerType {
         match self {
             LayerType::None => {}
             LayerType::TileLayer(tile_layer) => tile_layer.toggle_group_open(group),
-            LayerType::ObjectLayer => todo!(),
+            LayerType::ObjectLayer(obj_layer) => obj_layer.toggle_group_open(group),
         }
     }
 }
@@ -248,29 +246,31 @@ impl TileLayerDefinition {
         )
     }
 
-	fn on_open_toggled(id: ID, group: String) -> Message {
-		Message::Dialog(
+    fn on_open_toggled(id: ID, group: String) -> Message {
+        Message::Dialog(
             DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::ToggleOpened(id, group)))
         )
-	}
+    }
 }
 
 impl HasProperties for TileLayerDefinition {
     fn get_properties(&self, override_id: Option<ID>) -> Vec<PropertyGroup> {
-        vec![PropertyGroup::new(
-            "Tile Layer",
-			override_id.unwrap(),
-			self.properties_open,
-           	vec![
-                PropertyData::new(
-                    "Tile Size",
-                    Size(self.tile_width.to_string(), self.tile_height.to_string()),
-                    true
-                )
-            ],
-			Self::on_open_toggled,
-			Self::on_modified
-        )]
+        vec![
+            PropertyGroup::new(
+                "Tile Layer",
+                override_id.unwrap(),
+                self.properties_open,
+                vec![
+                    PropertyData::new(
+                        "Tile Size",
+                        Size(self.tile_width.to_string(), self.tile_height.to_string()),
+                        true
+                    )
+                ],
+                Self::on_open_toggled,
+                Self::on_modified
+            )
+        ]
     }
 
     fn update_property(&mut self, value: &PropertyData) -> bool {
@@ -280,6 +280,62 @@ impl HasProperties for TileLayerDefinition {
                 self.tile_height = height.parse().unwrap_or_default();
                 return true;
             }
+            _ => {}
+        }
+
+        return false;
+    }
+
+    fn toggle_group_open(&mut self, group: String) {
+        if group == "Tile Layer" {
+            self.properties_open = !self.properties_open;
+        }
+    }
+}
+
+#[derive(Serialize, Debug, SmartDefault, Deserialize, Clone, Copy, PartialEq, Eq)]
+pub struct ObjectLayerDefinition {
+    #[serde(skip)]
+    #[default(true)]
+    properties_open: bool,
+}
+
+impl ObjectLayerDefinition {
+    pub fn new() -> Self {
+        Self {
+            ..Default::default()
+        }
+    }
+
+    fn on_modified(id: ID, property: PropertyData) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::UpdateProperty(id, property)))
+        )
+    }
+
+    fn on_open_toggled(id: ID, group: String) -> Message {
+        Message::Dialog(
+            DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::ToggleOpened(id, group)))
+        )
+    }
+}
+
+impl HasProperties for ObjectLayerDefinition {
+    fn get_properties(&self, override_id: Option<ID>) -> Vec<PropertyGroup> {
+        vec![
+            PropertyGroup::new(
+                "Object Layer",
+                override_id.unwrap(),
+                self.properties_open,
+                vec![PropertyData::new("Todo", PropertyType::String("Todo".into()), false)],
+                Self::on_open_toggled,
+                Self::on_modified
+            )
+        ]
+    }
+
+    fn update_property(&mut self, value: &PropertyData) -> bool {
+        match value.name.as_str() {
             _ => {}
         }
 

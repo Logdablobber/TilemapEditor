@@ -4,10 +4,15 @@ use iced::{ Point, Rectangle, Size, advanced::graphics::geometry::Renderer as _,
 use serde::{ Deserialize, Serialize };
 
 use crate::{
-    tile_selection::{TileSelection, TileSelectionPoint}, tilemap::{
+    tile_selection::{ TileSelection, TileSelectionPoint },
+    tilemap::{
         layer_definition::{ LayerDefinitionCollection, LayerType },
+        object_definition::ObjectDefinitionCollection,
         tilemap_layer::Layer,
-    }, tilesets::tileset_collection::TilesetCollection, utils::{extensions::point::as_vector as _, id::ID}, widgets::tilemap_canvas::{ResizeDrag, TilemapCanvas, TilemapState},
+    },
+    tilesets::tileset_collection::TilesetCollection,
+    utils::{ extensions::point::as_vector as _, id::ID },
+    widgets::tilemap_canvas::{ ResizeDrag, TilemapCanvas, TilemapState },
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -284,7 +289,26 @@ impl TileLayer {
     }
 }
 
+#[typetag::serde]
 impl Layer for TileLayer {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+	fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn init(
+        &mut self,
+        id: ID,
+        layer_defs: &Rc<RefCell<LayerDefinitionCollection>>,
+        _obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>
+    ) {
+        self.id = id;
+        self.layer_defs = layer_defs.clone();
+    }
+
     fn draw(
         &self,
         renderer: &mut iced::Renderer,
@@ -428,5 +452,13 @@ impl Layer for TileLayer {
         }
 
         renderer.draw_geometry(frame.into_geometry());
+    }
+
+    fn is_tile_layer(&self) -> bool {
+        true
+    }
+
+    fn is_object_layer(&self) -> bool {
+        false
     }
 }

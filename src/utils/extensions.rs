@@ -109,7 +109,7 @@ pub mod rectangle {
 
 pub mod color {
     use extfn::extfn;
-use iced::Color;
+	use iced::{Background, Color, widget::canvas::Fill};
 
     #[extfn]
     pub fn blend_mul(self: &Color, other: &Color) -> Color {
@@ -120,4 +120,16 @@ use iced::Color;
             a: self.a * other.a
         }
     }
+
+	#[extfn]
+	pub fn to_fill(self: &Background) -> Fill {
+		match self {
+			Background::Color(color) => {
+				Fill::from(*color)
+			}
+			Background::Gradient(_gradient) => {
+				todo!()
+			}
+		}
+	}
 }

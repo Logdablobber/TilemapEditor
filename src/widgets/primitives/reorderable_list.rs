@@ -305,6 +305,7 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
     ) {
         let state = tree.state.downcast_mut::<ReorderableListState>();
         operation.custom(Some(&self.id), layout.bounds(), state);
+		operation.container(Some(&self.id), layout.bounds());
     }
 }
 

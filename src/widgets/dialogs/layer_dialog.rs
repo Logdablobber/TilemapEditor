@@ -1,13 +1,7 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
 use iced::{
-    Length,
-    Renderer,
-    Task,
-    Theme,
-    advanced::widget::operate,
-    alignment::Horizontal,
-    widget::{ Id, Space, column, container, row, scrollable, svg },
+    Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{ self, Id, Space, column, container, row, scrollable, svg },
 };
 
 use crate::{
@@ -15,18 +9,40 @@ use crate::{
     Message,
     log,
     tilemap::{
-        layer_definition::{ LayerDefinition, LayerType, TileLayerDefinition },
+        layer_definition::{
+            LayerDefinition,
+            LayerType,
+            ObjectLayerDefinition,
+            TileLayerDefinition,
+        },
         tilemap_world::TilemapWorld,
     },
-    updating::{ dialog::{ DialogsEvent, LayerDialogEvent }, state::StateEvent },
-    utils::{ globals, id },
+    updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
+    utils::{ globals, id::{ self, ID } },
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
-        primitives::{ button::button, reorderable_list::ReorderableList },
-        property_editor::{ property::HasProperties as _, property_editor },
+        primitives::{ button::button, dropdown::Dropdown, reorderable_list::ReorderableList },
+        property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
+
+#[derive(Debug, Clone)]
+pub enum LayerDialogEvent {
+    NewTileLayer,
+    NewObjectLayer,
+    AddItem(LayerDefinition),
+
+    SelectItem(usize),
+
+    Save,
+    Saved(Vec<usize>),
+
+    UpdateProperty(ID, PropertyData),
+    ToggleOpened(ID, String),
+}
+
+impl DialogEvent for LayerDialogEvent {}
 
 pub struct LayerDialog {
     pub selected_index: usize,
@@ -35,9 +51,9 @@ pub struct LayerDialog {
 }
 
 impl Dialog for LayerDialog {
-	fn title(&self) -> &'static str {
-		"Layers"
-	}
+    fn title(&self) -> &'static str {
+        "Layers"
+    }
 
     fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_layer = self.layers.get(self.selected_index);
@@ -74,16 +90,34 @@ impl Dialog for LayerDialog {
 
                 row![
                     container(
-                        button(
+                        Dropdown::new(
                             svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0)),
-                            |theme| theme.palette().primary,
-                            false
-                        ).on_press(
-                            Message::Dialog(
-                                DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::NewItem))
-                            )
-                        )
-                    ).align_x(Horizontal::Left).width(Length::FillPortion(1)),
+                            vec![
+                                widget
+                                    ::button("Tile")
+                                    .on_press(
+                                        Message::Dialog(
+                                            DialogsEvent::UpdateDialog(
+                                                Arc::new(LayerDialogEvent::NewTileLayer)
+                                            )
+                                        )
+                                    )
+                                    .into(),
+                                widget
+                                    ::button("Object")
+                                    .on_press(
+                                        Message::Dialog(
+                                            DialogsEvent::UpdateDialog(
+                                                Arc::new(LayerDialogEvent::NewObjectLayer)
+                                            )
+                                        )
+                                    )
+                                    .into()
+                            ]
+                        ).from_bottom()
+                    )
+                        .align_x(Horizontal::Left)
+                        .width(Length::FillPortion(1)),
                     container(
                         button(
                             svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0)),
@@ -94,7 +128,9 @@ impl Dialog for LayerDialog {
                                 DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::Save))
                             )
                         )
-                    ).width(Length::FillPortion(1)).align_x(Horizontal::Right)
+                    )
+                        .width(Length::FillPortion(1))
+                        .align_x(Horizontal::Right)
                 ]
             ].align_x(Horizontal::Center)
         )
@@ -108,9 +144,9 @@ impl Dialog for LayerDialog {
 
         if let Some(dialog_event) = dialog_event_maybe {
             match dialog_event {
-                LayerDialogEvent::NewItem => {
+                LayerDialogEvent::NewTileLayer => {
                     let new_item = LayerDefinition::new(
-                        "test".to_string(),
+                        "tile_layer".to_string(),
                         id::unique(),
                         LayerType::TileLayer(
                             TileLayerDefinition::new(
@@ -118,6 +154,22 @@ impl Dialog for LayerDialog {
                                 globals::DEFAULT_TILE_HEIGHT
                             )
                         ),
+                        vec![]
+                    );
+
+                    return Task::done(
+                        Message::Dialog(
+                            DialogsEvent::UpdateDialog(
+                                Arc::new(LayerDialogEvent::AddItem(new_item))
+                            )
+                        )
+                    );
+                }
+                LayerDialogEvent::NewObjectLayer => {
+                    let new_item = LayerDefinition::new(
+                        "obj_layer".to_string(),
+                        id::unique(),
+                        LayerType::ObjectLayer(ObjectLayerDefinition::new()),
                         vec![]
                     );
 

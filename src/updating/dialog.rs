@@ -3,7 +3,7 @@ use std::sync::Arc;
 use iced::Task;
 
 use crate::{
-    Editor, Message, log, tilemap::layer_definition::LayerDefinition, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{
+    Editor, Message, log, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{
         CloseDialogs, OpenLayerDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog, UpdateDialog,
     }, utils::id::ID, widgets::{
         dialogs::{ layer_dialog::LayerDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::PropertyData,
@@ -23,6 +23,7 @@ pub enum DialogsEvent {
 
 pub trait DialogEvent: std::any::Any + std::fmt::Debug + Send + Sync {}
 
+// TODO: Make this TilesetDialog specific
 #[derive(Debug, Clone)]
 pub enum TypedDialogEvent<T> where T: std::any::Any + std::fmt::Debug + Send + Sync {
     NewItem,
@@ -40,13 +41,12 @@ pub enum TypedDialogEvent<T> where T: std::any::Any + std::fmt::Debug + Send + S
 impl<T: std::any::Any + std::fmt::Debug + Send + Sync> DialogEvent for TypedDialogEvent<T> {}
 
 pub type TilesetDialogEvent = TypedDialogEvent<TilesetData>;
-pub type LayerDialogEvent = TypedDialogEvent<LayerDefinition>;
 
 impl Editor {
     pub fn update_dialog(&mut self, event: DialogsEvent) -> Task<Message> {
         match event {
             OpenTilesetDialog => {
-                log!("Openning Tileset Dialog!");
+                log!("Opening Tileset Dialog!");
                 let world = self.world.borrow();
 
                 let tilesets = world.tilesets.get_tileset_data();

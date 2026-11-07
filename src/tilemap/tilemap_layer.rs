@@ -1,5 +1,6 @@
 use std::{ cell::RefCell, rc::Rc };
 
+use dyn_clone::DynClone;
 use iced::{ Rectangle, Renderer };
 use serde::{ Deserialize, Serialize };
 
@@ -7,7 +8,7 @@ use crate::{
     tile_selection::TileSelection,
     tilemap::{
         layer_definition::LayerDefinitionCollection,
-        layers::{ object_layer::ObjectLayer, tile_layer::TileLayer },
+        layers::tile_layer::TileLayer,
         object_definition::ObjectDefinitionCollection,
     },
     tilesets::tileset_collection::TilesetCollection,
@@ -15,7 +16,19 @@ use crate::{
     widgets::tilemap_canvas::TilemapState,
 };
 
-pub trait Layer {
+#[typetag::serde(tag = "type")]
+pub trait Layer: std::fmt::Debug + std::any::Any + DynClone {
+	fn as_any(&self) -> &dyn std::any::Any;
+
+	fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+
+    fn init(
+        &mut self,
+		id: ID,
+        layer_defs: &Rc<RefCell<LayerDefinitionCollection>>,
+        obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>
+    );
+
     fn draw(
         &self,
         renderer: &mut Renderer,
@@ -26,7 +39,13 @@ pub trait Layer {
         editing_world: bool,
         viewport: &Rectangle
     );
+
+	fn is_tile_layer(&self) -> bool;
+
+	fn is_object_layer(&self) -> bool;
 }
+
+dyn_clone::clone_trait_object!(Layer);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TilemapLayer {
@@ -39,7 +58,7 @@ pub struct TilemapLayer {
     pub visible: bool,
 
     #[serde(flatten)]
-    pub layer_data: LayerData,
+    pub layer_data: Box<dyn Layer>,
 }
 
 impl TilemapLayer {
@@ -49,16 +68,7 @@ impl TilemapLayer {
         obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>
     ) {
         self.layer_defs = layer_defs.clone();
-
-        match &mut self.layer_data {
-            LayerData::None => {}
-            LayerData::TileLayer(tile_layer) => {
-                tile_layer.init(self.id, layer_defs.clone());
-            }
-            LayerData::ObjectLayer(obj_layer) => {
-                obj_layer.init(self.id, layer_defs.clone(), obj_defs.clone());
-            }
-        }
+        self.layer_data.init(self.id, &layer_defs, &obj_defs);
     }
 
     pub fn get_name(&self) -> Option<String> {
@@ -68,65 +78,24 @@ impl TilemapLayer {
     }
 
     pub fn is_tile_layer(&self) -> bool {
-        matches!(self.layer_data, LayerData::TileLayer(_))
+        self.layer_data.is_tile_layer()
     }
 
     pub fn tile_layer(&self) -> Option<&TileLayer> {
-        if let LayerData::TileLayer(tile_layer) = &self.layer_data {
+        if let Some(tile_layer) = self.layer_data.as_any().downcast_ref::<TileLayer>() {
             return Some(tile_layer);
         }
         None
     }
 
     pub fn tile_layer_mut(&mut self) -> Option<&mut TileLayer> {
-        if let LayerData::TileLayer(tile_layer) = &mut self.layer_data {
+        if let Some(tile_layer) = self.layer_data.as_any_mut().downcast_mut::<TileLayer>() {
             return Some(tile_layer);
         }
         None
     }
 
-    #[allow(dead_code)]
     pub fn is_object_layer(&self) -> bool {
-        matches!(self.layer_data, LayerData::ObjectLayer(_))
+        self.layer_data.is_object_layer()
     }
-}
-
-impl Layer for TilemapLayer {
-    fn draw(
-        &self,
-        renderer: &mut Renderer,
-        state: &TilemapState,
-        tilesets: &TilesetCollection,
-        selected_layer: bool,
-        tile_selection: &TileSelection,
-        editing_world: bool,
-        viewport: &Rectangle
-    ) {
-        match self.layer_data {
-            LayerData::None => {
-                return;
-            }
-            LayerData::TileLayer(ref tile_layer) => {
-                tile_layer.draw(
-                    renderer,
-                    state,
-                    tilesets,
-                    selected_layer,
-                    tile_selection,
-                    editing_world,
-                    viewport
-                );
-            }
-            LayerData::ObjectLayer(ref _obj_layer) => { todo!() }
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[serde(tag = "type")]
-pub enum LayerData {
-    #[default]
-    None,
-    #[serde(alias = "tileLayer")] TileLayer(TileLayer),
-    #[serde(alias = "objLayer")] ObjectLayer(ObjectLayer),
 }

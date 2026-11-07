@@ -97,20 +97,29 @@ impl ObjectLayer {
             ..Default::default()
         }
     }
-
-    pub fn init(
-        &mut self,
-        id: ID,
-        layer_defs: Rc<RefCell<LayerDefinitionCollection>>,
-        obj_defs: Rc<RefCell<ObjectDefinitionCollection>>
-    ) {
-        self.id = id;
-        self.layer_defs = layer_defs;
-        self.obj_defs = obj_defs;
-    }
 }
 
+#[typetag::serde]
 impl Layer for ObjectLayer {
+	fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+	fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn init(
+        &mut self,
+        id: ID,
+        layer_defs: &Rc<RefCell<LayerDefinitionCollection>>,
+        obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>
+    ) {
+        self.id = id;
+        self.layer_defs = layer_defs.clone();
+        self.obj_defs = obj_defs.clone();
+    }
+
     fn draw(
         &self,
         renderer: &mut iced::Renderer,
@@ -138,5 +147,13 @@ impl Layer for ObjectLayer {
 
             renderer.draw_geometry(frame.into_geometry());
         });
+    }
+
+    fn is_tile_layer(&self) -> bool {
+        false
+    }
+
+    fn is_object_layer(&self) -> bool {
+        true
     }
 }
