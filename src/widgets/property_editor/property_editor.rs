@@ -1,10 +1,18 @@
 use std::{ f32::consts::PI, rc::Rc };
 
 use iced::{
-    Border, Color, Element, Length, Radians, Rotation, Shadow, alignment::{Horizontal, Vertical}, widget::{
+    Border,
+    Color,
+    Element,
+    Length,
+    Radians,
+    Rotation,
+    Shadow,
+    alignment::{ Horizontal, Vertical },
+    widget::{
+        self,
         Button,
         Space,
-        button,
         checkbox,
         column,
         container,
@@ -20,8 +28,11 @@ use iced::{
 use crate::{
     ASSETS,
     Message,
-    utils::funcs::{ is_float, is_int, is_uint },
-    widgets::{ property_editor::property::{ Property, PropertyGroup, PropertyType } },
+    utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint } },
+    widgets::{
+        primitives::button::button,
+        property_editor::property::{ Property, PropertyGroup, PropertyType },
+    },
 };
 
 pub fn view(
@@ -47,7 +58,10 @@ fn view_group(
     column![
         container(
             row![
-                container(text!("{}", group.name)).padding([3.0, 5.0]).align_x(Horizontal::Left).width(Length::Fill),
+                container(text!("{}", group.name))
+                    .padding([3.0, 5.0])
+                    .align_x(Horizontal::Left)
+                    .width(Length::Fill),
                 container(
                     Button::new(
                         svg(ASSETS.svgs["angle-right"].clone())
@@ -62,7 +76,7 @@ fn view_group(
                             .width(Length::Shrink)
                     )
                         .style(|_, _| {
-                            button::Style {
+                            widget::button::Style {
                                 background: None,
                                 text_color: Color::TRANSPARENT,
                                 border: Border::default(),
@@ -74,7 +88,7 @@ fn view_group(
                 )
                     .style(container::transparent)
                     .align_x(Horizontal::Right)
-					.align_y(Vertical::Center)
+                    .align_y(Vertical::Center)
             ]
         )
             .align_x(Horizontal::Center)
@@ -230,6 +244,33 @@ fn get_property_input(
                         })
                     )
                     .width(Length::FillPortion(1))
+            ].into()
+        }
+        PropertyType::File(ref path, ref constraints) => {
+            let contraints_clone = constraints.clone();
+
+            row![
+                text_input(
+                    "Select File",
+                    &path
+                        .clone()
+                        .map(|file| file.to_str().unwrap().to_owned())
+                        .unwrap_or_default()
+                ).width(Length::FillPortion(3)),
+                button(
+                    svg(ASSETS.svgs["folder"].clone()),
+                    |theme| theme.palette().primary,
+                    false
+                ).on_press_with(move || {
+                    if let Some(on_modified) = &property.on_modified {
+                        let file_maybe = pick_file(contraints_clone.clone());
+
+                        if let Some(file) = file_maybe {
+                            return on_modified(PropertyType::File(Some(file), vec![]));
+                        }
+                    }
+                    Message::None
+                })
             ].into()
         }
         PropertyType::Image(ref value) => { image(value.as_ref()).width(Length::Fill).into() }

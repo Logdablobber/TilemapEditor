@@ -13,7 +13,6 @@ use iced::widget::{ Id, Stack, container, float, pane_grid, themer };
 use iced_anim::{ Animated, Easing };
 use iced_anim::animation::animation;
 use pathdiff::diff_paths;
-use rfd::FileDialog;
 
 use include_assets::{ NamedArchive, include_dir };
 use crate::brush::tile_brush::{ DefaultBrush, FillBrush, TileBrush };
@@ -322,7 +321,7 @@ impl Editor {
     }
 
     pub fn load(&mut self) -> Option<Task<Message>> {
-        let file = FileDialog::new().add_filter("Tilemap", &["etm"]).pick_file();
+        let file = pick_file!(("Tilemap", &["etm"]));
 
         if let Some(load_file) = file {
             let _ = std::env::set_current_dir(load_file.parent().unwrap());
@@ -343,7 +342,7 @@ impl Editor {
         if to_existing && let Some(ref existing_path) = world.save_path {
             serialize(&world, existing_path)?;
         } else {
-            let file = FileDialog::new().add_filter("Tilemap", &["etm"]).save_file();
+            let file = save_file!(("Tilemap", &["etm"]));
 
             if let Some(save_file) = file {
                 serialize(world.set_save_path(save_file.clone()), &save_file)?;
@@ -355,7 +354,7 @@ impl Editor {
 }
 
 fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
-    let file = FileDialog::new().add_filter("Tileset", &["png", "webp", "jpeg"]).pick_file();
+    let file = pick_file!(("Tileset", globals::TILESET_FILE_FORMATS));
 
     if let Some(load_file) = file {
         let path = if let Some(local) = local_path {
@@ -367,9 +366,9 @@ fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
         let data = TilesetData::new(
             load_file.file_stem().unwrap().to_str().unwrap().to_string(),
             id::unique(),
-            path,
+            Some(path),
             globals::DEFAULT_TILE_WIDTH as u32,
-            globals::DEFAULT_MAP_HEIGHT as u32,
+            globals::DEFAULT_TILE_HEIGHT as u32,
             0,
             vec![]
 		);

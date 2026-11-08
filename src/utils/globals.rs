@@ -14,5 +14,7 @@ pub const DEFAULT_TILE_HEIGHT: usize = 16;
 pub const DEFAULT_MAP_WIDTH: usize = 160;
 pub const DEFAULT_MAP_HEIGHT: usize = 160;
 
+pub const TILESET_FILE_FORMATS: &[&str] = &["png", "jpeg", "webp"];
+
 #[allow(dead_code)]
 pub static MAP_BLANK_TO_ERASE: bool = true; // TODO: Implement this

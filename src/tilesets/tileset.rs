@@ -11,6 +11,7 @@ use iced::{
     widget::{ canvas, image::{ Allocation, FilterMethod, Handle } },
 };
 use image::Pixel;
+use num_traits::Zero;
 use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
 
@@ -18,8 +19,14 @@ use crate::{
     Message,
     log_err,
     tilesets::tile_animation::TileAnimation,
-    updating:: dialog::{ DialogsEvent, TilesetDialogEvent } ,
-    utils::{ extensions::vector::as_point as _, id::ID, image_loader::{ ImageLoader, ImgBuffer } },
+    updating::dialog::{ DialogsEvent, TilesetDialogEvent },
+    utils::{
+        extensions::vector::as_point as _,
+        file::FileConstraint,
+        globals,
+        id::ID,
+        image_loader::{ ImageLoader, ImgBuffer },
+    },
     widgets::property_editor::property::{
         HasProperties,
         PropertyData,
@@ -32,8 +39,10 @@ use crate::{
 pub struct TilesetData {
     pub name: String,
     pub id: ID,
-    pub source_file: PathBuf,
+    /// If a initialization of a [`Tileset`] is attempted when this is [`None`], the [`Tileset::new`] method will return [`None`]
+    pub source_file: Option<PathBuf>,
 
+    // TODO: Make this work better in the properties menu
     pub tile_width: u32,
     pub tile_height: u32,
 
@@ -48,7 +57,7 @@ impl TilesetData {
     pub fn new(
         name: String,
         id: ID,
-        source_file: PathBuf,
+        source_file: Option<PathBuf>,
         tile_width: u32,
         tile_height: u32,
         first_guid: usize,
@@ -91,8 +100,11 @@ impl HasProperties for TilesetData {
                     PropertyData::new("Id", PropertyType::String(self.id.to_string()), false),
                     PropertyData::new(
                         "File",
-                        PropertyType::String(self.source_file.clone().into_string().unwrap()),
-                        false
+                        PropertyType::File(
+                            self.source_file.clone(),
+                            vec![FileConstraint::new("Tileset", globals::TILESET_FILE_FORMATS)]
+                        ),
+                        true
                     ),
                     // TODO: add tileset image preview
                     PropertyData::new(
@@ -121,20 +133,22 @@ impl HasProperties for TilesetData {
                 }
             }
             "File" => {
-                if let PropertyType::String(file) = &value.value {
-                    self.source_file = PathBuf::from(file);
-                    return true;
+                if let PropertyType::File(file, _) = &value.value {
+                    if file.is_some() {
+                        self.source_file = file.clone();
+                        return true;
+                    }
                 }
             }
             "Tile Width" => {
                 if let PropertyType::Uint(width) = &value.value {
-                    self.tile_width = width.parse().unwrap();
+                    self.tile_width = width.parse().unwrap_or_default();
                     return true;
                 }
             }
             "Tile Height" => {
                 if let PropertyType::Uint(height) = &value.value {
-                    self.tile_height = height.parse().unwrap();
+                    self.tile_height = height.parse().unwrap_or_default();
                     return true;
                 }
             }
@@ -183,14 +197,21 @@ impl Tileset {
             data.tile_height = 1;
         }
 
-        let image = ImageLoader::load(&data.source_file.clone().into_string().unwrap(), false);
+        if data.source_file.is_none() {
+            return None;
+        }
+
+        let image = ImageLoader::load(
+            &data.source_file.clone().unwrap().into_string().unwrap(),
+            false
+        );
 
         if image.is_none() {
             return None;
         }
 
         let tileset_image = TilesetImage {
-            source_file: data.source_file.to_owned(),
+            source_file: data.source_file.to_owned().unwrap(),
             source: Arc::new(image.unwrap()),
             alloc: Arc::new(Mutex::new(None)),
         };
@@ -201,8 +222,20 @@ impl Tileset {
     pub fn with_source(data: TilesetData, source: TilesetImage) -> Self {
         let source_image = &source.source;
 
-        let cols = source_image.width() / data.tile_width;
-        let rows = source_image.height() / data.tile_height;
+        let tile_width = if data.tile_width.is_zero() {
+            globals::DEFAULT_TILE_WIDTH as u32
+        } else {
+            data.tile_width
+        };
+
+        let tile_height = if data.tile_height.is_zero() {
+            globals::DEFAULT_TILE_HEIGHT as u32
+        } else {
+            data.tile_height
+        };
+
+        let cols = source_image.width() / tile_width;
+        let rows = source_image.height() / tile_height;
 
         let mut tile_average_colors = Vec::with_capacity((cols * rows) as usize);
 
@@ -215,8 +248,8 @@ impl Tileset {
 
                 for y1 in 0..data.tile_height {
                     for x1 in 0..data.tile_width {
-                        let x_pos = x * data.tile_width + x1;
-                        let y_pos = y * data.tile_height + y1;
+                        let x_pos = x * tile_width + x1;
+                        let y_pos = y * tile_height + y1;
 
                         let pixel = source_image.get_pixel(x_pos, y_pos);
 
@@ -258,8 +291,20 @@ impl Tileset {
         source: TilesetImage,
         averages: Rc<Vec<Option<Color>>>
     ) -> Self {
-        let cols = source.source.width() / data.tile_width;
-        let rows = source.source.height() / data.tile_height;
+        let tile_width = if data.tile_width.is_zero() {
+            globals::DEFAULT_TILE_WIDTH as u32
+        } else {
+            data.tile_width
+        };
+
+        let tile_height = if data.tile_height.is_zero() {
+            globals::DEFAULT_TILE_HEIGHT as u32
+        } else {
+            data.tile_height
+        };
+
+        let cols = source.source.width() / tile_width;
+        let rows = source.source.height() / tile_height;
 
         return Self {
             name: data.name.into_boxed_str(),
@@ -268,8 +313,8 @@ impl Tileset {
             rows: rows,
             image: source,
             tile_average_colors: averages,
-            tile_height: data.tile_height,
-            tile_width: data.tile_width,
+            tile_height: tile_height,
+            tile_width: tile_width,
             first_guid: 1, // this will get set in TileSetCollection
             animations: data.animations,
         };
@@ -368,7 +413,7 @@ impl From<&Tileset> for TilesetData {
         Self {
             name: value.name.clone().into_string(),
             id: value.id,
-            source_file: value.image.source_file.to_owned(),
+            source_file: Some(value.image.source_file.to_owned()),
             tile_height: value.tile_height,
             tile_width: value.tile_width,
             first_guid: value.first_guid,

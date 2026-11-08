@@ -16,11 +16,7 @@ use iced::{
 };
 
 use crate::{
-    Message,
-    TilesetEvent,
-    primitives::line::Line,
-    tilemap::tilemap_world::TilemapWorld,
-    utils::id::ID,
+    Message, TilesetEvent, primitives::line::Line, tilemap::tilemap_world::TilemapWorld, utils::id::ID,
 };
 
 pub struct TilesetCanvas {

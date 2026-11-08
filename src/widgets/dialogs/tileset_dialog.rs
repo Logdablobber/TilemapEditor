@@ -17,7 +17,11 @@ use crate::{
     log,
     tilemap::tilemap_world::TilemapWorld,
     tilesets::tileset::TilesetData,
-    updating::{ dialog::{ DialogsEvent, TilesetDialogEvent }, state::StateEvent },
+    updating::{
+        dialog::{ DialogsEvent, TilesetDialogEvent },
+        state::StateEvent,
+        tileset::TilesetEvent,
+    },
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
@@ -60,7 +64,7 @@ impl Dialog for TilesetDialog {
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-						.style(container::bordered_box)
+                        .style(container::bordered_box)
                         .clip(true),
 
                     Space::new().width(5.0),
@@ -144,7 +148,7 @@ impl Dialog for TilesetDialog {
                         Message::Dialog(
                             DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Saved(order)))
                         )
-                    );
+                    ).chain(Task::done(Message::Tileset(TilesetEvent::UpdateSelection)));
                 }
                 TilesetDialogEvent::Saved(order) => {
                     let inits;

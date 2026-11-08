@@ -157,37 +157,38 @@ impl TilesetCollection {
         let mut new_tilesets = Vec::with_capacity(tilesets.len());
 
         'outer: for tileset_data in tilesets {
-            let source_file = tileset_data.source_file.to_owned();
+            if let Some(source_file) = tileset_data.source_file.to_owned() {
 
-            for tileset in &self.tilesets {
-                if tileset.image.source_file == source_file {
-                    let tileset = if
-                        tileset.tile_width == tileset_data.tile_width &&
-                        tileset.tile_height == tileset_data.tile_height
-                    {
-                        Tileset::with_averages(
-                            tileset_data,
-                            tileset.image.clone(),
-                            tileset.get_averages()
-                        )
-                    } else {
-                        Tileset::with_source(tileset_data, tileset.image.clone())
-                    };
+				for tileset in &self.tilesets {
+					if tileset.image.source_file == source_file {
+						let tileset = if
+							tileset.tile_width == tileset_data.tile_width &&
+							tileset.tile_height == tileset_data.tile_height
+						{
+							Tileset::with_averages(
+								tileset_data,
+								tileset.image.clone(),
+								tileset.get_averages()
+							)
+						} else {
+							Tileset::with_source(tileset_data, tileset.image.clone())
+						};
 
-                    init_tasks.push(tileset.init());
-                    new_tilesets.push(tileset);
-                    continue 'outer;
-                }
-            }
+						init_tasks.push(tileset.init());
+						new_tilesets.push(tileset);
+						continue 'outer;
+					}
+				}
 
-            let tileset = Tileset::new(tileset_data);
-            if let Some(tileset) = tileset {
-                init_tasks.push(tileset.init());
-                new_tilesets.push(tileset);
-            } else {
-                log_err!("Failed to load tileset: {:?}", source_file);
-                return Task::none();
-            }
+				let tileset = Tileset::new(tileset_data);
+				if let Some(tileset) = tileset {
+					init_tasks.push(tileset.init());
+					new_tilesets.push(tileset);
+				} else {
+					log_err!("Failed to load tileset: {:?}", source_file);
+					return Task::none();
+				}
+			}
         }
 
         self.tilesets = new_tilesets;

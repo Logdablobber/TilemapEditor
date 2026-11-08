@@ -1,9 +1,9 @@
-use std::{ fmt::Debug, sync::Arc };
+use std::{ fmt::Debug, path::PathBuf, sync::Arc };
 
 use iced::widget::image::Handle;
 use serde::{ Deserialize, Serialize };
 
-use crate::{ Message, utils::id::ID };
+use crate::{ Message, utils::{file::FileConstraint, id::ID} };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum PropertyType {
@@ -15,6 +15,7 @@ pub enum PropertyType {
     String(String),
     Point(String, String),
     Size(String, String),
+	#[serde(skip)] File(Option<PathBuf>, Vec<FileConstraint<'static>>),
     #[serde(skip)] Image(Arc<Handle>),
 }
 

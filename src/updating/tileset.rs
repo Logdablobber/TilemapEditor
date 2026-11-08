@@ -3,13 +3,7 @@ use bitvec::{ bitvec, order::Lsb0 };
 use iced::{ Point, Task, advanced::widget::operate, widget::Id };
 
 use crate::{
-    Editor,
-    Message,
-    log_err,
-    tile_selection::TileSelectionPoint,
-    tilesets::tileset::TilesetData,
-    utils::{ clipboard_funcs::MiniTilesetData, id::ID },
-    widgets::{
+    Editor, Message, log, log_err, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, utils::{ clipboard_funcs::MiniTilesetData, id::ID }, widgets::{
         dialogs::tileset_binding_dialog::TilesetBindingDialog,
         operations::tilemap_operations,
         tileset_canvas::TilesetCanvas,
@@ -88,6 +82,7 @@ impl Editor {
                 }
 
                 self.tileset_selection.selected_tiles[selection.y].set(selection.x, value);
+				log!("{:?}", self.tileset_selection.selected_tiles);
 
                 return task.chain(self.update(Message::Tileset(TilesetEvent::UpdateSelection)));
             }

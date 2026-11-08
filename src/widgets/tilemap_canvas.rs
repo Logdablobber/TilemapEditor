@@ -29,7 +29,7 @@ use crate::{
     tilemap::{
         layers::tile_layer::TileLayer,
         tilemap::Tilemap,
-        tilemap_layer::{ Layer, TilemapLayer },
+        tilemap_layer::TilemapLayer,
         tilemap_world::TilemapWorld,
     },
     tilesets::tileset_collection::TilesetCollection,
@@ -340,7 +340,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                     }
 
                     if selected && !state.placing_map {
-						let cursor_pos = cursor.position().unwrap_or_default();
+                        let cursor_pos = cursor.position().unwrap_or_default();
 
                         // the default case is used to draw the borders
                         // while the user's mouse is not pressed
@@ -1247,7 +1247,7 @@ impl<'a> TilemapCanvas {
         let selected_layer =
             selected_map && self.map_selection.selected_layer.unwrap_or_default() == layer.id;
 
-        layer.draw(
+        layer.layer_data.draw(
             renderer,
             state,
             tilesets,

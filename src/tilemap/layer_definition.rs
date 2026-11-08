@@ -343,7 +343,7 @@ impl HasProperties for ObjectLayerDefinition {
     }
 
     fn toggle_group_open(&mut self, group: String) {
-        if group == "Tile Layer" {
+        if group == "Object Layer" {
             self.properties_open = !self.properties_open;
         }
     }
