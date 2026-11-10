@@ -189,7 +189,7 @@ impl HasProperties for Tilemap {
                 vec![
                     PropertyData::new(
                         "Name",
-                        PropertyType::String(self.name.clone()),
+                        PropertyType::String(self.name.to_string()),
                         true
                     ),
                     PropertyData::new(

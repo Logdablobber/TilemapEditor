@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::{ format_ident, quote };
-use syn::{ Data, DeriveInput, Field, Ident, LitStr, Type };
+use syn::{ Data, DeriveInput, Field, GenericArgument, Ident, LitStr, PathArguments, Type, TypePath };
 use darling::{ FromMeta, FromDeriveInput };
 
 #[proc_macro_derive(HasProperties, attributes(groups, property))]
@@ -29,8 +29,8 @@ struct TempPropertyGroup {
     name: String,
     modified_message: syn::Ident,
     group_opened_message: syn::Ident,
-	toggle_bool: syn::Ident,
-	toggle_bool_exists: bool,
+    toggle_bool: syn::Ident,
+    toggle_bool_exists: bool,
     properties: Vec<TempProperty>,
 }
 
@@ -38,6 +38,7 @@ struct TempProperty {
     name: String,
     property_type: Type,
     variable: Ident,
+    readonly: bool,
 }
 
 fn impl_has_properties(ast: &DeriveInput) -> TokenStream {
@@ -57,8 +58,8 @@ fn impl_has_properties(ast: &DeriveInput) -> TokenStream {
                 name: group_def.name,
                 modified_message: group_def.on_modified,
                 group_opened_message: group_def.on_group_toggled,
-				toggle_bool: group_def.toggle_bool,
-				toggle_bool_exists: false,
+                toggle_bool: group_def.toggle_bool,
+                toggle_bool_exists: false,
                 properties: vec![],
             }
         })
@@ -77,15 +78,16 @@ fn impl_has_properties(ast: &DeriveInput) -> TokenStream {
                 continue;
             }
 
-			for group in &mut property_groups {
-				if group.toggle_bool == field.ident.unwrap() {
-					group.toggle_bool_exists = true;
-				}
-			}
+            for group in &mut property_groups {
+                if field.ident.clone().is_some_and(|ident| ident == group.toggle_bool) {
+                    group.toggle_bool_exists = true;
+                }
+            }
 
             let mut is_property = false;
             let mut name = None;
             let mut skip = false;
+            let mut readonly = false;
             let mut group_name = None;
 
             for attr in &field.attrs {
@@ -112,6 +114,9 @@ fn impl_has_properties(ast: &DeriveInput) -> TokenStream {
 
                             id = field.ident.clone();
                             skip = true;
+                            return Ok(());
+                        } else if meta.path.is_ident("readonly") {
+                            readonly = true;
                             return Ok(());
                         }
 
@@ -143,64 +148,139 @@ fn impl_has_properties(ast: &DeriveInput) -> TokenStream {
                     name: name.unwrap(),
                     property_type: field.clone().ty,
                     variable: field.ident.clone().unwrap(),
+                    readonly: readonly,
                 });
             }
         }
 
-		let group_len = groups.len();
+        let group_len = property_groups.len();
 
-        let mut get_properties = quote!{
+        let mut get_properties = quote! {
 			let mut property_groups = Vec::with_capacity(#group_len);
 		};
 
         for group in &property_groups {
-			if !group.toggle_bool_exists {
-				panic!("Field '{}' does not exist but was listed as a toggle-bool", group.toggle_bool);
-			}
+            if !group.toggle_bool_exists {
+                panic!(
+                    "Field '{}' does not exist but was listed as a toggle-bool",
+                    group.toggle_bool
+                );
+            }
 
-			let group_name = format_ident!("\"{}\"", &group.name);
-			let id_varname = if let Some(id) = id {format_ident!("self.{}.clone()", &id)} else {Ident::from_string("id").unwrap()};
-			let toggle_bool = format_ident!("self.{}", &group.toggle_bool);
-			let on_modified = format_ident!("Self::{}", &group.modified_message);
-			let on_group_toggled = format_ident!("Self::{}", &group.group_opened_message);
+            let group_name = format_ident!("\"{}\"", &group.name);
+            let id_varname = if let Some(ref id) = id {
+                format_ident!("self.{}.clone()", id)
+            } else {
+                Ident::from_string("id").unwrap()
+            };
+            let toggle_bool = format_ident!("self.{}", &group.toggle_bool);
+            let on_modified = format_ident!("Self::{}", &group.modified_message);
+            let on_group_toggled = format_ident!("Self::{}", &group.group_opened_message);
 
-			let property_len = group.properties.len();
+            let property_len = group.properties.len();
 
-			let mut property_defs = quote! {
+            // list properties
+            let mut property_defs =
+                quote! {
 				let mut properties = Vec::with_capacity(#property_len);
 			};
-			for property in &group.properties {
-				let property_name = format_ident!("\"{}\"", &property.name);
+            for property in &group.properties {
+                let property_name = format_ident!("\"{}\"", &property.name);
 
-				let property_value = match &property.property_type {
-					Type::Verbatim(ty) => {
-						let lit: Type = ty.par
-					},
-					_ => {
-						panic!("Unrecognized type for variable '{}'", &property.variable);
+                let property_value = match &property.property_type {
+                    Type::Path(tp) => {
+                        let segments = &tp.path.segments;
+                        let last_segment = segments.last().unwrap();
+                        let last_ident = &last_segment.ident;
+                        let arguments = &last_segment.arguments;
+
+                        if last_ident == "bool" {
+                            format_ident!(
+                                "PropertyType::Bool(self.{}.to_string())",
+                                &property.variable
+                            )
+                        } else if last_ident == "i32" {
+                            format_ident!(
+                                "PropertyType::Int(self.{}.to_string())",
+                                &property.variable
+                            )
+                        } else if last_ident == "u32" {
+                            format_ident!(
+                                "PropertyType::Uint(self.{}.to_string())",
+                                &property.variable
+                            )
+                        } else if last_ident == "f32" {
+                            format_ident!(
+                                "PropertyType::Float(self.{}.to_string())",
+                                &property.variable
+                            )
+                        } else if last_ident == "String" || last_ident == "&str" {
+                            format_ident!(
+                                "PropertyType::String(self.{}.to_string())",
+                                &property.variable
+                            )
+                        } else if last_ident == "Point" {
+                            format_ident!(
+                                "PropertyType::Point(self.{}.x.to_string(), self.{}.y.to_string())",
+                                &property.variable,
+                                &property.variable
+                            )
+                        } else if last_ident == "Size" {
+                            format_ident!(
+                                "PropertyType::Size(self.{}.width.to_string(), self.{}.height.to_string())",
+                                &property.variable,
+                                &property.variable
+                            )
+                        } else if
+                            last_ident == "Option" &&
+                            let PathArguments::AngleBracketed(args) = arguments &&
+							args.args[0] == GenericArgument::Type(Type::Path(TypePath::from_string("PathBuf").unwrap()))
+                        {
+							format_ident!(
+								"PropertyType::File(self.{}.clone(), {})", &property.variable, ""
+							)
+                        } else {
+                            todo!("Type not implemented '{}'", last_ident);
+                        }
+						// TODO: Add image type
+                    }
+                    _ => {
+                        panic!("Unrecognized type for variable '{}'", &property.variable);
+                    }
+                };
+
+                let can_edit = format_ident!("{}", !property.readonly);
+
+                property_defs.extend(
+                    quote! {
+						properties.push(Property::new(
+							#property_name,
+							#property_value,
+							#can_edit
+						))
 					}
-				}
+                );
+            }
 
-				property_defs.extend(quote! {
-					properties.push(Property::new(
-						#property_name,
-
-					))
+            // return the list of properties
+            property_defs.extend(quote! {
+					properties
 				});
-			}
 
-			get_properties.extend(quote! {
-				property_groups.push(PropertyGroup::new(
-					#group_name,
-					#id_varname,
-					#toggle_bool,
-					{
-						#property_defs
-					},
-					#on_modified,
-					#on_group_toggled
-				))
-			});
+            get_properties.extend(
+                quote! {
+					property_groups.push(PropertyGroup::new(
+						#group_name,
+						#id_varname,
+						#toggle_bool,
+						{
+							#property_defs
+						},
+						#on_modified,
+						#on_group_toggled
+					))
+				}
+            );
         }
 
         let id_varname = if id.is_none() {
