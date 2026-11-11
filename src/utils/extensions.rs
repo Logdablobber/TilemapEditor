@@ -36,6 +36,39 @@ pub mod vec {
     }
 }
 
+pub mod linked_hash_map {
+    use std::hash::Hash;
+
+    use extfn::extfn;
+    use linked_hash_map::LinkedHashMap;
+
+    #[extfn]
+    pub fn reorder<T, Q>(mut self: &mut LinkedHashMap<T, Q>, order: &Vec<usize>)
+		where T: Hash + Default + Clone + Eq,
+		Q: Default + Clone {
+		if self.len() != order.len() {
+			panic!("HashMap and order array had differing lengths");
+		}
+
+		let entry_vec = self.iter().collect::<Vec<_>>();
+
+        let mut new_items = vec![(T::default(), Q::default()); self.len()];
+
+        for i in 0..self.len() {
+            let new_index = order[i];
+
+			let entry = &entry_vec[i];
+            new_items[new_index] = (entry.0.clone(), entry.1.clone());
+        }
+
+		self.clear();
+
+        for (key, value) in new_items {
+			self.insert(key, value);
+		}
+	}
+}
+
 pub mod point {
     use extfn::extfn;
     use iced::{ Point, Vector };
@@ -99,17 +132,18 @@ pub mod rectangle {
     pub fn contains_pt<T>(self: &Rectangle<T>, pt: Point<T>) -> bool
         where T: Num + std::cmp::PartialOrd + Copy
     {
-        return pt.x >= self.x &&
+        return (
+            pt.x >= self.x &&
             pt.y >= self.y &&
             pt.x < self.x + self.width &&
-            pt.y < self.y + self.height;
+            pt.y < self.y + self.height
+        );
     }
 }
 
-
 pub mod color {
     use extfn::extfn;
-	use iced::{Background, Color, widget::canvas::Fill};
+    use iced::{ Background, Color, widget::canvas::Fill };
 
     #[extfn]
     pub fn blend_mul(self: &Color, other: &Color) -> Color {
@@ -117,19 +151,15 @@ pub mod color {
             r: self.r * other.r,
             g: self.g * other.g,
             b: self.b * other.b,
-            a: self.a * other.a
+            a: self.a * other.a,
         }
     }
 
-	#[extfn]
-	pub fn to_fill(self: &Background) -> Fill {
-		match self {
-			Background::Color(color) => {
-				Fill::from(*color)
-			}
-			Background::Gradient(_gradient) => {
-				todo!()
-			}
-		}
-	}
+    #[extfn]
+    pub fn to_fill(self: &Background) -> Fill {
+        match self {
+            Background::Color(color) => { Fill::from(*color) }
+            Background::Gradient(_gradient) => { todo!() }
+        }
+    }
 }

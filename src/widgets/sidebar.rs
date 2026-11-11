@@ -11,10 +11,7 @@ use iced::{
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    tilemap::tilemap_world::TilemapWorld,
-    updating::{
+    ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{
         dialog::DialogsEvent::{
             OpenLayerDialog,
             OpenSaveDialog,
@@ -23,14 +20,8 @@ use crate::{
         },
         pane::PaneEvent,
         world::WorldEvent,
-    },
-    widgets::{
-        layer_selector,
-        primitives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel },
-        property_editor::{ property::HasProperties, property_editor },
-        tilemap_canvas::MapSelectionState,
-        tileset_canvas::{ TilesetCanvas, TilesetSelection },
-        tileset_selector,
+    }, widgets::{
+        layer_selector, primitives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel }, property_editor::{ property::HasProperties, property_editor }, tilemap_canvas::MapSelectionState, tileset::{tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector},
     },
 };
 

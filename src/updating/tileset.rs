@@ -6,7 +6,7 @@ use crate::{
     Editor, Message, log, log_err, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, utils::{ clipboard_funcs::MiniTilesetData, id::ID }, widgets::{
         dialogs::tileset_binding_dialog::TilesetBindingDialog,
         operations::tilemap_operations,
-        tileset_canvas::TilesetCanvas,
+        tileset::tileset_canvas::TilesetCanvas,
     },
 };
 

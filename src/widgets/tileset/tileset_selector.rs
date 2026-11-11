@@ -3,10 +3,7 @@ use std::{ cell::RefCell, rc::Rc };
 use iced::{ Element, Length, widget::pick_list };
 
 use crate::{
-    Message,
-    TilesetEvent,
-    tilemap::tilemap_world::TilemapWorld,
-    widgets::tileset_canvas::TilesetSelection,
+    Message, TilesetEvent, tilemap::tilemap_world::TilemapWorld, widgets::tileset::tileset_canvas::TilesetSelection,
 };
 
 pub fn view<'a>(

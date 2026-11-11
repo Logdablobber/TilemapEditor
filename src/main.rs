@@ -35,7 +35,7 @@ use crate::widgets::dialog_panel::{ self, Dialog };
 use crate::widgets::primitives::nav_area::nav_area;
 use crate::widgets::sidebar::SidebarPane;
 use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
-use crate::widgets::tileset_canvas::TilesetSelection;
+use crate::widgets::tileset::tileset_canvas::TilesetSelection;
 use crate::widgets::{ brush_selector, sidebar, toolbar };
 
 mod tilesets;
