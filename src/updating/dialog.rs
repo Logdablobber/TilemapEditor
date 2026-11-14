@@ -4,9 +4,9 @@ use iced::Task;
 
 use crate::{
     Editor, Message, log, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{
-        CloseDialogs, OpenLayerDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog, UpdateDialog,
+        CloseDialogs, OpenLayerDialog, OpenObjectDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog, UpdateDialog,
     }, utils::id::ID, widgets::{
-        dialogs::{ layer_dialog::LayerDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::PropertyData,
+        dialogs::{ layer_dialog::LayerDialog, object_dialog::ObjectDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::PropertyData,
     },
 };
 
@@ -15,6 +15,7 @@ pub enum DialogsEvent {
     OpenTilesetDialog,
     OpenLayerDialog,
 	OpenSettingsDialog,
+	OpenObjectDialog,
 	OpenSaveDialog,
     CloseDialogs,
 
@@ -82,6 +83,23 @@ impl Editor {
 				log!("Opening Settings Dialog!");
 				self.current_dialog = Some(
 					Box::new(SettingsDialog {
+						world: self.world.clone()
+					})
+				)
+			}
+			OpenObjectDialog => {
+				log!("Opening Object Dialog!");
+				let world = self.world.borrow();
+				let object_defs = world.obj_templates.borrow();
+
+				let objects = object_defs.get_objs().into_iter().cloned().collect();
+				drop(object_defs);
+				drop(world);
+
+				self.current_dialog = Some(
+					Box::new(ObjectDialog {
+						selected_index: 0,
+						objects: objects,
 						world: self.world.clone()
 					})
 				)

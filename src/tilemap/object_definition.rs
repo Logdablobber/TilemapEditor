@@ -154,6 +154,10 @@ impl ObjectDefinitionCollection {
         }
     }
 
+	pub fn get_objs(&self) -> Vec<&ObjectDefinition> {
+		self.objs.values().by_ref().collect()
+	}
+
     pub fn reorder_objs(&mut self, new_order: &Vec<usize>) {
         self.objs.reorder(new_order);
     }

@@ -1,10 +1,21 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
-use iced::{ Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{ self, Id, Space, column, container, row, scrollable, svg } };
+use iced::{
+    Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{ Id, Space, column, container, row, scrollable, svg },
+};
 
 use crate::{
-    ASSETS, Message, log, tilemap::{ layer_definition::LayerDefinition, object_definition::ObjectDefinition, tilemap_world::TilemapWorld }, updating::{dialog::{ DialogEvent, DialogsEvent }, state::StateEvent}, utils::{globals, id::{self, ID}}, widgets::{
-        dialog_panel::Dialog, operations::list_operations, primitives::{button::button, dropdown::Dropdown, reorderable_list::ReorderableList}, property_editor::{property::{HasProperties as _, PropertyData}, property_editor},
+    ASSETS,
+    Message,
+    log,
+    tilemap::{ object_definition::ObjectDefinition, tilemap_world::TilemapWorld },
+    updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
+    utils::{ globals, id::{ self, ID } },
+    widgets::{
+        dialog_panel::Dialog,
+        operations::list_operations,
+        primitives::{ button::button, reorderable_list::ReorderableList },
+        property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
 
@@ -31,7 +42,7 @@ pub struct ObjectDialog {
 
 impl Dialog for ObjectDialog {
     fn title(&self) -> &'static str {
-        "Layers"
+        "Objects"
     }
 
     fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
@@ -62,7 +73,9 @@ impl Dialog for ObjectDialog {
 
                     Space::new().width(5.0),
 
-                    container(property_editor::view(selected_object.map(|l| l.get_properties(None))))
+                    container(
+                        property_editor::view(selected_object.map(|l| l.get_properties(None)))
+                    )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
                 ],
@@ -75,7 +88,9 @@ impl Dialog for ObjectDialog {
                             false
                         ).on_press(
                             Message::Dialog(
-                                DialogsEvent::UpdateDialog(Arc::new(ObjectDialogEvent::NewDefinition))
+                                DialogsEvent::UpdateDialog(
+                                    Arc::new(ObjectDialogEvent::NewDefinition)
+                                )
                             )
                         )
                     )
@@ -108,7 +123,14 @@ impl Dialog for ObjectDialog {
         if let Some(dialog_event) = dialog_event_maybe {
             match dialog_event {
                 ObjectDialogEvent::NewDefinition => {
-                    self.objects.push(ObjectDefinition::new("new_object", id::unique(), globals::DEFAULT_TILE_WIDTH, globals::DEFAULT_TILE_HEIGHT));
+                    self.objects.push(
+                        ObjectDefinition::new(
+                            "new_object",
+                            id::unique(),
+                            globals::DEFAULT_TILE_WIDTH,
+                            globals::DEFAULT_TILE_HEIGHT
+                        )
+                    );
 
                     return Task::map(
                         operate(list_operations::add_list_item(Id::new("objects"))),

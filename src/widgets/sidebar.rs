@@ -13,13 +13,8 @@ use iced::{
 use crate::{
     ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{
         dialog::DialogsEvent::{
-            OpenLayerDialog,
-            OpenSaveDialog,
-            OpenSettingsDialog,
-            OpenTilesetDialog,
-        },
-        pane::PaneEvent,
-        world::WorldEvent,
+            OpenLayerDialog, OpenObjectDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog,
+        }, pane::PaneEvent, world::WorldEvent,
     }, widgets::{
         layer_selector, primitives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel }, property_editor::{ property::HasProperties, property_editor }, tilemap_canvas::MapSelectionState, tileset::{tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector},
     },
@@ -68,6 +63,12 @@ pub fn view<'a>(
                         |theme| theme.palette().warning,
                         false
                     ).on_press(Message::Dialog(OpenLayerDialog)),
+
+					button(
+                        svg(ASSETS.svgs["layers"].clone()).width(Length::Fill),
+                        |theme| theme.palette().warning,
+                        false
+                    ).on_press(Message::Dialog(OpenObjectDialog)),
 
                     button(
                         svg(ASSETS.svgs["add"].clone()).width(Length::Fill),
