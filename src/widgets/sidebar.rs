@@ -11,18 +11,24 @@ use iced::{
 };
 
 use crate::{
-    ASSETS, Message, tilemap::tilemap_world::TilemapWorld, updating::{
+    ASSETS, Message, object_selection::ObjectSelection, tilemap::{layer_definition::LayerType, tilemap_world::TilemapWorld}, updating::{
         dialog::DialogsEvent::{
-            OpenLayerDialog, OpenObjectDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog,
-        }, pane::PaneEvent, world::WorldEvent,
+            OpenLayerDialog,
+            OpenObjectDialog,
+            OpenSaveDialog,
+            OpenSettingsDialog,
+            OpenTilesetDialog,
+        },
+        pane::PaneEvent,
+        world::WorldEvent,
     }, widgets::{
-        layer_selector, primitives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel }, property_editor::{ property::HasProperties, property_editor }, tilemap_canvas::MapSelectionState, tileset::{tileset_canvas::{TilesetCanvas, TilesetSelection}, tileset_selector},
+        layer_selector, objects::template_selector, primitives::{ button::{ button, button_group }, nav_area::nav_area, panel::panel }, property_editor::{ property::HasProperties, property_editor }, tilemap_canvas::MapSelectionState, tileset::{ tileset_canvas::{ TilesetCanvas, TilesetSelection }, tileset_selector },
     },
 };
 
 pub enum SidebarPane {
     Layers,
-    Tilesets,
+    Secondary,
 }
 
 pub fn view<'a>(
@@ -30,6 +36,7 @@ pub fn view<'a>(
     world: Rc<RefCell<TilemapWorld>>,
     map_selection: &MapSelectionState,
     tileset_selection: &TilesetSelection,
+	obj_selection: &ObjectSelection,
     sidebar_state: &'a pane_grid::State<SidebarPane>,
     width: f32,
     padding: f32
@@ -64,7 +71,7 @@ pub fn view<'a>(
                         false
                     ).on_press(Message::Dialog(OpenLayerDialog)),
 
-					button(
+                    button(
                         svg(ASSETS.svgs["layers"].clone()).width(Length::Fill),
                         |theme| theme.palette().warning,
                         false
@@ -87,6 +94,7 @@ pub fn view<'a>(
                 world,
                 map_selection,
                 tileset_selection,
+				obj_selection,
                 sidebar_state
             )
         ].into(),
@@ -103,6 +111,7 @@ fn get_sidebar_content<'a>(
     world: Rc<RefCell<TilemapWorld>>,
     map_selection: &MapSelectionState,
     tileset_selection: &TilesetSelection,
+	obj_selection: &ObjectSelection,
     sidebar_state: &'a pane_grid::State<SidebarPane>
 ) -> Element<'a, Message> {
     if editing_world {
@@ -121,12 +130,22 @@ fn get_sidebar_content<'a>(
         return Space::new().into();
     }
 
+    let selected_layer_type = if
+        let Some(selected_layer_id) = map_selection.selected_layer
+    {
+        let world = world.borrow();
+		let layers = world.layer_definitions.borrow();
+        Some(layers.get_layer_by_id(selected_layer_id).unwrap().layer_type.clone())
+    } else {
+        None
+    };
+
     PaneGrid::new(sidebar_state, |_pane, state, _is_maximized| {
         match state {
             SidebarPane::Layers => {
                 layer_selector::view(world.clone(), map_selection, 20.0).into()
             }
-            SidebarPane::Tilesets => {
+            SidebarPane::Secondary if matches!(selected_layer_type, Some(LayerType::TileLayer(_))) => {
                 column![
                     tileset_selector::view(world.clone(), tileset_selection),
 
@@ -145,6 +164,12 @@ fn get_sidebar_content<'a>(
                         .clip(true)
                 ].into()
             }
+			SidebarPane::Secondary if matches!(selected_layer_type, Some(LayerType::ObjectLayer(_))) => {
+				template_selector::view(world.clone(), obj_selection, 20.0).into()
+			}
+			SidebarPane::Secondary => {
+				Space::new().into()
+			}
         }
     })
         .on_resize(5.0, |event| Message::Pane(PaneEvent::ResizeSidebar(event)))

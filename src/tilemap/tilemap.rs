@@ -77,6 +77,14 @@ impl Tilemap {
         self.layers.iter_mut().find(|x| x.id == id)
     }
 
+	pub fn get_layer_by_index(&self, index: usize) -> Option<&TilemapLayer> {
+        self.layers.get(index)
+    }
+
+	pub fn contains(&self, id: ID) -> bool {
+		self.get_layer(id).is_some()
+	}
+
     pub fn update_layers(&mut self, layer_defs: &Rc<RefCell<LayerDefinitionCollection>>, obj_defs: &Rc<RefCell<ObjectDefinitionCollection>>) {
         let new_layer_defs = layer_defs.borrow();
         let layer_count = new_layer_defs.count();
@@ -139,7 +147,7 @@ impl Tilemap {
         }
 
         for layer in &mut self.layers {
-            if let Some(tile_layer) = layer.tile_layer_mut() {
+            if let Some(tile_layer) = layer._as_mut::<TileLayer>() {
                 tile_layer.update_size(anchor, new_size);
             }
         }
@@ -163,7 +171,7 @@ impl Tilemap {
     ) -> Option<Vec<TileSelectionPoint>> {
         let layer_maybe = self.get_layer_mut(layer_id);
 
-        if let Some(layer) = layer_maybe && let Some(tile_layer) = layer.tile_layer_mut() {
+        if let Some(layer) = layer_maybe && let Some(tile_layer) = layer._as_mut::<TileLayer>() {
             return Some(tile_layer.get_tiles(x, y, width, height, replace));
         }
 

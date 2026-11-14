@@ -5,15 +5,9 @@ use iced::{ Rectangle, Renderer };
 use serde::{ Deserialize, Serialize };
 
 use crate::{
-    tile_selection::TileSelection,
-    tilemap::{
-        layer_definition::LayerDefinitionCollection,
-        layers::tile_layer::TileLayer,
-        object_definition::ObjectDefinitionCollection,
-    },
-    tilesets::tileset_collection::TilesetCollection,
-    utils::id::ID,
-    widgets::tilemap_canvas::TilemapState,
+    tile_selection::TileSelection, tilemap::{
+        layer_definition::LayerDefinitionCollection, object_definition::ObjectDefinitionCollection,
+    }, tilesets::tileset_collection::TilesetCollection, utils::id::ID, widgets::tilemap_canvas::TilemapState,
 };
 
 #[typetag::serde(tag = "type")]
@@ -81,19 +75,19 @@ impl TilemapLayer {
         self.layer_data.is_tile_layer()
     }
 
-    pub fn tile_layer(&self) -> Option<&TileLayer> {
-        if let Some(tile_layer) = self.layer_data.as_any().downcast_ref::<TileLayer>() {
-            return Some(tile_layer);
+	pub fn _as<T: 'static>(&self) -> Option<&T> {
+		if let Some(layer) = self.layer_data.as_any().downcast_ref::<T>() {
+            return Some(layer);
         }
         None
-    }
+	}
 
-    pub fn tile_layer_mut(&mut self) -> Option<&mut TileLayer> {
-        if let Some(tile_layer) = self.layer_data.as_any_mut().downcast_mut::<TileLayer>() {
-            return Some(tile_layer);
+	pub fn _as_mut<T: 'static>(&mut self) -> Option<&mut T> {
+		if let Some(layer) = self.layer_data.as_any_mut().downcast_mut::<T>() {
+            return Some(layer);
         }
         None
-    }
+	}
 
     pub fn is_object_layer(&self) -> bool {
         self.layer_data.is_object_layer()

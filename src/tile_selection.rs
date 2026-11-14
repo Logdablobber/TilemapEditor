@@ -2,7 +2,7 @@ use iced::Rectangle;
 
 use crate::utils::funcs;
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Debug)]
 pub struct TileSelection {
     pub selected_tiles: Vec<TileSelectionPoint>,
     pub random_enabled: bool,
@@ -14,21 +14,6 @@ pub struct TileSelection {
     pub selection_start_y: Option<usize>,
     pub selection_width: Option<usize>,
     pub selection_height: Option<usize>,
-}
-
-impl std::fmt::Debug for TileSelection {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TileSelection")
-            .field("selected_tiles", &self.selected_tiles)
-            .field("random_enabled", &self.random_enabled)
-            .field("random_index", &self.random_index)
-            .field("selection_enabled", &self.selection_enabled)
-            .field("selection_start_x", &self.selection_start_x)
-            .field("selection_start_y", &self.selection_start_y)
-            .field("selection_width", &self.selection_width)
-            .field("selection_height", &self.selection_height)
-            .finish()
-    }
 }
 
 impl TileSelection {

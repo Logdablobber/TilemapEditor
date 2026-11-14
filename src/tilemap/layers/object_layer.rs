@@ -55,10 +55,10 @@ impl TilemapObject {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct TemplatedObject {
-    template_id: ID,
-    id: ID,
-    x: i32,
-    y: i32,
+    pub template_id: ID,
+    pub id: ID,
+    pub x: i32,
+    pub y: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]

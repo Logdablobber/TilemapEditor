@@ -1,28 +1,12 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::{
-    Element,
-    Length,
-    Renderer,
-    Theme,
-    widget::{
-        Scrollable,
-        Space,
-        checkbox,
-        column,
-        container,
-        mouse_area,
-        row,
-        scrollable::{ Direction, Scrollbar },
-        text,
-    },
-};
+use iced::{ Element, Length, Renderer, Theme, widget::{ Space, checkbox, container, row, text } };
 
 use crate::{
     Message,
     TilemapEvent,
-    tilemap::{ tilemap_world::TilemapWorld },
-    widgets::tilemap_canvas::MapSelectionState,
+    tilemap::tilemap_world::TilemapWorld,
+    widgets::{ primitives::list_select, tilemap_canvas::MapSelectionState },
 };
 
 pub fn view<'a>(
@@ -57,36 +41,29 @@ pub fn view<'a>(
 
         let selected = layer_id == selected_layer;
 
-        let item: Element<'a, Message> = mouse_area(
-            container(
-                row![
-                    checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
-                        Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
-                    ),
-                    text(name.unwrap_or_default())
-                ]
-            )
-                .style(move |theme: &Theme| {
-                    let background: iced::Color = if selected {
-                        theme.extended_palette().background.weaker.color
-                    } else {
-                        theme.extended_palette().background.base.color
-                    };
-
-                    container::background(background)
-                })
-                .width(Length::Fill)
-                .height(Length::Fixed(item_height))
+        let item: Element<'a, Message> = container(
+            row![
+                checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
+                    Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
+                ),
+                text(name.unwrap_or_default())
+            ]
         )
-            .on_press(Message::Tilemap(TilemapEvent::SetActiveLayer(layer_id)))
+            .style(move |theme: &Theme| {
+                let background: iced::Color = if selected {
+                    theme.extended_palette().background.weaker.color
+                } else {
+                    theme.extended_palette().background.base.color
+                };
+
+                container::background(background)
+            })
+            .width(Length::Fill)
+            .height(Length::Fixed(item_height))
             .into();
-        // TODO: Fix this capturing events
 
         items.push(item);
     }
 
-    Scrollable::new(column(items).clip(true))
-        .direction(Direction::Vertical(Scrollbar::new()))
-        .auto_scroll(true)
-        .into()
+    list_select::view(items, |index| Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index)))
 }

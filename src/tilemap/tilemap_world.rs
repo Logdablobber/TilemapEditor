@@ -5,7 +5,7 @@ use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
 
 use crate::{
-    Message, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{ layer_definition::LayerDefinitionCollection, object_definition::ObjectDefinitionCollection, tilemap::Tilemap }, tilesets::tileset_collection::TilesetCollection, updating::world::WorldEvent, utils::id::{ self, ID }, widgets::{
+    Message, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{ layer_definition::LayerDefinitionCollection, layers::tile_layer::TileLayer, object_definition::ObjectDefinitionCollection, tilemap::Tilemap }, tilesets::tileset_collection::TilesetCollection, updating::world::WorldEvent, utils::id::{ self, ID }, widgets::{
         property_editor::property::{ HasProperties, PropertyData, PropertyGroup, PropertyType }, tilemap_canvas::TilemapCanvas,
     },
 };
@@ -136,7 +136,7 @@ impl TilemapWorld {
 
         let layer = layer.unwrap();
 
-        if let Some(tile_layer) = layer.tile_layer_mut() {
+        if let Some(tile_layer) = layer._as_mut::<TileLayer>() {
             tile_layer.set_tile(x, y, tile_id);
         }
     }
@@ -165,7 +165,7 @@ impl TilemapWorld {
 
         let layer = layer.unwrap();
 
-        if let Some(tile_layer) = layer.tile_layer_mut() {
+        if let Some(tile_layer) = layer._as_mut::<TileLayer>() {
             for tile in &tiles.selected_tiles {
                 let x1 = tile.x + x;
                 let y1 = tile.y + y;
@@ -208,7 +208,7 @@ impl TilemapWorld {
 
         let layer = layer.unwrap();
 
-        if let Some(tile_layer) = layer.tile_layer_mut() {
+        if let Some(tile_layer) = layer._as_mut::<TileLayer>() {
             for y1 in y..y + height {
                 for x1 in x..x + width {
                     tile_layer.set_tile(x1, y1, 0);

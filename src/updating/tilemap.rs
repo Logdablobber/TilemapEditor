@@ -16,6 +16,7 @@ pub enum TilemapEvent {
     ClearTiles(usize, usize, usize, usize),
 
     SetActiveLayer(ID),
+	SetActiveLayerIndex(usize),
     SetLayerEnabled(ID, bool),
 
     ResetDragSelection,
@@ -92,31 +93,45 @@ impl Editor {
                     return Task::none();
                 }
 
-                let is_tile_layer;
+                let world = self.world.borrow();
 
-                {
-                    let world = self.world.borrow();
+				let map = world.get_map(self.map_selection.selected_map.unwrap());
 
-                    let map = world.get_map(self.map_selection.selected_map.unwrap());
+				if map.is_none() {
+					return Task::none();
+				}
 
-                    if map.is_none() {
-                        return Task::none();
-                    }
+				if map.unwrap().contains(id) {
+					self.map_selection.selected_layer = Some(id);
+					
+					drop(world);
 
-                    let layer = map.unwrap().get_layer(id);
-
-                    if layer.is_none() {
-                        return Task::none();
-                    }
-
-                    is_tile_layer = layer.unwrap().is_tile_layer();
-                    self.map_selection.selected_layer = Some(id);
-                }
-
-                if !is_tile_layer {
-                    return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
-                }
+					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+				}
             }
+			TilemapEvent::SetActiveLayerIndex(index) => {
+				if self.map_selection.selected_map.is_none() {
+                    return Task::none();
+                }
+
+				let world = self.world.borrow();
+
+				let map = world.get_map(self.map_selection.selected_map.unwrap());
+
+				if map.is_none() {
+					return Task::none();
+				}
+
+				let layer_maybe = map.unwrap().get_layer_by_index(index);
+
+				if let Some(layer) = layer_maybe {
+					self.map_selection.selected_layer = Some(layer.id);
+
+					drop(world);
+
+					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+				}
+			}	
             TilemapEvent::SetLayerEnabled(id, enabled) => {
                 if
                     self.map_selection.selected_map.is_none()

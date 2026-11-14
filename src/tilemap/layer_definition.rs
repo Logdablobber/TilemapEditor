@@ -191,6 +191,7 @@ impl LayerDefinitionCollection {
         })
     }
 
+	#[inline]
     pub fn get_layer(&self, index: usize) -> &LayerDefinition {
         &self.layers[index]
     }
@@ -204,10 +205,12 @@ impl LayerDefinitionCollection {
         })
     }
 
+	#[inline]
     pub fn get_layers(&self) -> &Vec<LayerDefinition> {
         &self.layers
     }
 
+	#[inline]
     pub fn set_layers(&mut self, layers: Vec<LayerDefinition>) {
         self.layers = layers;
     }
@@ -216,6 +219,7 @@ impl LayerDefinitionCollection {
         self.layers.reorder(order);
     }
 
+	#[inline]
     pub fn count(&self) -> usize {
         self.layers.len()
     }

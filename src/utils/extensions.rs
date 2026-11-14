@@ -72,7 +72,7 @@ pub mod linked_hash_map {
 pub mod point {
     use extfn::extfn;
     use iced::{ Point, Vector };
-    use num_traits::{ Num, pow };
+    use num_traits::{ Num, NumCast, ToPrimitive, pow };
 
     #[extfn]
     pub fn distance_squared<T>(self: &Point<T>, other: &Point<T>) -> T where T: Num + Copy {
@@ -83,6 +83,11 @@ pub mod point {
     pub fn as_vector<T>(self: &Point<T>) -> Vector<T> where T: Num + Copy {
         Vector::new(self.x, self.y)
     }
+
+	#[extfn]
+	pub fn _as<T: NumCast + Num, Q: ToPrimitive + Copy>(self: &Point<Q>) -> Point<T> {
+		Point::new(T::from(self.x).unwrap(), T::from(self.y).unwrap())
+	}
 }
 
 pub mod size {

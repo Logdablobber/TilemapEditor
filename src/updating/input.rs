@@ -1,6 +1,6 @@
 use iced::{ Point, Task, keyboard::{ self, Event::KeyReleased, key::Named }, mouse };
 
-use crate::{ Editor, Message, TilesetEvent, updating::{ state::StateEvent, world::WorldEvent } };
+use crate::{ Editor, Message, TilesetEvent, tilemap::layers::tile_layer::TileLayer, updating::{ state::StateEvent, world::WorldEvent } };
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -91,7 +91,7 @@ impl Editor {
 
                                                 if
                                                     let Some(layer) = layer &&
-                                                    let Some(layer) = layer.tile_layer_mut()
+                                                    let Some(layer) = layer._as_mut::<TileLayer>()
                                                 {
                                                     for y in start_y..start_y + height {
                                                         for x in start_x..start_x + width {

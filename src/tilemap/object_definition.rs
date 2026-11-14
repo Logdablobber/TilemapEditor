@@ -142,8 +142,14 @@ impl ObjectDefinitionCollection {
         self.objs.insert(obj.id, obj);
     }
 
+	#[inline]
     pub fn get_obj(&self, id: ID) -> Option<&ObjectDefinition> {
         self.objs.get(&id)
+    }
+
+	#[inline]
+    pub fn get_obj_by_index(&self, index: usize) -> &ObjectDefinition {
+        self.get_objs()[index]
     }
 
     pub fn set_objs(&mut self, objs: Vec<ObjectDefinition>) {
@@ -154,6 +160,7 @@ impl ObjectDefinitionCollection {
         }
     }
 
+	#[inline]
 	pub fn get_objs(&self) -> Vec<&ObjectDefinition> {
 		self.objs.values().by_ref().collect()
 	}
@@ -161,6 +168,16 @@ impl ObjectDefinitionCollection {
     pub fn reorder_objs(&mut self, new_order: &Vec<usize>) {
         self.objs.reorder(new_order);
     }
+
+	#[inline]
+	pub fn contains(&self, id: &ID) -> bool {
+		self.objs.contains_key(id)
+	}
+
+	#[inline]
+	pub fn len(&self) -> usize {
+		self.objs.len()
+	}
 }
 
 impl Into<Vec<ObjectDefinition>> for ObjectDefinitionCollection {

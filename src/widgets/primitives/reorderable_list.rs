@@ -22,7 +22,7 @@ use iced::{
     widget::Id,
 };
 
-use crate::{ Message, log, utils::{extensions::vector::as_point, math::clamp_f32} };
+use crate::{ Message, utils::{extensions::vector::as_point, math::clamp_f32} };
 
 pub struct ReorderableList<'a, T> where T: Display + 'static {
     id: Id,

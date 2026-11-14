@@ -16,6 +16,7 @@ use pathdiff::diff_paths;
 
 use include_assets::{ NamedArchive, include_dir };
 use crate::brush::tile_brush::{ DefaultBrush, FillBrush, TileBrush };
+use crate::object_selection::ObjectSelection;
 use crate::serialization::tilemap_serializer::{ deserialize, serialize };
 use crate::states::state_manager::StateManager;
 use crate::tile_selection::{ TileSelection, TileSelectionPoint };
@@ -24,6 +25,7 @@ use crate::tilesets::tileset::TilesetData;
 use crate::updating::animation::AnimationEvent;
 use crate::updating::dialog::DialogsEvent;
 use crate::updating::input::InputEvent;
+use crate::updating::objects::ObjectEvent;
 use crate::updating::pane::PaneEvent;
 use crate::updating::state::StateEvent;
 use crate::updating::tilemap::TilemapEvent;
@@ -47,6 +49,7 @@ mod widgets;
 mod tilemap;
 mod mouse_state;
 mod tile_selection;
+mod object_selection;
 mod updating;
 mod brush;
 
@@ -87,6 +90,8 @@ struct Editor {
     tileset_selection: TilesetSelection,
     map_selection: MapSelectionState,
 
+	obj_selection: ObjectSelection,
+
     state_manager: StateManager,
     current_dialog: Option<Box<dyn Dialog>>,
 
@@ -114,7 +119,7 @@ impl Default for Editor {
 			sidebar_state: {
 				let (mut state, first_pane) = pane_grid::State::new(SidebarPane::Layers);
 
-				state.split(pane_grid::Axis::Horizontal, first_pane, SidebarPane::Tilesets);
+				state.split(pane_grid::Axis::Horizontal, first_pane, SidebarPane::Secondary);
 
 				state
 			},
@@ -125,6 +130,8 @@ impl Default for Editor {
             tile_selection: Default::default(),
             tileset_selection: Default::default(),
             map_selection: Default::default(),
+
+			obj_selection: Default::default(),
 
             current_dialog: Default::default(),
             state_manager: StateManager::new(100),
@@ -156,6 +163,7 @@ pub enum Message {
     Dialog(DialogsEvent),
     Animation(AnimationEvent),
 	Pane(PaneEvent),
+	Object(ObjectEvent),
     None,
 }
 
@@ -195,6 +203,10 @@ impl Editor {
 			Message::Pane(event) => {
 				return self.update_pane(event);
 			}
+
+			Message::Object(event) => {
+				return self.update_objects(event);
+			}
             _ => {}
         }
 
@@ -208,6 +220,7 @@ impl Editor {
                 self.world.clone(),
                 self.tile_selection.clone(),
                 self.map_selection.clone(),
+				self.obj_selection.clone(),
                 self.editing_world
             )
         );
@@ -231,6 +244,7 @@ impl Editor {
                     self.world.clone(),
                     &self.map_selection,
                     &self.tileset_selection,
+					&self.obj_selection,
 					&self.sidebar_state,
                     self.sidebar_width,
                     self.sidebar_padding
