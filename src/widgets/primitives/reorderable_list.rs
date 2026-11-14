@@ -22,7 +22,7 @@ use iced::{
     widget::Id,
 };
 
-use crate::{ Message, utils::math::clamp_f32 };
+use crate::{ Message, log, utils::{extensions::vector::as_point, math::clamp_f32} };
 
 pub struct ReorderableList<'a, T> where T: Display + 'static {
     id: Id,
@@ -139,11 +139,11 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
                 let y = (state.order[i] as f32) * self.item_height;
                 let offset = Vector::new(bounds.x, bounds.y + y);
 
-				if offset.y >= viewport.y + viewport.height {
-					return;
-				} else if offset.y + self.item_height < viewport.y{
-					continue;
-				}
+                if offset.y >= viewport.y + viewport.height {
+                    return;
+                } else if offset.y + self.item_height < viewport.y {
+                    continue;
+                }
 
                 renderer.with_translation(offset, |renderer| {
                     let item_bounds = Rectangle::new(
@@ -183,15 +183,15 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
                         Size::new(item_bounds.width - self.drag_area_width, item_bounds.height)
                     );
 
-					if offset.y + child_bounds.height > viewport.y + viewport.height {
-						child_bounds.height = viewport.y + viewport.height - offset.y;
-					} else if offset.y < viewport.y {
-						let offset = viewport.y - offset.y;
-						child_bounds.height -= offset;
-						child_bounds.y += offset;
-					}
+                    if offset.y + child_bounds.height > viewport.y + viewport.height {
+                        child_bounds.height = viewport.y + viewport.height - offset.y;
+                    } else if offset.y < viewport.y {
+                        let offset = viewport.y - offset.y;
+                        child_bounds.height -= offset;
+                        child_bounds.y += offset;
+                    }
 
-					let x_offset = Vector::new(self.drag_area_width, 0.0);
+                    let x_offset = Vector::new(self.drag_area_width, 0.0);
 
                     renderer.with_layer(child_bounds + x_offset, |renderer| {
                         renderer.with_translation(x_offset, |renderer| {
@@ -305,7 +305,7 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
     ) {
         let state = tree.state.downcast_mut::<ReorderableListState>();
         operation.custom(Some(&self.id), layout.bounds(), state);
-		operation.container(Some(&self.id), layout.bounds());
+        operation.container(Some(&self.id), layout.bounds());
     }
 }
 
@@ -351,15 +351,15 @@ impl<T> Overlay<Message, Theme, Renderer>
 
         if let Some(cursor_pos) = cursor.position() {
             let y = clamp_f32(
-                -self.viewport.y,
-                self.list.item_height * (self.list.items.len() as f32) - self.viewport.y,
-                cursor_pos.y - state.mouse_offset.y + self.translation.y + bounds.y
+                self.translation.y,
+                self.list.item_height * ((self.list.items.len() - 1) as f32) + self.translation.y,
+                cursor_pos.y -
+                    state.mouse_offset.y
             );
 
-            let translation = Point::new(self.translation.x + bounds.x, y);
-            let translation = Vector::new(translation.x, translation.y);
+            let translation = Vector::new(self.translation.x + self.layout.position().x, y);
 
-            renderer.with_layer(self.viewport, |renderer| {
+            renderer.with_layer(Rectangle::new(self.translation.as_point(), self.viewport.size()), |renderer| {
                 renderer.with_translation(translation, |renderer| {
                     let mut frame = renderer.new_frame(
                         Rectangle::new(Point::ORIGIN, bounds.size())
@@ -370,7 +370,7 @@ impl<T> Overlay<Message, Theme, Renderer>
                     renderer.draw_geometry(frame.into_geometry());
 
                     let child_bounds = Rectangle::new(
-                        bounds.position(),
+                        Point::ORIGIN,
                         Size::new(bounds.width - self.list.drag_area_width, bounds.height)
                     );
 
@@ -421,9 +421,9 @@ impl<T> Overlay<Message, Theme, Renderer>
                         if let Some(grabbed_index) = state.grabbed_index {
                             let mouse_y =
                                 position.y -
-                                state.mouse_offset.y +
-                                self.translation.y +
-                                self.viewport.y -
+                                state.mouse_offset.y -
+                                self.translation.y -
+                                self.viewport.y +
                                 self.layout.position().y;
 
                             let index = clamp_f32(
