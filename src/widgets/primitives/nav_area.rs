@@ -127,7 +127,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
     ) {
         let state = tree.state.downcast_ref::<NavState>();
 
-        let offset = self.add_offset.unwrap_or_default();
+        let offset = self.add_offset.unwrap_or_default() + viewport.position().as_vector();
 
         let base_translation = Transformation::translate(offset.x, offset.y);
 
@@ -178,7 +178,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         let inverse = transformation.inverse();
 
         let bounds =
-            bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
+            bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default() + viewport.position().as_vector();
 
         match event {
             iced::Event::Mouse(mouse_event) => {

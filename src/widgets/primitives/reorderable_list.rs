@@ -22,7 +22,7 @@ use iced::{
     widget::Id,
 };
 
-use crate::{ Message, utils::{extensions::vector::as_point, math::clamp_f32} };
+use crate::{ Message, utils::{extensions::vector::as_point, globals, math::clamp_f32} };
 
 pub struct ReorderableList<'a, T> where T: Display + 'static {
     id: Id,
@@ -197,7 +197,10 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
                         renderer.with_translation(x_offset, |renderer| {
                             let mut frame = renderer.new_frame(child_bounds);
 
-                            frame.fill_text(geometry::Text::from(self.items[i].to_string()));
+							let mut text = geometry::Text::from(self.items[i].to_string());
+							text.font = globals::FONT;
+
+                            frame.fill_text(text);
 
                             renderer.draw_geometry(frame.into_geometry());
                         });
@@ -380,8 +383,11 @@ impl<T> Overlay<Message, Theme, Renderer>
                         renderer.with_translation(child_offset, |renderer| {
                             let mut frame = renderer.new_frame(bounds);
 
+							let mut text = geometry::Text::from(self.list.items[index].to_string());
+							text.font = globals::FONT;
+
                             frame.fill_text(
-                                geometry::Text::from(self.list.items[index].to_string())
+                                text
                             );
 
                             renderer.draw_geometry(frame.into_geometry());

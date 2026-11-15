@@ -16,7 +16,7 @@ use crate::{
     tilesets::tileset::TilesetData,
     updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent },
     utils::clipboard_funcs::MiniTilesetData,
-    widgets::{ dialog_panel::Dialog, primitives::button::button },
+    widgets::{ dialog_panel::Dialog, primitives::{ default_button::default_button } },
 };
 
 #[derive(Debug, Clone)]
@@ -34,9 +34,9 @@ pub struct TilesetBindingDialog {
 }
 
 impl Dialog for TilesetBindingDialog {
-	fn title(&self) -> &'static str {
-		"Missing Tilesets"
-	}
+    fn title(&self) -> &'static str {
+        "Missing Tilesets"
+    }
 
     fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
         let mut items = Vec::with_capacity(self.tilesets_to_bind.len());
@@ -44,9 +44,9 @@ impl Dialog for TilesetBindingDialog {
         for (tileset, i) in self.tilesets_to_bind.keys().zip(0..self.tilesets_to_bind.len()) {
             items.push(
                 row![
-                    container(text!("{} ({} tiles)", tileset.name, tileset.tile_count)).align_left(
-                        Length::FillPortion(1)
-                    ),
+                    container(
+                        text(format!("{} ({} tiles)", tileset.name, tileset.tile_count))
+                    ).align_left(Length::FillPortion(1)),
                     container(
                         pick_list(
                             self.existing_tilesets.clone(),
@@ -74,15 +74,13 @@ impl Dialog for TilesetBindingDialog {
         };
 
         container(
-            column![
-                "Manual Binding Required",
-                scrollable(column(items)).direction(
-                    scrollable::Direction::Vertical(scrollable::Scrollbar::new())
-                ),
-                button("Confirm",
-                        |theme| theme.palette().primary,
-                        false).on_press_maybe(confirm_message),
-            ]
+            column([
+                text("Manual Binding Required").into(),
+                scrollable(column(items))
+                    .direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new()))
+                    .into(),
+                default_button("Confirm").on_press_maybe(confirm_message).into(),
+            ])
                 .align_x(Horizontal::Center)
                 .padding(Padding::new(10.0))
         )

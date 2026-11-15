@@ -1,7 +1,13 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
 use iced::{
-    Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{ self, Id, Space, column, container, row, scrollable, svg },
+    Length,
+    Renderer,
+    Task,
+    Theme,
+    advanced::widget::operate,
+    alignment::Horizontal,
+    widget::{ self, Id, Space, column, container, row, scrollable, svg },
 };
 
 use crate::{
@@ -22,7 +28,12 @@ use crate::{
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
-        primitives::{ button::button, dropdown::Dropdown, reorderable_list::ReorderableList },
+        primitives::{
+            custom_container::white_inset_container,
+            default_button::default_button,
+            dropdown::Dropdown,
+            reorderable_list::ReorderableList,
+        },
         property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
@@ -60,8 +71,8 @@ impl Dialog for LayerDialog {
 
         container(
             column![
-                row![
-                    container(
+                row([
+                    white_inset_container(
                         scrollable(
                             ReorderableList::new(&self.layers, 30.0, 30.0, Id::new("layers"))
                                 .selected_index(self.selected_index)
@@ -78,15 +89,16 @@ impl Dialog for LayerDialog {
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-                        .style(container::bordered_box)
-                        .clip(true),
+                        .clip(true)
+                        .into(),
 
-                    Space::new().width(5.0),
+                    Space::new().width(5.0).into(),
 
                     container(property_editor::view(selected_layer.map(|l| l.get_properties(None))))
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-                ],
+                        .into(),
+                ]),
 
                 row![
                     container(
@@ -119,10 +131,8 @@ impl Dialog for LayerDialog {
                         .align_x(Horizontal::Left)
                         .width(Length::FillPortion(1)),
                     container(
-                        button(
-                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0)),
-                            |theme| theme.palette().primary,
-                            false
+                        default_button(
+                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0))
                         ).on_press(
                             Message::Dialog(
                                 DialogsEvent::UpdateDialog(Arc::new(LayerDialogEvent::Save))

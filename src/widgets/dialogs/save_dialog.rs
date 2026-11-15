@@ -1,9 +1,7 @@
-use iced::widget::{ column, container, text };
+use iced::{Font, widget::{ column, container, text}};
 
 use crate::{
-    Message,
-    updating:: world::WorldEvent ,
-    widgets::{ dialog_panel::Dialog, primitives::button::button },
+    Message, updating:: world::WorldEvent, widgets::{ dialog_panel::Dialog, primitives::default_button::default_button },
 };
 
 pub struct SaveDialog {}
@@ -15,15 +13,15 @@ impl Dialog for SaveDialog {
 
     fn view<'a>(&'a self) -> iced::Element<'a, crate::Message, iced::Theme, iced::Renderer> {
         container(
-            column![
-                button(text!("Save"), |theme| theme.palette().primary, false).on_press(
+            column([
+                default_button(text("Save")).on_press(
                     Message::World(WorldEvent::SaveToFile(true))
-                ),
+                ).into(),
 
-                button(text!("Save As"), |theme| theme.palette().primary, false).on_press(
+                default_button(text("Save As")).on_press(
                     Message::World(WorldEvent::SaveToFile(false))
-                )
-            ]
+                ).into()
+            ])
         )
             .width(600)
             .height(400)

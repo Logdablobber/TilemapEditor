@@ -25,7 +25,11 @@ use crate::{
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
-        primitives::{ button::button, reorderable_list::ReorderableList },
+        primitives::{
+            custom_container::white_inset_container,
+            default_button::default_button,
+            reorderable_list::ReorderableList,
+        },
         property_editor::{ property::HasProperties as _, property_editor },
     },
 };
@@ -46,8 +50,8 @@ impl Dialog for TilesetDialog {
 
         container(
             column![
-                row![
-                    container(
+                row([
+                    white_inset_container(
                         scrollable(
                             ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
                                 .selected_index(self.selected_index)
@@ -64,24 +68,23 @@ impl Dialog for TilesetDialog {
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-                        .style(container::bordered_box)
-                        .clip(true),
+                        .clip(true)
+                        .into(),
 
-                    Space::new().width(5.0),
+                    Space::new().width(5.0).into(),
 
                     container(
                         property_editor::view(selected_tileset.map(|l| l.get_properties(None)))
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-                ],
+                        .into(),
+                ]),
 
                 row![
                     container(
-                        button(
-                            svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0)),
-                            |theme| theme.palette().primary,
-                            false
+                        default_button(
+                            svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0))
                         ).on_press(
                             Message::Dialog(
                                 DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::NewItem))
@@ -91,10 +94,8 @@ impl Dialog for TilesetDialog {
                         .align_x(Horizontal::Left)
                         .width(Length::FillPortion(1)),
                     container(
-                        button(
-                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0)),
-                            |theme| theme.palette().primary,
-                            false
+                        default_button(
+                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0))
                         ).on_press(
                             Message::Dialog(
                                 DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Save))

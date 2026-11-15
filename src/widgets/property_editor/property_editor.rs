@@ -1,36 +1,17 @@
 use std::{ f32::consts::PI, rc::Rc };
 
 use iced::{
-    Border,
-    Color,
-    Element,
-    Length,
-    Radians,
-    Rotation,
-    Shadow,
-    alignment::{ Horizontal, Vertical },
-    widget::{
-        self,
-        Button,
-        Space,
-        checkbox,
-        column,
-        container,
-        image,
-        row,
-        scrollable,
-        svg,
-        text,
-        text_input,
+    Border, Color, Element, Length, Radians, Rotation, Shadow, alignment::{ Horizontal, Vertical }, widget::{
+        self, Button, Space, checkbox, column, container, image, row, scrollable, svg, text, text_input,
     },
 };
 
 use crate::{
     ASSETS,
     Message,
-    utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint } },
+    utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint }, globals },
     widgets::{
-        primitives::button::button,
+        primitives::{ default_button::default_button },
         property_editor::property::{ Property, PropertyGroup, PropertyType },
     },
 };
@@ -58,7 +39,7 @@ fn view_group(
     column![
         container(
             row![
-                container(text!("{}", group.name))
+                container(text(group.name))
                     .padding([3.0, 5.0])
                     .align_x(Horizontal::Left)
                     .width(Length::Fill),
@@ -121,7 +102,7 @@ fn view_property(
     column![
         Space::new().height(2.0),
         row![
-            container(text!("{}", property.name)).align_left(Length::Fill),
+            container(text(property.name.clone())).align_left(Length::Fill),
             container(get_property_input(property)).align_right(Length::Fill)
         ],
         Space::new().height(2.0)
@@ -137,7 +118,10 @@ fn get_property_input(
                 move |new_value: String| { function(PropertyType::String(new_value)) }
             });
 
-            text_input("Enter value...", value.as_str()).on_input_maybe(function).into()
+            text_input("Enter value...", value.as_str())
+                .on_input_maybe(function)
+                .font(globals::FONT)
+                .into()
         }
         PropertyType::Bool(ref value) => {
             let function = property.on_modified.take().map(|function| {
@@ -156,7 +140,10 @@ fn get_property_input(
                 }
             });
 
-            text_input("Enter value...", value.as_str()).on_input_maybe(function).into()
+            text_input("Enter value...", value.as_str())
+                .on_input_maybe(function)
+                .font(globals::FONT)
+                .into()
         }
         PropertyType::Int(ref value) => {
             let function = property.on_modified.take().map(|function| {
@@ -168,7 +155,10 @@ fn get_property_input(
                 }
             });
 
-            text_input("Enter value...", value.as_str()).on_input_maybe(function).into()
+            text_input("Enter value...", value.as_str())
+                .on_input_maybe(function)
+                .font(globals::FONT)
+                .into()
         }
         PropertyType::Uint(ref value) => {
             let function = property.on_modified.take().map(|function| {
@@ -180,7 +170,10 @@ fn get_property_input(
                 }
             });
 
-            text_input("Enter value...", value.as_str()).on_input_maybe(function).into()
+            text_input("Enter value...", value.as_str())
+                .on_input_maybe(function)
+                .font(globals::FONT)
+                .into()
         }
         PropertyType::Point(ref value1, ref value2) => {
             let function = property.on_modified.map(|function| {
@@ -201,8 +194,9 @@ fn get_property_input(
                             move |new_value| { func(new_value, old_value.clone()) }
                         })
                     )
+                    .font(globals::FONT)
                     .width(Length::FillPortion(1)),
-                text!(" , ").width(Length::Shrink),
+                text(" , ").width(Length::Shrink),
                 text_input("...", value2.as_str())
                     .on_input_maybe(
                         function.clone().map(|func| {
@@ -211,6 +205,7 @@ fn get_property_input(
                             move |new_value| { func(new_value, old_value.clone()) }
                         })
                     )
+                    .font(globals::FONT)
                     .width(Length::FillPortion(1))
             ].into()
         }
@@ -233,8 +228,9 @@ fn get_property_input(
                             move |new_value| { func(new_value, old_value.clone()) }
                         })
                     )
+                    .font(globals::FONT)
                     .width(Length::FillPortion(1)),
-                text!(" x ").width(Length::Shrink),
+                text(" x ").width(Length::Shrink),
                 text_input("...", value2.as_str())
                     .on_input_maybe(
                         function.clone().map(|func| {
@@ -243,35 +239,37 @@ fn get_property_input(
                             move |new_value| { func(new_value, old_value.clone()) }
                         })
                     )
+                    .font(globals::FONT)
                     .width(Length::FillPortion(1))
             ].into()
         }
         PropertyType::File(ref path, ref constraints) => {
-            let contraints_clone = constraints.clone();
+            let constraints_clone = constraints.clone();
 
-            row![
+            row([
                 text_input(
                     "Select File",
                     &path
                         .clone()
                         .map(|file| file.to_str().unwrap().to_owned())
                         .unwrap_or_default()
-                ).width(Length::FillPortion(3)),
-                button(
-                    svg(ASSETS.svgs["folder"].clone()),
-                    |theme| theme.palette().primary,
-                    false
-                ).on_press_with(move || {
-                    if let Some(on_modified) = &property.on_modified {
-                        let file_maybe = pick_file(contraints_clone.clone());
+                )
+                    .font(globals::FONT)
+                    .width(Length::FillPortion(3))
+                    .into(),
+                default_button(svg(ASSETS.svgs["folder"].clone()))
+                    .on_press_with(move || {
+                        if let Some(on_modified) = &property.on_modified {
+                            let file_maybe = pick_file(constraints_clone.clone());
 
-                        if let Some(file) = file_maybe {
-                            return on_modified(PropertyType::File(Some(file), vec![]));
+                            if let Some(file) = file_maybe {
+                                return on_modified(PropertyType::File(Some(file), vec![]));
+                            }
                         }
-                    }
-                    Message::None
-                })
-            ].into()
+                        Message::None
+                    })
+                    .into(),
+            ]).into()
         }
         PropertyType::Image(ref value) => { image(value.as_ref()).width(Length::Fill).into() }
         PropertyType::None => { text("No value").into() }

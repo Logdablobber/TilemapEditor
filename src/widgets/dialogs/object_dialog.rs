@@ -1,7 +1,13 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
 use iced::{
-    Length, Renderer, Task, Theme, advanced::widget::operate, alignment::Horizontal, widget::{ Id, Space, column, container, row, scrollable, svg },
+    Length,
+    Renderer,
+    Task,
+    Theme,
+    advanced::widget::operate,
+    alignment::Horizontal,
+    widget::{ Id, Space, column, container, row, scrollable, svg },
 };
 
 use crate::{
@@ -14,7 +20,11 @@ use crate::{
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
-        primitives::{ button::button, reorderable_list::ReorderableList },
+        primitives::{
+            custom_container::white_inset_container,
+            default_button::default_button,
+            reorderable_list::ReorderableList,
+        },
         property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
@@ -50,8 +60,8 @@ impl Dialog for ObjectDialog {
 
         container(
             column![
-                row![
-                    container(
+                row([
+                    white_inset_container(
                         scrollable(
                             ReorderableList::new(&self.objects, 30.0, 30.0, Id::new("objects"))
                                 .selected_index(self.selected_index)
@@ -68,24 +78,23 @@ impl Dialog for ObjectDialog {
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-                        .style(container::bordered_box)
-                        .clip(true),
+                        .clip(true)
+                        .into(),
 
-                    Space::new().width(5.0),
+                    Space::new().width(5.0).into(),
 
                     container(
                         property_editor::view(selected_object.map(|l| l.get_properties(None)))
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
-                ],
+                        .into(),
+                ]),
 
                 row![
                     container(
-                        button(
-                            svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0)),
-                            |theme| theme.palette().primary,
-                            false
+                        default_button(
+                            svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0))
                         ).on_press(
                             Message::Dialog(
                                 DialogsEvent::UpdateDialog(
@@ -97,10 +106,8 @@ impl Dialog for ObjectDialog {
                         .align_x(Horizontal::Left)
                         .width(Length::FillPortion(1)),
                     container(
-                        button(
-                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0)),
-                            |theme| theme.palette().primary,
-                            false
+                        default_button(
+                            svg(ASSETS.svgs["check"].clone()).width(Length::Fixed(30.0))
                         ).on_press(
                             Message::Dialog(
                                 DialogsEvent::UpdateDialog(Arc::new(ObjectDialogEvent::Save))

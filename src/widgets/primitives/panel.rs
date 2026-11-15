@@ -2,14 +2,11 @@ use iced::{
     Element,
     Length,
     Padding,
-    Shadow,
-    Vector,
-    border,
     mouse,
-    widget::{ Space, column, container, mouse_area, row },
+    widget::{ Space, column, mouse_area, row },
 };
 
-use crate::{ InputEvent, Message };
+use crate::{ InputEvent, Message, widgets::primitives::custom_container::extruded_container };
 
 pub fn panel<'a>(
     child: Element<'a, Message, iced::theme::Theme, iced::Renderer>,
@@ -25,22 +22,9 @@ pub fn panel<'a>(
             Space::new().height(vertical_padding),
 
             mouse_area(
-                container(child)
+                extruded_container(child)
                     .width(Length::Fixed(width))
                     .height(height)
-                    .style(|theme| {
-                        container::Style {
-                            background: Some(theme.extended_palette().background.weak.color.into()),
-                            text_color: Some(theme.extended_palette().background.weak.text),
-                            border: border::rounded(4.0),
-                            shadow: Shadow {
-                                color: theme.extended_palette().background.strongest.color,
-                                offset: Vector::new(2.0, 2.0),
-                                blur_radius: 2.0,
-                            },
-                            ..Default::default()
-                        }
-                    })
                     .padding(padding)
                     .clip(true)
             )

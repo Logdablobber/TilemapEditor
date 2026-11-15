@@ -7,11 +7,11 @@ use std::sync::{ Arc, LazyLock };
 use std::fmt::Debug;
 
 use iced::advanced::Widget;
+use iced::theme::Custom;
 use iced::window::Settings;
-use iced::{ Background, Element, Renderer, Size, Subscription, Task, Theme, Vector, keyboard };
-use iced::widget::{ Id, Stack, container, float, pane_grid, themer };
+use iced::{ Element, Length, Renderer, Size, Subscription, Task, Theme, keyboard };
+use iced::widget::{ Id, Space, Stack, column, pane_grid, row, themer };
 use iced_anim::{ Animated, Easing };
-use iced_anim::animation::animation;
 use pathdiff::diff_paths;
 
 use include_assets::{ NamedArchive, include_dir };
@@ -34,6 +34,7 @@ use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
 use crate::utils::{ globals, id };
 use crate::widgets::dialog_panel::{ self, Dialog };
+use crate::widgets::primitives::custom_container::{ extruded_container, white_inset_container };
 use crate::widgets::primitives::nav_area::nav_area;
 use crate::widgets::sidebar::SidebarPane;
 use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
@@ -53,10 +54,10 @@ mod object_selection;
 mod updating;
 mod brush;
 
-static ARCHIVE: LazyLock<Arc<NamedArchive>> = LazyLock::new(||
-    Arc::new(NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 10)))
+static ARCHIVE: LazyLock<NamedArchive> = LazyLock::new(||
+    NamedArchive::load(include_dir!("./src/Assets/", compression = "zstd", level = 10))
 );
-static ASSETS: LazyLock<Arc<Assets>> = LazyLock::new(|| Arc::new(Assets::init()));
+static ASSETS: LazyLock<Assets> = LazyLock::new(|| Assets::init());
 
 fn main() -> iced::Result {
     let settings = Settings {
@@ -67,10 +68,15 @@ fn main() -> iced::Result {
 
     log!("Booting");
 
+    let font = ARCHIVE.get("W95F.otf").unwrap();
+
     iced::application(Editor::default, Editor::update, Editor::view)
         .subscription(key_subscription)
+        .font(font)
+        .default_font(globals::FONT)
         .title("Entropy Editor")
         .window(settings)
+        .antialiasing(false)
         .run()
 }
 
@@ -82,7 +88,7 @@ struct Editor {
     sidebar_padding: f32,
     sidebar_open: bool,
     sidebar_offset: Animated<f32>,
-	sidebar_state: pane_grid::State<SidebarPane>,
+    sidebar_state: pane_grid::State<SidebarPane>,
 
     toolbar_width: f32,
 
@@ -90,7 +96,7 @@ struct Editor {
     tileset_selection: TilesetSelection,
     map_selection: MapSelectionState,
 
-	obj_selection: ObjectSelection,
+    obj_selection: ObjectSelection,
 
     state_manager: StateManager,
     current_dialog: Option<Box<dyn Dialog>>,
@@ -110,19 +116,19 @@ impl Default for Editor {
     fn default() -> Self {
         Self {
             world: Default::default(),
-            theme: Theme::CatppuccinFrappe,
+            theme: Theme::Custom(Arc::new(Custom::new("win95".into(), globals::PALETTE))),
 
             sidebar_width: 300.0,
             sidebar_padding: 10.0,
             sidebar_open: true,
             sidebar_offset: Animated::transition(0.0, Easing::EASE_IN_OUT),
-			sidebar_state: {
-				let (mut state, first_pane) = pane_grid::State::new(SidebarPane::Layers);
+            sidebar_state: {
+                let (mut state, first_pane) = pane_grid::State::new(SidebarPane::Layers);
 
-				state.split(pane_grid::Axis::Horizontal, first_pane, SidebarPane::Secondary);
+                state.split(pane_grid::Axis::Horizontal, first_pane, SidebarPane::Secondary);
 
-				state
-			},
+                state
+            },
 
             toolbar_width: 40.0,
 
@@ -131,7 +137,7 @@ impl Default for Editor {
             tileset_selection: Default::default(),
             map_selection: Default::default(),
 
-			obj_selection: Default::default(),
+            obj_selection: Default::default(),
 
             current_dialog: Default::default(),
             state_manager: StateManager::new(100),
@@ -162,8 +168,8 @@ pub enum Message {
     State(StateEvent),
     Dialog(DialogsEvent),
     Animation(AnimationEvent),
-	Pane(PaneEvent),
-	Object(ObjectEvent),
+    Pane(PaneEvent),
+    Object(ObjectEvent),
     None,
 }
 
@@ -200,13 +206,13 @@ impl Editor {
                 return self.update_animation(event);
             }
 
-			Message::Pane(event) => {
-				return self.update_pane(event);
-			}
+            Message::Pane(event) => {
+                return self.update_pane(event);
+            }
 
-			Message::Object(event) => {
-				return self.update_objects(event);
-			}
+            Message::Object(event) => {
+                return self.update_objects(event);
+            }
             _ => {}
         }
 
@@ -220,46 +226,53 @@ impl Editor {
                 self.world.clone(),
                 self.tile_selection.clone(),
                 self.map_selection.clone(),
-				self.obj_selection.clone(),
+                self.obj_selection.clone(),
                 self.editing_world
             )
         );
 
         let content_offset = self.sidebar_width + self.sidebar_padding * 2.0;
 
-        let mut content = vec![
-            container(
-                nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
-                    .id(Id::new("tilemap"))
-                    .zoom_threshold(globals::ZOOM_THRESHOLD)
-                    .on_threshold(|direction| Message::World(WorldEvent::OverThreshold(direction)))
-                    .additional_offset(
-                        Vector::new(content_offset + *self.sidebar_offset.value(), 0.0)
-                    )
-            ).into(),
+        let mut content: Vec<Element<'_, Message, Theme, Renderer>> = vec![
+            extruded_container(
+                column![
+                    Space::new().height(globals::PIXEL_SIZE * 20.0),
+                    row([
+                        sidebar::view(
+                            self.editing_world,
+                            self.world.clone(),
+                            &self.map_selection,
+                            &self.tileset_selection,
+                            &self.obj_selection,
+                            &self.sidebar_state,
+                            self.sidebar_width,
+                            self.sidebar_padding
+                        ),
 
-            float(
-                sidebar::view(
-                    self.editing_world,
-                    self.world.clone(),
-                    &self.map_selection,
-                    &self.tileset_selection,
-					&self.obj_selection,
-					&self.sidebar_state,
-                    self.sidebar_width,
-                    self.sidebar_padding
-                )
+                        white_inset_container(
+                            nav_area(tilemap_canvas as Box<dyn Widget<Message, Theme, Renderer>>)
+                                .id(Id::new("tilemap"))
+                                .zoom_threshold(globals::ZOOM_THRESHOLD)
+                                .on_threshold(|direction|
+                                    Message::World(WorldEvent::OverThreshold(direction))
+                                )
+                        )
+                            .width(Length::Fill)
+                            .height(Length::Fill)
+                            .clip(true)
+                            .into(),
+                    ])
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                ]
+                    .width(Length::Fill)
+                    .height(Length::Fill)
             )
-                .translate(|_, _| Vector::new(*self.sidebar_offset.value(), 0.0))
-                .into(),
-
-            toolbar::view(
-                &self.tile_selection,
-                content_offset + *self.sidebar_offset.value(),
-                self.sidebar_padding,
-                &self.brush_icon_rotation,
-                self.toolbar_width
-            )
+                .padding(globals::PIXEL_SIZE * 2.0)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .clip(true)
+                .into()
         ];
 
         if let Some(current_dialog) = &self.current_dialog {
@@ -283,12 +296,9 @@ impl Editor {
 
         themer(
             Some(self.theme.clone()),
-            animation(&self.sidebar_offset, Stack::from_vec(content)).on_update(|value|
-                Message::Animation(AnimationEvent::SidebarOffset(value))
-            )
-        )
-            .background(get_background)
-            .into()
+
+            Stack::from_vec(content).width(Length::Fill).height(Length::Fill)
+        ).into()
     }
 
     fn toggle_sidebar(&mut self) {
@@ -385,14 +395,10 @@ fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
             globals::DEFAULT_TILE_HEIGHT as u32,
             0,
             vec![]
-		);
+        );
 
         return Some(data);
     }
 
     return None;
-}
-
-fn get_background(theme: &Theme) -> Background {
-    return Background::Color(theme.palette().background);
 }

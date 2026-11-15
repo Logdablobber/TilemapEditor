@@ -1,6 +1,6 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::widget::{ column, container };
+use iced::widget::{ column, container, text };
 
 use crate::{ tilemap::tilemap_world::TilemapWorld, widgets::dialog_panel::Dialog };
 
@@ -15,6 +15,6 @@ impl Dialog for SettingsDialog {
     }
 
     fn view<'a>(&'a self) -> iced::Element<'a, crate::Message, iced::Theme, iced::Renderer> {
-        container(column!["Insert Settings Stuff Here"]).width(600.0).height(400.0).into()
+        container(column![text("Insert Settings Stuff Here")]).width(600.0).height(400.0).into()
     }
 }

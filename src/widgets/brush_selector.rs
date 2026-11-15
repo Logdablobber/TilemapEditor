@@ -11,7 +11,7 @@ use crate::{
     Message,
     brush::tile_brush::{ BrushIcon, TileBrush },
     updating::tilemap::TilemapEvent,
-    widgets::primitives::{ button::button, panel::panel },
+    widgets::primitives::{ default_button::default_button, panel::panel },
 };
 
 pub fn view<'a>(
@@ -39,10 +39,8 @@ pub fn view<'a>(
 
         let selected = selected_brush == i;
 
-        let button = button(
-            container(button_content).align_x(Horizontal::Center).align_y(Vertical::Center),
-            |theme| theme.extended_palette().primary.base.color,
-            selected
+        let button = default_button(
+            container(button_content).align_x(Horizontal::Center).align_y(Vertical::Center)
         )
             .padding(Padding::new(2.0))
             .on_press(Message::Tilemap(TilemapEvent::SetBrushIndex(i)))

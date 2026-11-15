@@ -10,11 +10,7 @@ use iced::{
 use iced_anim::{ Animated, animation::animation };
 
 use crate::{
-    ASSETS,
-    Message,
-    tile_selection::TileSelection,
-    updating::{ animation::AnimationEvent, tilemap::TilemapEvent, world::WorldEvent },
-    widgets::primitives::{ button::button, panel::panel },
+    ASSETS, Message, tile_selection::TileSelection, updating::{ animation::AnimationEvent, tilemap::TilemapEvent, world::WorldEvent }, widgets::primitives::{ default_button::{DefaultButton, default_button}, panel::panel },
 };
 
 pub fn view<'a>(
@@ -26,10 +22,11 @@ pub fn view<'a>(
 ) -> Element<'a, Message> {
     let random_enabled = tile_selection.random_enabled;
     let selection_enabled = tile_selection.selection_enabled;
+	// TODO: add overrides for these buttons when they are selected
 
     panel(
-        column![
-            button(
+        column([
+            default_button(
                 animation(
                     brush_rotation,
                     container(
@@ -41,44 +38,39 @@ pub fn view<'a>(
                         .align_y(Vertical::Center)
                 ).on_update(|value|
                     Message::Animation(AnimationEvent::BrushSelectorRotation(value))
-                ),
-                |theme| theme.extended_palette().primary.base.color,
-                false
+                )
             )
                 .padding(Padding::new(2.0))
                 .on_press(Message::Tilemap(TilemapEvent::ToggleBrushSelector))
                 .width(Length::Fill)
-                .height(Length::Fixed(30.0)),
+                .height(Length::Fixed(30.0)).into(),
 
-            Space::new().height(spacing),
+            Space::new().height(spacing).into(),
 
-            button(
+            default_button(
                 container(svg(ASSETS.svgs["square-dashed"].clone()).width(Length::Fixed(40.0)))
                     .align_x(Horizontal::Center)
-                    .align_y(Vertical::Center),
-                |theme| theme.extended_palette().primary.base.color,
-                selection_enabled
+                    .align_y(Vertical::Center)
 
             )
                 .padding(Padding::new(2.0))
                 .on_press(Message::World(WorldEvent::ToggleSelectionMode))
                 .width(Length::Fill)
-                .height(Length::Fixed(30.0)),
+                .height(Length::Fixed(30.0)).into(),
 
-            Space::new().height(spacing),
+            Space::new().height(spacing).into(),
 
-            button(
+            default_button(
                 container(svg(ASSETS.svgs["dice"].clone()).width(Length::Fixed(30.0)))
                     .align_x(Horizontal::Center)
-                    .align_y(Vertical::Center),
-                |theme| theme.extended_palette().primary.base.color,
-                random_enabled
+                    .align_y(Vertical::Center)
             )
                 .padding(Padding::new(2.0))
                 .on_press(Message::World(WorldEvent::ToggleRandom))
                 .width(Length::Fill)
                 .height(Length::Fixed(30.0))
-        ].into(),
+				.into()
+        ]).into(),
         Padding::new(5.0),
         width,
         20.0,

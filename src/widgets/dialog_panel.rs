@@ -1,21 +1,10 @@
 use std::any;
 
 use iced::{
-    Background,
-    Border,
-    Color,
-    Element,
-    Length,
-    Rectangle,
-    Renderer,
-    Task,
-    Theme,
-    Vector,
-    alignment::Horizontal,
-    widget::{ Space, button, column, container, float, mouse_area, row, svg },
+    Background, Border, Color, Element, Length, Rectangle, Renderer, Task, Theme, Vector, alignment::Horizontal, widget::{ Space, button, column, container, float, mouse_area, row, svg, text },
 };
 
-use crate::{ ASSETS, Message, updating::dialog::DialogsEvent };
+use crate::{ ASSETS, Message, updating::dialog::DialogsEvent, utils::globals, widgets::primitives::custom_container::extruded_container };
 
 pub trait Dialog {
     fn title(&self) -> &'static str;
@@ -43,11 +32,11 @@ pub fn view<'a>(
     mouse_area(
         container(
             float(
-                container(
+                extruded_container(
                     column![
                         row![
                             Space::new().width(CLOSE_BUTTON_SIZE),
-                            container(title).align_x(Horizontal::Center).width(Length::Fill),
+                            container(text(title).font(globals::FONT)).align_x(Horizontal::Center).width(Length::Fill),
                             button(svg(ASSETS.svgs["cross-small"].clone()).width(CLOSE_BUTTON_SIZE))
                                 .style(|_, _| {
                                     button::Style {
@@ -61,10 +50,9 @@ pub fn view<'a>(
                         dialog.view()
                     ]
                 )
-                    .style(|theme: &Theme| { container::rounded_box(theme) })
                     .width(Length::Shrink)
                     .height(Length::Shrink)
-                    .padding(5.0)
+                    .padding(globals::PIXEL_SIZE * 5.0)
             ).translate(center)
         )
             .width(Length::Fill)
