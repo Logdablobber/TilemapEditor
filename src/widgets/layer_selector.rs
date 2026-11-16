@@ -21,28 +21,24 @@ pub fn view<'a>(
 ) -> Element<'a, Message, Theme, Renderer> {
     let world = world.borrow();
 
-    if map_selection.selected_map.is_none() {
-        return Space::new().into();
-    }
+	let mut map = None;
 
-    let map = world.get_map(map_selection.selected_map.unwrap());
+	if let Some(selected_map) = map_selection.selected_map {
+		map = world.get_map(selected_map);
+	}
 
-    if map.is_none() {
-        return Space::new().into();
-    }
+    let layers = world.layer_definitions.borrow();
 
-    let map = map.unwrap();
-
-    let mut items = Vec::with_capacity(map.layers.len());
+    let mut items = Vec::with_capacity(layers.count());
 
     let selected_layer = map_selection.selected_layer.unwrap_or_default();
 
-    for i in 0..map.layers.len() {
-        let layer = &map.layers[i];
+    for i in 0..layers.count() {
+        let layer = &layers.get_layer(i);
 
         let layer_id = layer.id;
-        let enabled = layer.enabled;
-        let name = layer.get_name();
+        let enabled = map.is_some_and(|map| map.get_layer(layer.id).unwrap().enabled);
+        let name = layer.name.clone();
 
         let selected = layer_id == selected_layer;
 
@@ -52,7 +48,7 @@ pub fn view<'a>(
                 // checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
                 //     Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
                 // ),
-                text(name.unwrap_or_default())
+                text(name)
             ]
         )
             .style(move |theme: &Theme| {
