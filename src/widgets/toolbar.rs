@@ -2,79 +2,106 @@ use iced::{
     Element,
     Length,
     Padding,
-    Radians,
-    Rotation,
     alignment::{ Horizontal, Vertical },
-    widget::{ Space, column, container, svg },
+    widget::{ Space, container, row, svg, image },
 };
-use iced_anim::{ Animated, animation::animation };
 
 use crate::{
-    ASSETS, Message, tile_selection::TileSelection, updating::{ animation::AnimationEvent, tilemap::TilemapEvent, world::WorldEvent }, widgets::primitives::{ default_button::{DefaultButton, default_button}, panel::panel },
+    ASSETS,
+    Message,
+    brush::tile_brush::{ BrushIcon, TileBrush },
+    tile_selection::TileSelection,
+    updating::{ tilemap::TilemapEvent, world::WorldEvent },
+    utils::globals,
+    widgets::primitives::default_button::default_button,
 };
 
-pub fn view<'a>(
+pub fn view<'a, Theme, Renderer>(
     tile_selection: &TileSelection,
-    horizontal_offset: f32,
     spacing: f32,
-    brush_rotation: &'a Animated<f32>,
-    width: f32
-) -> Element<'a, Message> {
+    icon_size: f32,
+    brushes: &Vec<Box<dyn TileBrush>>,
+    selected_brush: usize
+)
+    -> Element<'a, Message, Theme, Renderer>
+    where
+        Theme: iced::theme::Base + container::Catalog + svg::Catalog + 'a,
+        Renderer: iced::advanced::Renderer +
+            iced::advanced::graphics::geometry::Renderer +
+            iced::advanced::svg::Renderer +
+            iced::advanced::image::Renderer + 'a,
+        <Renderer as iced::advanced::image::Renderer>::Handle: From<iced::advanced::image::Handle> + 'a
+{
     let random_enabled = tile_selection.random_enabled;
     let selection_enabled = tile_selection.selection_enabled;
-	// TODO: add overrides for these buttons when they are selected
 
-    panel(
-        column([
-            default_button(
-                animation(
-                    brush_rotation,
-                    container(
-                        svg(ASSETS.svgs["angle-right"].clone())
-                            .width(Length::Fixed(40.0))
-                            .rotation(Rotation::Floating(Radians(*brush_rotation.value())))
-                    )
-                        .align_x(Horizontal::Center)
-                        .align_y(Vertical::Center)
-                ).on_update(|value|
-                    Message::Animation(AnimationEvent::BrushSelectorRotation(value))
-                )
+    let mut tools = Vec::with_capacity(brushes.len() * 2 - 1);
+
+    for i in 0..brushes.len() {
+        if i != 0 {
+            tools.push(Space::new().width(spacing).into());
+        }
+
+        let icon = brushes[i].get_icon();
+
+        let button_content: Element<'a, Message, Theme, Renderer> = match icon {
+            BrushIcon::Image(handle) =>
+                image(handle)
+                    .width(Length::Fixed((icon_size * 3.0) / 4.0))
+                    .height(Length::Fixed((icon_size * 3.0) / 4.0))
+                    .into(),
+            BrushIcon::Svg(handle) =>
+                svg(handle)
+                    .width(Length::Fixed((icon_size * 3.0) / 4.0))
+                    .height(Length::Fixed((icon_size * 3.0) / 4.0))
+                    .into(),
+        };
+
+        let selected = selected_brush == i;
+
+        let button = default_button(
+            container(button_content).align_x(Horizontal::Center).align_y(Vertical::Center)
+        )
+            .padding(Padding::new(globals::PIXEL_SIZE))
+            .on_press(Message::Tilemap(TilemapEvent::SetBrushIndex(i)))
+            .override_pressed(selected)
+            .height(Length::Fixed(icon_size))
+            .width(Length::Fixed(icon_size));
+
+        tools.push(button.into());
+    }
+
+    row([
+        row::Row::from_vec(tools).into(),
+
+        Space::new().width(spacing).into(),
+
+        default_button(
+            container(svg(ASSETS.svgs["square-dashed"].clone()).width(Length::Fixed(icon_size)))
+                .align_x(Horizontal::Center)
+                .align_y(Vertical::Center)
+        )
+            .padding(Padding::new(globals::PIXEL_SIZE))
+            .on_press(Message::World(WorldEvent::ToggleSelectionMode))
+            .override_pressed(selection_enabled)
+            .width(Length::Fixed(icon_size))
+            .height(Length::Fixed(icon_size))
+            .into(),
+
+        Space::new().width(spacing).into(),
+
+        default_button(
+            container(
+                svg(ASSETS.svgs["dice"].clone()).width(Length::Fixed((icon_size * 3.0) / 4.0))
             )
-                .padding(Padding::new(2.0))
-                .on_press(Message::Tilemap(TilemapEvent::ToggleBrushSelector))
-                .width(Length::Fill)
-                .height(Length::Fixed(30.0)).into(),
-
-            Space::new().height(spacing).into(),
-
-            default_button(
-                container(svg(ASSETS.svgs["square-dashed"].clone()).width(Length::Fixed(40.0)))
-                    .align_x(Horizontal::Center)
-                    .align_y(Vertical::Center)
-
-            )
-                .padding(Padding::new(2.0))
-                .on_press(Message::World(WorldEvent::ToggleSelectionMode))
-                .width(Length::Fill)
-                .height(Length::Fixed(30.0)).into(),
-
-            Space::new().height(spacing).into(),
-
-            default_button(
-                container(svg(ASSETS.svgs["dice"].clone()).width(Length::Fixed(30.0)))
-                    .align_x(Horizontal::Center)
-                    .align_y(Vertical::Center)
-            )
-                .padding(Padding::new(2.0))
-                .on_press(Message::World(WorldEvent::ToggleRandom))
-                .width(Length::Fill)
-                .height(Length::Fixed(30.0))
-				.into()
-        ]).into(),
-        Padding::new(5.0),
-        width,
-        20.0,
-        horizontal_offset,
-        Length::Shrink
-    )
+                .align_x(Horizontal::Center)
+                .align_y(Vertical::Center)
+        )
+            .padding(Padding::new(globals::PIXEL_SIZE))
+            .on_press(Message::World(WorldEvent::ToggleRandom))
+            .override_pressed(random_enabled)
+            .width(Length::Fixed(icon_size))
+            .height(Length::Fixed(icon_size))
+            .into(),
+    ]).into()
 }

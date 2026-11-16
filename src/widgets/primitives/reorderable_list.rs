@@ -7,7 +7,6 @@ use iced::{
     Rectangle,
     Renderer,
     Size,
-    Theme,
     Vector,
     advanced::{
         Layout,
@@ -22,7 +21,7 @@ use iced::{
     widget::Id,
 };
 
-use crate::{ Message, utils::{extensions::vector::as_point, globals, math::clamp_f32} };
+use crate::{ Message, theme::Theme, utils::{extensions::vector::as_point, globals, math::clamp_f32} };
 
 pub struct ReorderableList<'a, T> where T: Display + 'static {
     id: Id,
@@ -153,10 +152,11 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
 
                     let mut frame = renderer.new_frame(item_bounds);
 
+					// TODO: Re-theme this
                     let background = if self.selected_index == i {
-                        theme.extended_palette().background.stronger.color
+                        theme.background
                     } else {
-                        theme.extended_palette().background.base.color
+                        theme.dark_background
                     };
 
                     if state.grabbed_index.is_some_and(|value| value == i) {
@@ -368,7 +368,7 @@ impl<T> Overlay<Message, Theme, Renderer>
                         Rectangle::new(Point::ORIGIN, bounds.size())
                     );
 
-                    frame.fill_rectangle(Point::ORIGIN, bounds.size(), theme.palette().background);
+                    frame.fill_rectangle(Point::ORIGIN, bounds.size(), theme.background);
 
                     renderer.draw_geometry(frame.into_geometry());
 

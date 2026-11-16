@@ -5,18 +5,18 @@ use iced::{
     Padding,
     Renderer,
     Task,
-    Theme,
     alignment::Horizontal,
-    widget::{ column, container, pick_list, row, scrollable, text },
+    widget::{ column, container, row, text },
 };
 
 use crate::{
     Message,
+    theme::Theme,
     tile_selection::TileSelectionPoint,
     tilesets::tileset::TilesetData,
     updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent },
     utils::clipboard_funcs::MiniTilesetData,
-    widgets::{ dialog_panel::Dialog, primitives::{ default_button::default_button } },
+    widgets::{ dialog_panel::Dialog, primitives::default_button::default_button },
 };
 
 #[derive(Debug, Clone)]
@@ -48,16 +48,18 @@ impl Dialog for TilesetBindingDialog {
                         text(format!("{} ({} tiles)", tileset.name, tileset.tile_count))
                     ).align_left(Length::FillPortion(1)),
                     container(
-                        pick_list(
-                            self.existing_tilesets.clone(),
-                            self.bound_tilesets[i].clone(),
-                            move |item|
-                                Message::Dialog(
-                                    DialogsEvent::UpdateDialog(
-                                        Arc::new(TilesetBindingDialogEvent::BindTileset(i, item))
-                                    )
-                                )
-                        )
+                        // TODO: Implement pick list
+                        text("To Implement")
+                        // pick_list(
+                        //     self.existing_tilesets.clone(),
+                        //     self.bound_tilesets[i].clone(),
+                        //     move |item|
+                        //         Message::Dialog(
+                        //             DialogsEvent::UpdateDialog(
+                        //                 Arc::new(TilesetBindingDialogEvent::BindTileset(i, item))
+                        //             )
+                        //         )
+                        // )
                     ).align_right(Length::FillPortion(1))
                 ].into()
             );
@@ -76,9 +78,7 @@ impl Dialog for TilesetBindingDialog {
         container(
             column([
                 text("Manual Binding Required").into(),
-                scrollable(column(items))
-                    .direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new()))
-                    .into(),
+                column(items).into(), // TODO: add scrollbar
                 default_button("Confirm").on_press_maybe(confirm_message).into(),
             ])
                 .align_x(Horizontal::Center)

@@ -1,19 +1,24 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::{ Element, Length, Renderer, Theme, widget::{ Space, checkbox, container, row, text } };
+use iced::{ Element, Length, Renderer, widget::{ Space, column, container, row, text } };
 
 use crate::{
     Message,
     TilemapEvent,
+    theme::Theme,
     tilemap::tilemap_world::TilemapWorld,
-    widgets::{ primitives::list_select, tilemap_canvas::MapSelectionState },
+    utils::globals,
+    widgets::{
+        primitives::{ custom_container::{ inset_container, inset_content_container }, list_select },
+        tilemap_canvas::MapSelectionState,
+    },
 };
 
 pub fn view<'a>(
     world: Rc<RefCell<TilemapWorld>>,
     map_selection: &MapSelectionState,
     item_height: f32
-) -> Element<'a, Message> {
+) -> Element<'a, Message, Theme, Renderer> {
     let world = world.borrow();
 
     if map_selection.selected_map.is_none() {
@@ -41,19 +46,20 @@ pub fn view<'a>(
 
         let selected = layer_id == selected_layer;
 
-        let item: Element<'a, Message> = container(
+        let item = container(
             row![
-                checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
-                    Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
-                ),
+                // TODO: Implement checkbox
+                // checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
+                //     Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
+                // ),
                 text(name.unwrap_or_default())
             ]
         )
             .style(move |theme: &Theme| {
                 let background: iced::Color = if selected {
-                    theme.extended_palette().background.weaker.color
+                    theme.background
                 } else {
-                    theme.extended_palette().background.base.color
+                    theme.dark_background
                 };
 
                 container::background(background)
@@ -65,5 +71,21 @@ pub fn view<'a>(
         items.push(item);
     }
 
-    list_select::view(items, |index| Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index)))
+    inset_container(
+        column([
+            text("Layers").into(),
+            inset_content_container(
+                // TODO: Implement scrollbar
+                list_select::view(items, |index|
+                    Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
+                )
+            )
+                .height(item_height * 8.0)
+                .clip(true)
+                .into(),
+        ])
+    )
+        .padding(globals::PIXEL_SIZE * 5.0)
+        .height(Length::Shrink)
+        .into()
 }

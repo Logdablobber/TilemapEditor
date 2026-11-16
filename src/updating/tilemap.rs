@@ -3,8 +3,16 @@ use std::{ cell::RefCell, cmp::max, f32::consts::PI, rc::Rc };
 use iced::{ Task, advanced::widget::operate, widget::Id };
 
 use crate::{
-    Editor, Message, brush::tile_brush::TileBrush, log, log_err, utils::id::ID, widgets::{
-        operations::tilemap_operations, property_editor::property::{ HasProperties, PropertyData }, tilemap_canvas::TilemapCanvas,
+    Editor,
+    Message,
+    brush::tile_brush::TileBrush,
+    log,
+    log_err,
+    utils::id::ID,
+    widgets::{
+        operations::tilemap_operations,
+        property_editor::property::{ HasProperties, PropertyData },
+        tilemap_canvas::TilemapCanvas,
     },
 };
 
@@ -16,7 +24,7 @@ pub enum TilemapEvent {
     ClearTiles(usize, usize, usize, usize),
 
     SetActiveLayer(ID),
-	SetActiveLayerIndex(usize),
+    SetActiveLayerIndex(usize),
     SetLayerEnabled(ID, bool),
 
     ResetDragSelection,
@@ -26,10 +34,9 @@ pub enum TilemapEvent {
 
     SetBrushIndex(usize),
     SetBrush(Rc<RefCell<Box<dyn TileBrush>>>),
-    ToggleBrushSelector,
 
     UpdateProperty(ID, PropertyData),
-	ToggleGroupOpen(ID, String)
+    ToggleGroupOpen(ID, String),
 }
 
 unsafe impl Send for TilemapEvent {}
@@ -95,47 +102,45 @@ impl Editor {
 
                 let world = self.world.borrow();
 
-				let map = world.get_map(self.map_selection.selected_map.unwrap());
+                let map = world.get_map(self.map_selection.selected_map.unwrap());
 
-				if map.is_none() {
-					return Task::none();
-				}
-
-				if map.unwrap().contains(id) {
-					self.map_selection.selected_layer = Some(id);
-					
-					drop(world);
-
-					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
-				}
-            }
-			TilemapEvent::SetActiveLayerIndex(index) => {
-				if self.map_selection.selected_map.is_none() {
+                if map.is_none() {
                     return Task::none();
                 }
 
-				let world = self.world.borrow();
+                if map.unwrap().contains(id) {
+                    self.map_selection.selected_layer = Some(id);
 
-				let map = world.get_map(self.map_selection.selected_map.unwrap());
+                    drop(world);
 
-				if map.is_none() {
-					return Task::none();
-				}
+                    return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+                }
+            }
+            TilemapEvent::SetActiveLayerIndex(index) => {
+                if self.map_selection.selected_map.is_none() {
+                    return Task::none();
+                }
 
-				let layer_maybe = map.unwrap().get_layer_by_index(index);
+                let world = self.world.borrow();
 
-				if let Some(layer) = layer_maybe {
-					self.map_selection.selected_layer = Some(layer.id);
+                let map = world.get_map(self.map_selection.selected_map.unwrap());
 
-					drop(world);
+                if map.is_none() {
+                    return Task::none();
+                }
 
-					return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
-				}
-			}	
+                let layer_maybe = map.unwrap().get_layer_by_index(index);
+
+                if let Some(layer) = layer_maybe {
+                    self.map_selection.selected_layer = Some(layer.id);
+
+                    drop(world);
+
+                    return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+                }
+            }
             TilemapEvent::SetLayerEnabled(id, enabled) => {
-                if
-                    self.map_selection.selected_map.is_none()
-                {
+                if self.map_selection.selected_map.is_none() {
                     return Task::none();
                 }
 
@@ -235,15 +240,6 @@ impl Editor {
                     |_| Message::None
                 );
             }
-            TilemapEvent::ToggleBrushSelector => {
-                self.brush_selector_open = !self.brush_selector_open;
-
-                if self.brush_selector_open {
-                    self.brush_icon_rotation.set_target(PI);
-                } else {
-                    self.brush_icon_rotation.set_target(0.0);
-                }
-            }
 
             TilemapEvent::UpdateProperty(id, property) => {
                 let mut world = self.world.borrow_mut();
@@ -254,7 +250,7 @@ impl Editor {
                     log_err!("Tried to update map '{id}' but it doesn't exist");
                 }
             }
-			TilemapEvent::ToggleGroupOpen(id, group) => {
+            TilemapEvent::ToggleGroupOpen(id, group) => {
                 let mut world = self.world.borrow_mut();
 
                 if let Some(map) = world.get_map_mut(id) {

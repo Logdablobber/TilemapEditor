@@ -1,13 +1,7 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
 use iced::{
-    Length,
-    Renderer,
-    Task,
-    Theme,
-    advanced::widget::operate,
-    alignment::Horizontal,
-    widget::{ Id, Space, column, container, row, scrollable, svg },
+    Length, Renderer, Task, advanced::widget::operate, alignment::Horizontal, widget::{ Id, Space, column, container, row, svg },
 };
 
 use crate::{
@@ -15,6 +9,7 @@ use crate::{
     Message,
     load_tileset,
     log,
+    theme::Theme,
     tilemap::tilemap_world::TilemapWorld,
     tilesets::tileset::TilesetData,
     updating::{
@@ -26,7 +21,7 @@ use crate::{
         dialog_panel::Dialog,
         operations::list_operations,
         primitives::{
-            custom_container::white_inset_container,
+            custom_container::inset_content_container,
             default_button::default_button,
             reorderable_list::ReorderableList,
         },
@@ -51,20 +46,17 @@ impl Dialog for TilesetDialog {
         container(
             column![
                 row([
-                    white_inset_container(
-                        scrollable(
-                            ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
-                                .selected_index(self.selected_index)
-                                .on_selected(|index|
-                                    Message::Dialog(
-                                        DialogsEvent::UpdateDialog(
-                                            Arc::new(TilesetDialogEvent::SelectItem(index))
-                                        )
+                    inset_content_container(
+                        // TODO: Add scrollbar
+                        ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
+                            .selected_index(self.selected_index)
+                            .on_selected(|index|
+                                Message::Dialog(
+                                    DialogsEvent::UpdateDialog(
+                                        Arc::new(TilesetDialogEvent::SelectItem(index))
                                     )
                                 )
-                        ).direction(
-                            scrollable::Direction::Vertical(scrollable::Scrollbar::default())
-                        )
+                            )
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)

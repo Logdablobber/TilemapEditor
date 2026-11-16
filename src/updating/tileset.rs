@@ -12,8 +12,6 @@ use crate::{
 
 #[derive(Debug, Clone)]
 pub enum TilesetEvent {
-    ToggleSidebar,
-
     ClearTilesetSelection(bool),
     SetTilesetSelection(Point<usize>, bool),
     ToggleTilesetSelection(Point<usize>),
@@ -34,9 +32,6 @@ pub enum TilesetEvent {
 impl Editor {
     pub fn update_tileset(&mut self, event: TilesetEvent) -> Task<Message> {
         match event {
-            TilesetEvent::ToggleSidebar => {
-                self.toggle_sidebar();
-            }
             TilesetEvent::ClearTilesetSelection(suppress_update) => {
                 for row in &mut self.tileset_selection.selected_tiles {
                     for i in 0..row.len() {

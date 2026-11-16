@@ -5,9 +5,7 @@ use iced::{
     Length,
     Padding,
     Rectangle,
-    Renderer,
     Size,
-    Theme,
     Vector,
     advanced::{
         Clipboard,
@@ -25,20 +23,21 @@ use iced::{
     window,
 };
 
-use crate::{ utils::globals, widgets::primitives::custom_container::{ self, CustomBorder } };
+use crate::{ utils::globals, widgets::primitives::custom_container::{ self, DynamicBorder, LayeredBorder } };
 
 pub struct DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base {
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
+        Theme: iced::theme::Base + 'a {
     content: Element<'a, Message, Theme, Renderer>,
     on_press: Option<OnPress<'a, Message>>,
     width: Length,
     height: Length,
     padding: Padding,
     clip: bool,
-    background: Option<Color>,
+    text_color: Option<Color>,
+    override_pressed: bool,
     status: Option<button::Status>,
 }
 
@@ -59,8 +58,8 @@ impl<Message: Clone> OnPress<'_, Message> {
 impl<'a, Message, Theme, Renderer> DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
+        Theme: iced::theme::Base + 'a
 {
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         let content = content.into();
@@ -73,7 +72,8 @@ impl<'a, Message, Theme, Renderer> DefaultButton<'a, Message, Theme, Renderer>
             height: size.height.fluid(),
             padding: Padding::new(globals::PIXEL_SIZE * 4.0),
             clip: false,
-            background: None,
+            text_color: None,
+            override_pressed: false,
             status: None,
         }
     }
@@ -133,8 +133,13 @@ impl<'a, Message, Theme, Renderer> DefaultButton<'a, Message, Theme, Renderer>
         self
     }
 
-    pub fn background(mut self, color: Color) -> Self {
-        self.background = Some(color);
+    pub fn text_color(mut self, color: Color) -> Self {
+        self.text_color = Some(color);
+        self
+    }
+
+    pub fn override_pressed(mut self, value: bool) -> Self {
+        self.override_pressed = value;
         self
     }
 }
@@ -311,60 +316,75 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
         let content_layout = layout.children().next().unwrap();
 
         if let Some(clipped_viewport) = bounds.intersection(viewport) {
-            let borders: &[_] = match self.status {
-                Some(button::Status::Active | button::Status::Disabled) =>
-                    &[
-                        CustomBorder {
-                            top_left: Some(globals::WHITE),
-                            bottom_right: Some(globals::BLACK),
-                            width: globals::PIXEL_SIZE,
-                        },
-                        CustomBorder {
-                            top_left: None,
-                            bottom_right: Some(globals::DARK_GRAY),
-                            width: globals::PIXEL_SIZE,
-                        },
-                    ],
-                Some(button::Status::Hovered) =>
-                    &[
-                        CustomBorder {
-                            top_left: Some(globals::BLACK),
-                            bottom_right: Some(globals::BLACK),
-                            width: globals::PIXEL_SIZE,
-                        },
-                        CustomBorder {
-                            top_left: Some(globals::WHITE),
-                            bottom_right: Some(globals::BLACK),
-                            width: globals::PIXEL_SIZE,
-                        },
-                        CustomBorder {
-                            top_left: None,
-                            bottom_right: Some(globals::DARK_GRAY),
-                            width: globals::PIXEL_SIZE,
-                        },
-                    ],
-                Some(button::Status::Pressed) =>
-                    &[
-                        CustomBorder {
-                            top_left: Some(globals::BLACK),
-                            bottom_right: Some(globals::WHITE),
-                            width: globals::PIXEL_SIZE,
-                        },
-                        CustomBorder {
-                            top_left: Some(globals::DARK_GRAY),
-                            bottom_right: Some(globals::GRAY),
-                            width: globals::PIXEL_SIZE,
-                        },
-                    ],
-                None => &[],
+            let borders = if self.override_pressed {
+                vec![
+                    LayeredBorder {
+                        top_left: Some(globals::BLACK),
+                        bottom_right: Some(globals::WHITE),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: Some(globals::DARK_GRAY),
+                        bottom_right: Some(globals::GRAY),
+                        width: globals::PIXEL_SIZE,
+                    },
+                ]
+            } else {
+                match self.status {
+                    Some(button::Status::Active | button::Status::Disabled) =>
+                        vec![
+                            LayeredBorder {
+                                top_left: Some(globals::WHITE),
+                                bottom_right: Some(globals::BLACK),
+                                width: globals::PIXEL_SIZE,
+                            },
+                            LayeredBorder {
+                                top_left: None,
+                                bottom_right: Some(globals::DARK_GRAY),
+                                width: globals::PIXEL_SIZE,
+                            },
+                        ],
+                    Some(button::Status::Hovered) =>
+                        vec![
+                            LayeredBorder {
+                                top_left: Some(globals::BLACK),
+                                bottom_right: Some(globals::BLACK),
+                                width: globals::PIXEL_SIZE,
+                            },
+                            LayeredBorder {
+                                top_left: Some(globals::WHITE),
+                                bottom_right: Some(globals::BLACK),
+                                width: globals::PIXEL_SIZE,
+                            },
+                            LayeredBorder {
+                                top_left: None,
+                                bottom_right: Some(globals::DARK_GRAY),
+                                width: globals::PIXEL_SIZE,
+                            },
+                        ],
+                    Some(button::Status::Pressed) =>
+                        vec![
+                            LayeredBorder {
+                                top_left: Some(globals::BLACK),
+                                bottom_right: Some(globals::WHITE),
+                                width: globals::PIXEL_SIZE,
+                            },
+                            LayeredBorder {
+                                top_left: Some(globals::DARK_GRAY),
+                                bottom_right: Some(globals::GRAY),
+                                width: globals::PIXEL_SIZE,
+                            },
+                        ],
+                    None => vec![],
+                }
             };
 
             let clipped_rect = custom_container::draw_borders(
                 renderer,
                 &clipped_viewport,
                 &bounds,
-                self.background.unwrap_or_else(|| theme.palette().unwrap().background),
-                borders
+                theme.palette().unwrap().background,
+                &DynamicBorder::Layered(borders)
             );
 
             renderer.with_layer(if self.clip { clipped_rect } else { *viewport }, |renderer| {
@@ -373,7 +393,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                     renderer,
                     theme,
                     &(renderer::Style {
-                        text_color: style.text_color,
+                        text_color: self.text_color.unwrap_or(style.text_color),
                     }),
                     content_layout,
                     cursor,
@@ -424,7 +444,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message> Into<Element<'a, Message, Theme, Renderer>>
+impl<'a, Message, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
     for DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,

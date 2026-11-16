@@ -14,7 +14,8 @@ use crate::{
     utils::{ globals, math::clamp_f32, extensions::point::as_vector },
 };
 
-pub struct NavArea {
+pub struct NavArea<'a, Message, Theme = crate::theme::Theme, Renderer = iced::Renderer>
+    where Renderer: iced::advanced::Renderer {
     id: Option<Id>,
     min_offset: Option<Vector>,
     max_offset: Option<Vector>,
@@ -22,11 +23,13 @@ pub struct NavArea {
     logical_offset: Option<Vector>,
     zoom_threshold: Option<f32>,
     on_threshold: Option<Box<dyn Fn(bool) -> Message>>,
-    child: Box<dyn Widget<Message, Theme, iced::Renderer>>,
+    child: Element<'a, Message, Theme, Renderer>,
 }
 
-impl<'a> NavArea {
-    pub fn new(child: Box<dyn Widget<Message, Theme, iced::Renderer>>) -> Self {
+impl<'a, Message, Theme, Renderer> NavArea<'a, Message, Theme, Renderer>
+    where Renderer: iced::advanced::Renderer
+{
+    pub fn new(child: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         Self {
             id: None,
             min_offset: None,
@@ -35,7 +38,7 @@ impl<'a> NavArea {
             logical_offset: None,
             zoom_threshold: None,
             on_threshold: None,
-            child: child,
+            child: child.into(),
         }
     }
 
@@ -82,11 +85,18 @@ impl<'a> NavArea {
     }
 }
 
-pub fn nav_area<'a>(child: Box<dyn Widget<Message, Theme, iced::Renderer>>) -> NavArea {
+pub fn nav_area<'a, Message, Theme, Renderer>(
+    child: impl Into<Element<'a, Message, Theme, Renderer>>
+) -> NavArea<'a, Message, Theme, Renderer>
+    where Renderer: iced::advanced::Renderer
+{
     NavArea::new(child)
 }
 
-impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for NavArea<'a, Message, Theme, Renderer>
+    where Renderer: iced::advanced::Renderer
+{
     fn size(&self) -> iced::Size<iced::Length> {
         return iced::Size::new(iced::Length::Fill, iced::Length::Fill);
     }
@@ -107,10 +117,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
     fn layout(
         &mut self,
         tree: &mut iced::advanced::widget::Tree,
-        renderer: &iced::Renderer,
+        renderer: &Renderer,
         limits: &iced::advanced::layout::Limits
     ) -> iced::advanced::layout::Node {
-        let node = self.child.as_mut().layout(tree, renderer, limits);
+        let node = self.child.as_widget_mut().layout(tree, renderer, limits);
 
         layout::Node::with_children(limits.max(), vec![node])
     }
@@ -118,7 +128,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
     fn draw(
         &self,
         tree: &iced::advanced::widget::Tree,
-        renderer: &mut iced::Renderer,
+        renderer: &mut Renderer,
         theme: &Theme,
         style: &iced::advanced::renderer::Style,
         layout: iced::advanced::Layout<'_>,
@@ -146,15 +156,17 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
 
         renderer.with_layer(*viewport, |renderer| {
             renderer.with_transformation(transformation, |renderer| {
-                self.child.draw(
-                    &tree.children[0],
-                    renderer,
-                    theme,
-                    style,
-                    child_layout,
-                    cursor * inverse,
-                    &(*viewport * inverse)
-                );
+                self.child
+                    .as_widget()
+                    .draw(
+                        &tree.children[0],
+                        renderer,
+                        theme,
+                        style,
+                        child_layout,
+                        cursor * inverse,
+                        &(*viewport * inverse)
+                    );
             });
         });
     }
@@ -165,7 +177,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         event: &iced::Event,
         layout: layout::Layout<'_>,
         cursor: iced::advanced::mouse::Cursor,
-        renderer: &iced::Renderer,
+        renderer: &Renderer,
         clipboard: &mut dyn iced::advanced::Clipboard,
         shell: &mut iced::advanced::Shell<'_, Message>,
         viewport: &iced::Rectangle
@@ -178,7 +190,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         let inverse = transformation.inverse();
 
         let bounds =
-            bounds + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default() + viewport.position().as_vector();
+            bounds +
+            self.add_offset.unwrap_or_default() +
+            self.logical_offset.unwrap_or_default() +
+            viewport.position().as_vector();
 
         match event {
             iced::Event::Mouse(mouse_event) => {
@@ -280,7 +295,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
                                 let event = iced::Event::Mouse(iced::mouse::Event::CursorLeft);
 
                                 self.child
-                                    .as_mut()
+                                    .as_widget_mut()
                                     .update(
                                         &mut tree.children[0],
                                         &event,
@@ -317,7 +332,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
                             let event = iced::Event::Mouse(iced::mouse::Event::CursorEntered);
 
                             self.child
-                                .as_mut()
+                                .as_widget_mut()
                                 .update(
                                     &mut tree.children[0],
                                     &event,
@@ -341,7 +356,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
                         });
 
                         self.child
-                            .as_mut()
+                            .as_widget_mut()
                             .update(
                                 &mut tree.children[0],
                                 &event,
@@ -368,7 +383,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         }
 
         self.child
-            .as_mut()
+            .as_widget_mut()
             .update(
                 &mut tree.children[0],
                 event,
@@ -382,7 +397,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
     }
 
     fn children(&self) -> Vec<iced::advanced::widget::Tree> {
-        vec![iced::advanced::widget::Tree::new(self.child.as_ref())]
+        vec![iced::advanced::widget::Tree::new(self.child.as_widget())]
     }
 
     fn diff(&self, tree: &mut iced::advanced::widget::Tree) {
@@ -395,7 +410,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         layout: layout::Layout<'_>,
         cursor: iced::advanced::mouse::Cursor,
         viewport: &iced::Rectangle,
-        renderer: &iced::Renderer
+        renderer: &Renderer
     ) -> iced::advanced::mouse::Interaction {
         let bounds = layout.bounds();
 
@@ -403,31 +418,39 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for NavArea {
         let transformation = self.get_transformation(bounds.position(), &state);
         let inverse = transformation.inverse();
 
-        self.child.mouse_interaction(
-            &tree.children[0],
-            layout.child(0),
-            cursor * inverse,
-            &(*viewport * inverse),
-            renderer
-        )
+        self.child
+            .as_widget()
+            .mouse_interaction(
+                &tree.children[0],
+                layout.child(0),
+                cursor * inverse,
+                &(*viewport * inverse),
+                renderer
+            )
     }
 
     fn operate(
         &mut self,
         tree: &mut tree::Tree,
         layout: layout::Layout<'_>,
-        renderer: &iced::Renderer,
+        renderer: &Renderer,
         operation: &mut dyn iced::advanced::widget::Operation
     ) {
-		operation.container(None, layout.bounds());
-		
-		operation.traverse(&mut |operation| {
-        	self.child.operate(&mut tree.children[0], layout.child(0), renderer, operation);
-		});
+        operation.container(None, layout.bounds());
+
+        operation.traverse(
+            &mut (|operation| {
+                self.child
+                    .as_widget_mut()
+                    .operate(&mut tree.children[0], layout.child(0), renderer, operation);
+            })
+        );
     }
 }
 
-impl NavArea {
+impl<'a, Message, Theme, Renderer> NavArea<'a, Message, Theme, Renderer>
+    where Renderer: iced::advanced::Renderer
+{
     pub fn get_transformation(&self, offset: Point, state: &NavState) -> Transformation {
         let offset =
             offset + self.add_offset.unwrap_or_default() + self.logical_offset.unwrap_or_default();
@@ -438,8 +461,11 @@ impl NavArea {
     }
 }
 
-impl<'a> From<NavArea> for Element<'a, Message, Theme, iced::Renderer> {
-    fn from(value: NavArea) -> Self {
+impl<'a, Message: 'a, Theme: 'a, Renderer> From<NavArea<'a, Message, Theme, Renderer>>
+    for Element<'a, Message, Theme, Renderer>
+    where Renderer: iced::advanced::Renderer + 'a
+{
+    fn from(value: NavArea<'a, Message, Theme, Renderer>) -> Self {
         Element::new(value)
     }
 }

@@ -4,16 +4,16 @@ use iced::{
     Length,
     Renderer,
     Task,
-    Theme,
     advanced::widget::operate,
     alignment::Horizontal,
-    widget::{ Id, Space, column, container, row, scrollable, svg },
+    widget::{ Id, Space, column, container, row, svg },
 };
 
 use crate::{
     ASSETS,
     Message,
     log,
+    theme::Theme,
     tilemap::{ object_definition::ObjectDefinition, tilemap_world::TilemapWorld },
     updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
     utils::{ globals, id::{ self, ID } },
@@ -21,7 +21,7 @@ use crate::{
         dialog_panel::Dialog,
         operations::list_operations,
         primitives::{
-            custom_container::white_inset_container,
+            custom_container::inset_content_container,
             default_button::default_button,
             reorderable_list::ReorderableList,
         },
@@ -61,20 +61,17 @@ impl Dialog for ObjectDialog {
         container(
             column![
                 row([
-                    white_inset_container(
-                        scrollable(
-                            ReorderableList::new(&self.objects, 30.0, 30.0, Id::new("objects"))
-                                .selected_index(self.selected_index)
-                                .on_selected(|index|
-                                    Message::Dialog(
-                                        DialogsEvent::UpdateDialog(
-                                            Arc::new(ObjectDialogEvent::SelectItem(index))
-                                        )
+                    inset_content_container(
+                        // TODO: Add scrollbar
+                        ReorderableList::new(&self.objects, 30.0, 30.0, Id::new("objects"))
+                            .selected_index(self.selected_index)
+                            .on_selected(|index|
+                                Message::Dialog(
+                                    DialogsEvent::UpdateDialog(
+                                        Arc::new(ObjectDialogEvent::SelectItem(index))
                                     )
                                 )
-                        ).direction(
-                            scrollable::Direction::Vertical(scrollable::Scrollbar::default())
-                        )
+                            )
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)

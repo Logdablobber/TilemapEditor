@@ -37,11 +37,6 @@ impl Editor {
                                             )
                                         );
                                     }
-                                    "l" if self.current_dialog.is_none() => {
-                                        return self.update(
-                                            Message::Tileset(TilesetEvent::ToggleSidebar)
-                                        );
-                                    }
                                     "z" if modifiers.control() && self.current_dialog.is_none() => {
                                         return self.update(Message::State(StateEvent::Undo));
                                     }

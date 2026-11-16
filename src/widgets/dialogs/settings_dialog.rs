@@ -2,7 +2,7 @@ use std::{ cell::RefCell, rc::Rc };
 
 use iced::widget::{ column, container, text };
 
-use crate::{ tilemap::tilemap_world::TilemapWorld, widgets::dialog_panel::Dialog };
+use crate::{ theme::Theme, tilemap::tilemap_world::TilemapWorld, widgets::dialog_panel::Dialog };
 
 pub struct SettingsDialog {
     #[allow(dead_code)]
@@ -14,7 +14,10 @@ impl Dialog for SettingsDialog {
         "Settings"
     }
 
-    fn view<'a>(&'a self) -> iced::Element<'a, crate::Message, iced::Theme, iced::Renderer> {
-        container(column![text("Insert Settings Stuff Here")]).width(600.0).height(400.0).into()
+    fn view<'a>(&'a self) -> iced::Element<'a, crate::Message, Theme, iced::Renderer> {
+        container(column![text("Insert Settings Stuff Here")])
+            .width(600.0)
+            .height(400.0)
+            .into()
     }
 }

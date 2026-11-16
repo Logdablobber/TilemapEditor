@@ -2,21 +2,11 @@ use std::{ cell::RefCell, cmp::{ max, min }, ops::{ BitAndAssign, BitOr, Not }, 
 
 use bitvec::{ bitvec, order::Lsb0, vec::BitVec };
 use iced::{
-    Event,
-    Length,
-    Point,
-    Rectangle,
-    Size,
-    Theme,
-    Vector,
-    advanced::{ Renderer, Widget, graphics::geometry::Renderer as _, layout, widget },
-    keyboard,
-    mouse,
-    widget::canvas,
+    Element, Event, Length, Point, Rectangle, Size, Vector, advanced::{ Renderer, Widget, graphics::geometry::Renderer as _, layout, widget }, keyboard, mouse, widget::canvas,
 };
 
 use crate::{
-    Message, TilesetEvent, primitives::line::Line, tilemap::tilemap_world::TilemapWorld, utils::id::ID,
+    Message, TilesetEvent, primitives::line::Line, theme::Theme, tilemap::tilemap_world::TilemapWorld, utils::id::ID,
 };
 
 pub struct TilesetCanvas {
@@ -157,7 +147,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
                         &path,
                         canvas::Stroke
                             ::default()
-                            .with_color(theme.palette().primary)
+                            .with_color(theme.primary_color)
                             .with_width(1.5)
                     );
                 }
@@ -185,7 +175,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
                         Size::new(width * tile_size.width, height * tile_size.height),
                         canvas::Stroke
                             ::default()
-                            .with_color(theme.palette().primary)
+                            .with_color(theme.primary_color)
                             .with_width(1.0)
                     );
                 }
@@ -490,4 +480,10 @@ impl<'a> TilesetCanvas {
 
         return res;
     }
+}
+
+impl<'a> Into<Element<'a, Message, Theme, iced::Renderer>> for TilesetCanvas {
+	fn into(self) -> Element<'a, Message, Theme, iced::Renderer> {
+		Element::new(self)
+	}
 }

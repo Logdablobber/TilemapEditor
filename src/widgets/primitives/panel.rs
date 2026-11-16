@@ -1,21 +1,20 @@
-use iced::{
-    Element,
-    Length,
-    Padding,
-    mouse,
-    widget::{ Space, column, mouse_area, row },
-};
+use iced::{ Element, Length, Padding, mouse, theme, widget::{ Space, column, mouse_area, row } };
 
 use crate::{ InputEvent, Message, widgets::primitives::custom_container::extruded_container };
 
-pub fn panel<'a>(
-    child: Element<'a, Message, iced::theme::Theme, iced::Renderer>,
+pub fn panel<'a, Theme, Renderer>(
+    child: Element<'a, Message, Theme, Renderer>,
     padding: Padding,
     width: f32,
     vertical_padding: f32,
     horizontal_offset: f32,
     height: Length
-) -> Element<'a, Message, iced::theme::Theme, iced::Renderer> {
+)
+    -> Element<'a, Message, Theme, Renderer>
+    where
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
+        Theme: theme::Base + 'a
+{
     row![
         Space::new().width(horizontal_offset),
         column![
@@ -61,7 +60,7 @@ pub fn panel<'a>(
                 )
                 .on_move(|pos| Message::Input(InputEvent::MoveEvent(pos))),
             // these are mainly to consume the events
-            // so other widgets don't recieve them
+            // so other widgets don't receive them
 
             Space::new().height(vertical_padding)
         ]

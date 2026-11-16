@@ -1,16 +1,12 @@
-use iced::{
-    Element,
-    Renderer,
-    Theme,
-    widget::{ Scrollable, column, mouse_area, scrollable::{ Direction, Scrollbar } },
-};
+use iced::{ Element, theme, widget::{ column, mouse_area } };
 
-use crate::Message;
-
-pub fn view<'a>(
+pub fn view<'a, Message, Theme, Renderer>(
     elements: impl IntoIterator<Item = Element<'a, Message, Theme, Renderer>>,
     on_selected: impl Fn(usize) -> Message
-) -> Element<'a, Message> {
+)
+    -> Element<'a, Message, Theme, Renderer>
+    where Message: Clone + 'a, Theme: theme::Base + 'a, Renderer: iced::advanced::Renderer + 'a
+{
     let mut i = 0;
 
     let items = elements.into_iter().map(|element| {
@@ -21,8 +17,5 @@ pub fn view<'a>(
         item
     });
 
-    Scrollable::new(column(items).clip(true))
-        .direction(Direction::Vertical(Scrollbar::new()))
-        .auto_scroll(true)
-        .into()
+    column(items).clip(true).into()
 }

@@ -1,35 +1,45 @@
-use std::{ cell::RefCell, cmp::{ max, min }, rc::Rc };
+use std::{ cell::RefCell, cmp::{ max, min }, fmt::Debug, rc::Rc };
 
 use iced::{
-    Color,
-    Length,
-    Point,
-    Rectangle,
-    Renderer,
-    Size,
-    Theme,
-    Vector,
-    advanced::{
+    Color, Element, Length, Point, Rectangle, Renderer, Size, Vector, advanced::{
         Renderer as _,
         Widget,
         graphics::geometry::{ self, Renderer as _, frame::Backend as _ },
         layout,
         widget,
-    },
-    keyboard::key::Named,
-    mouse,
-    widget::Id,
+    }, keyboard::key::Named, mouse, widget::Id,
 };
 
 use crate::{
-    Message, TilemapEvent, brush::tile_brush::TileBrush, object_selection::ObjectSelection, tile_selection::TileSelection, tilemap::{
-        layers::{object_layer::ObjectLayer, tile_layer::TileLayer}, tilemap::Tilemap, tilemap_layer::TilemapLayer, tilemap_world::TilemapWorld,
-    }, tilesets::tileset_collection::TilesetCollection, updating::{
-        objects::ObjectEvent, state::StateEvent, tilemap::TilemapEvent::MoveSelection, tileset::TilesetEvent, world::WorldEvent::{ self, AddTilemapAt },
-    }, utils::{
-        clipboard_funcs, extensions::{
-            point::{ _as as _, as_vector, distance_squared }, rectangle::get_overlaps as _, vector::as_point,
-        }, globals, id::ID,
+    Message,
+    TilemapEvent,
+    brush::tile_brush::TileBrush,
+    object_selection::ObjectSelection,
+    theme::Theme,
+    tile_selection::TileSelection,
+    tilemap::{
+        layers::{ object_layer::ObjectLayer, tile_layer::TileLayer },
+        tilemap::Tilemap,
+        tilemap_layer::TilemapLayer,
+        tilemap_world::TilemapWorld,
+    },
+    tilesets::tileset_collection::TilesetCollection,
+    updating::{
+        objects::ObjectEvent,
+        state::StateEvent,
+        tilemap::TilemapEvent::MoveSelection,
+        tileset::TilesetEvent,
+        world::WorldEvent::{ self, AddTilemapAt },
+    },
+    utils::{
+        clipboard_funcs,
+        extensions::{
+            point::{ _as as _, as_vector, distance_squared },
+            rectangle::get_overlaps as _,
+            vector::as_point,
+        },
+        globals,
+        id::ID,
     },
 };
 
@@ -40,7 +50,7 @@ pub struct TilemapCanvas {
     world: Rc<RefCell<TilemapWorld>>,
     tile_selection: TileSelection,
     map_selection: MapSelectionState,
-	obj_selection: ObjectSelection,
+    obj_selection: ObjectSelection,
     editing_world: bool,
 }
 
@@ -160,7 +170,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                     if
                         !self.editing_world &&
                         let Some(selected_layer_id) = self.map_selection.selected_layer &&
-                        let Some(layer) = map.get_layer(selected_layer_id).unwrap()._as::<TileLayer>()
+                        let Some(layer) = map
+                            .get_layer(selected_layer_id)
+                            .unwrap()
+                            ._as::<TileLayer>()
                     {
                         // clip to map borders
                         let mut grid_frame = renderer.new_frame(
@@ -228,7 +241,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                         !state.placing_map &&
                         state.dragging_map == ResizeDrag::None &&
                         let Some(selected_layer_id) = self.map_selection.selected_layer &&
-                        let Some(layer) = map.get_layer(selected_layer_id).unwrap()._as::<TileLayer>()
+                        let Some(layer) = map
+                            .get_layer(selected_layer_id)
+                            .unwrap()
+                            ._as::<TileLayer>()
                     {
                         let tile_width = layer.get_tile_width();
                         let tile_height = layer.get_tile_height();
@@ -327,7 +343,10 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                         let mut tile_height = None;
                         if
                             let Some(selected_layer_id) = self.map_selection.selected_layer &&
-                            let Some(layer) = map.get_layer(selected_layer_id).unwrap()._as::<TileLayer>()
+                            let Some(layer) = map
+                                .get_layer(selected_layer_id)
+                                .unwrap()
+                                ._as::<TileLayer>()
                         {
                             tile_width = Some(layer.get_tile_width() as f32);
                             tile_height = Some(layer.get_tile_height() as f32);
@@ -836,14 +855,18 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                                 // TODO: make this do grid-locking
 
                                 if state.over_map && let Some(cursor_pos) = cursor.position() {
-									let pos = cursor_pos._as::<i32>() - Vector::new(map.x, map.y);
+                                    let pos = cursor_pos._as::<i32>() - Vector::new(map.x, map.y);
 
-									if let Some(template) = self.obj_selection.selected_template {
-										shell.publish(Message::Object(ObjectEvent::InstantiateTemplate(template, pos)));
-									}
+                                    if let Some(template) = self.obj_selection.selected_template {
+                                        shell.publish(
+                                            Message::Object(
+                                                ObjectEvent::InstantiateTemplate(template, pos)
+                                            )
+                                        );
+                                    }
                                 }
 
-								shell.request_redraw();
+                                shell.request_redraw();
                             }
                             iced::mouse::Button::Left if state.placing_map => {
                                 if let Some(cursor_pos) = cursor.position() {
@@ -1093,15 +1116,15 @@ impl<'a> TilemapCanvas {
         world: Rc<RefCell<TilemapWorld>>,
         selection: TileSelection,
         map_selection: MapSelectionState,
-		obj_selection: ObjectSelection,
+        obj_selection: ObjectSelection,
         editing_world: bool
-    ) -> TilemapCanvas {
+    ) -> Self {
         TilemapCanvas {
             id: id,
             world: world,
             tile_selection: selection,
             map_selection: map_selection,
-			obj_selection: obj_selection,
+            obj_selection: obj_selection,
             editing_world: editing_world,
             style: Default::default(),
         }
@@ -1588,7 +1611,11 @@ impl<'a> TilemapCanvas {
         map: &mut Tilemap,
         map_offset: Option<Vector>
     ) {
-		state.over_map = pos.x >= map.x as f32 && pos.x < (map.x + map.width as i32) as f32 && pos.y >= map.y as f32 && pos.y < (map.y + map.height as i32) as f32;
+        state.over_map =
+            pos.x >= (map.x as f32) &&
+            pos.x < ((map.x + (map.width as i32)) as f32) &&
+            pos.y >= (map.y as f32) &&
+            pos.y < ((map.y + (map.height as i32)) as f32);
 
         if
             let Some(selected_layer_id) = self.map_selection.selected_layer &&
@@ -1729,6 +1756,12 @@ impl<'a> TilemapCanvas {
     }
 }
 
+impl<'a> Into<Element<'a, Message, Theme, Renderer>> for TilemapCanvas {
+	fn into(self) -> Element<'a, Message, Theme, Renderer> {
+		Element::new(self)
+	}
+}
+
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResizeDrag {
     #[default]
@@ -1828,37 +1861,31 @@ impl std::fmt::Debug for TilemapStyle {
 impl Default for TilemapStyle {
     fn default() -> Self {
         Self {
-            background_line_color: Box::new(
-                |theme| theme.extended_palette().background.weakest.color
-            ),
+            background_line_color: Box::new(|theme| theme.dark_background),
 
-            selection_color: Box::new(|theme| theme.palette().primary),
+            selection_color: Box::new(|theme| theme.primary_color),
 
-            layer_background_color: Box::new(
-                |theme| theme.extended_palette().background.weaker.color
-            ),
-            layer_gridline_color: Box::new(|theme| theme.extended_palette().background.weak.color),
+            layer_background_color: Box::new(|theme| theme.dark_background),
+            layer_gridline_color: Box::new(|theme| theme.dark_background),
 
-            overlap_color: Box::new(|theme| theme.palette().warning.scale_alpha(0.3)),
-            overlap_border_color: Box::new(|theme| theme.extended_palette().warning.strong.color),
+            overlap_color: Box::new(|theme| theme.secondary_color.scale_alpha(0.3)),
+            overlap_border_color: Box::new(|theme| theme.secondary_color),
 
-            placement_border_color: Box::new(|theme| theme.extended_palette().primary.strong.color),
-            placement_background_color: Box::new(|theme|
-                theme.extended_palette().primary.weak.color.scale_alpha(0.3)
-            ),
+            placement_border_color: Box::new(|theme| theme.primary_color),
+            placement_background_color: Box::new(|theme| theme.primary_color.scale_alpha(0.3)),
 
-            axis_line_width: 2.0,
-            grid_line_width: 0.5,
-            grid_line_length: 4.0,
+            axis_line_width: globals::PIXEL_SIZE,
+            grid_line_width: globals::PIXEL_SIZE,
+            grid_line_length: globals::PIXEL_SIZE, // TODO: make this proportional to grid size
             max_grid_lines: 5000,
 
-            layer_gridline_width: 0.75,
+            layer_gridline_width: globals::PIXEL_SIZE,
 
-            drag_border_width: 3.0,
+            drag_border_width: globals::PIXEL_SIZE * 2.0,
 
-            overlap_border_width: 1.0,
+            overlap_border_width: globals::PIXEL_SIZE,
 
-            placement_border_width: 3.0,
+            placement_border_width: globals::PIXEL_SIZE * 2.0,
         }
     }
 }

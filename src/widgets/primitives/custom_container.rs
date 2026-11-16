@@ -5,6 +5,7 @@ use iced::{
     Length,
     Padding,
     Pixels,
+    Point,
     Rectangle,
     Size,
     Vector,
@@ -20,12 +21,21 @@ use iced::{
     },
     alignment,
     mouse,
-    widget::{ self, Id, button, canvas },
+    widget::{ self, Id, canvas, container },
 };
 
 use crate::utils::{ extensions::point::as_vector, globals };
 
-pub struct CustomBorder {
+#[derive(Default, Clone)]
+pub enum DynamicBorder {
+	#[default]
+    None,
+    Normal(container::Style),
+    Layered(Vec<LayeredBorder>),
+}
+
+#[derive(Clone)]
+pub struct LayeredBorder {
     pub top_left: Option<Color>,
     pub bottom_right: Option<Color>,
     pub width: f32,
@@ -46,7 +56,7 @@ pub struct CustomContainer<'a, Message, Theme = iced::Theme, Renderer = iced::Re
     clip: bool,
     content: Element<'a, Message, Theme, Renderer>,
     /// these are drawn from the outside-in where the first item is the outer border
-    borders: Vec<CustomBorder>,
+    border: DynamicBorder,
     background: Option<Color>,
     text_color: Option<Color>,
 }
@@ -57,8 +67,7 @@ impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
         Theme: iced::theme::Base
 {
     pub fn new(
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
-        borders: impl IntoIterator<Item = CustomBorder>
+        content: impl Into<Element<'a, Message, Theme, Renderer>>
     ) -> CustomContainer<'a, Message, Theme, Renderer> {
         let content = content.into();
         let size = content.as_widget().size_hint();
@@ -74,7 +83,7 @@ impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
             vertical_alignment: alignment::Vertical::Top,
             clip: false,
             content: content,
-            borders: borders.into_iter().collect(),
+            border: DynamicBorder::None,
             background: None,
             text_color: None,
         }
@@ -196,6 +205,16 @@ impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
         self
     }
 
+    pub fn style(mut self, style: container::Style) -> Self {
+        self.border = DynamicBorder::Normal(style);
+        self
+    }
+
+    pub fn layered_border(mut self, borders: impl IntoIterator<Item = LayeredBorder>) -> Self {
+        self.border = DynamicBorder::Layered(borders.into_iter().collect());
+        self
+    }
+
     pub fn background(mut self, background: Color) -> Self {
         self.background = Some(background);
         self
@@ -248,6 +267,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
             self.height,
             self.max_width,
             self.max_height,
+			// TODO: increase padding by border size
             self.padding,
             self.horizontal_alignment,
             self.vertical_alignment,
@@ -328,7 +348,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                 &clipped_viewport,
                 &bounds,
                 self.background.unwrap_or_else(|| theme.palette().unwrap().background),
-                &self.borders
+                &self.border
             );
 
             // draw contents
@@ -368,7 +388,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message: 'a, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
+impl<'a, Message: Clone + 'a, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
     for CustomContainer<'a, Message, Theme, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
@@ -388,14 +408,14 @@ pub fn inset_container<'a, Message, Theme, Renderer>(
         Theme: iced::theme::Base + 'a
 {
     let borders = [
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::DARK_GRAY),
             bottom_right: Some(globals::WHITE),
             width: globals::PIXEL_SIZE,
         },
     ];
 
-    CustomContainer::new(contents, borders).background(globals::GRAY)
+    CustomContainer::new(contents).layered_border(borders).background(globals::GRAY)
 }
 
 pub fn extruded_container<'a, Message, Theme, Renderer>(
@@ -407,23 +427,23 @@ pub fn extruded_container<'a, Message, Theme, Renderer>(
         Theme: iced::theme::Base + 'a
 {
     let borders = [
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::WHITE),
             bottom_right: Some(globals::BLACK),
             width: globals::PIXEL_SIZE,
         },
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::LIGHT_GRAY),
             bottom_right: Some(globals::DARK_GRAY),
             width: globals::PIXEL_SIZE,
         },
     ];
 
-    CustomContainer::new(contents, borders).background(globals::GRAY)
+    CustomContainer::new(contents).layered_border(borders).background(globals::GRAY)
 }
 
 /// For dropdowns and increment/decrement buttons
-pub fn inverted_extruded_container<'a, Message, Theme, Renderer>(
+pub fn extruded_container2<'a, Message, Theme, Renderer>(
     contents: impl Into<Element<'a, Message, Theme, Renderer>>
 )
     -> CustomContainer<'a, Message, Theme, Renderer>
@@ -432,114 +452,22 @@ pub fn inverted_extruded_container<'a, Message, Theme, Renderer>(
         Theme: iced::theme::Base + 'a
 {
     let borders = [
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::GRAY),
             bottom_right: Some(globals::BLACK),
             width: globals::PIXEL_SIZE,
         },
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::WHITE),
             bottom_right: Some(globals::DARK_GRAY),
             width: globals::PIXEL_SIZE,
         },
     ];
 
-    CustomContainer::new(contents, borders).background(globals::GRAY)
+    CustomContainer::new(contents).layered_border(borders).background(globals::GRAY)
 }
 
-pub fn title_button_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>
-)
-    -> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
-{
-    let borders = [
-        CustomBorder {
-            top_left: Some(globals::WHITE),
-            bottom_right: Some(globals::BLACK),
-            width: globals::PIXEL_SIZE,
-        },
-        CustomBorder {
-            top_left: None,
-            bottom_right: Some(globals::DARK_GRAY),
-            width: globals::PIXEL_SIZE,
-        },
-    ];
-
-    CustomContainer::new(contents, borders).background(globals::GRAY)
-}
-
-pub fn button_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-    status: button::Status
-)
-    -> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
-{
-    match status {
-        button::Status::Active | button::Status::Disabled => {
-            let borders = [
-                CustomBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                CustomBorder {
-                    top_left: None,
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                },
-            ];
-
-            CustomContainer::new(contents, borders)
-                .background(globals::GRAY)
-                .text_color(globals::DARK_GRAY)
-        }
-        button::Status::Hovered => {
-            let borders = [
-                CustomBorder {
-                    top_left: Some(globals::BLACK),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                CustomBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                CustomBorder {
-                    top_left: None,
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                },
-            ];
-
-            CustomContainer::new(contents, borders).background(globals::GRAY)
-        }
-        button::Status::Pressed => {
-            let borders = [
-                CustomBorder {
-                    top_left: Some(globals::BLACK),
-                    bottom_right: Some(globals::WHITE),
-                    width: globals::PIXEL_SIZE,
-                },
-                CustomBorder {
-                    top_left: Some(globals::DARK_GRAY),
-                    bottom_right: Some(globals::GRAY),
-                    width: globals::PIXEL_SIZE,
-                },
-            ];
-
-            CustomContainer::new(contents, borders).background(globals::GRAY)
-        }
-    }
-}
-
-pub fn white_inset_container<'a, Message, Theme, Renderer>(
+pub fn inset_content_container<'a, Message, Theme, Renderer>(
     contents: impl Into<Element<'a, Message, Theme, Renderer>>
 )
     -> CustomContainer<'a, Message, Theme, Renderer>
@@ -548,43 +476,19 @@ pub fn white_inset_container<'a, Message, Theme, Renderer>(
         Theme: iced::theme::Base
 {
     let borders = [
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::DARK_GRAY),
             bottom_right: Some(globals::WHITE),
             width: globals::PIXEL_SIZE,
         },
-        CustomBorder {
+        LayeredBorder {
             top_left: Some(globals::BLACK),
             bottom_right: Some(globals::GRAY),
             width: globals::PIXEL_SIZE,
         },
     ];
 
-    CustomContainer::new(contents, borders).background(globals::WHITE)
-}
-
-pub fn gray_inset_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>
-)
-    -> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
-{
-    let borders = [
-        CustomBorder {
-            top_left: Some(globals::DARK_GRAY),
-            bottom_right: Some(globals::WHITE),
-            width: globals::PIXEL_SIZE,
-        },
-        CustomBorder {
-            top_left: Some(globals::BLACK),
-            bottom_right: Some(globals::GRAY),
-            width: globals::PIXEL_SIZE,
-        },
-    ];
-
-    CustomContainer::new(contents, borders).background(globals::GRAY)
+    CustomContainer::new(contents).layered_border(borders).background(globals::WHITE)
 }
 
 pub fn draw_borders<'b, Renderer>(
@@ -592,64 +496,78 @@ pub fn draw_borders<'b, Renderer>(
     viewport: &Rectangle,
     bounds: &Rectangle,
     background: Color,
-    borders: impl IntoIterator<Item = &'b CustomBorder>
+    borders: &DynamicBorder
 ) -> Rectangle
     where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b
 {
-    let (mut pos, mut size) = Default::default();
+    if let DynamicBorder::Layered(borders) = borders {
+        let (mut pos, mut size) = Default::default();
 
-    renderer.with_layer(*viewport, |renderer| {
-        renderer.with_translation(viewport.position().as_vector(), |renderer| {
-            let mut frame = canvas::Frame::new(renderer, viewport.size());
+        renderer.with_layer(*viewport, |renderer| {
+            renderer.with_translation(viewport.position().as_vector(), |renderer| {
+                let mut frame = canvas::Frame::new(renderer, viewport.size());
 
-            // if the top left or top right border is None,
-            // then we do not add inset
-            let mut top_left_inset = 0.0;
-            let mut bottom_right_inset = 0.0;
+                // if the top left or top right border is None,
+                // then we do not add inset
+                let mut top_left_inset = 0.0;
+                let mut bottom_right_inset = 0.0;
 
-            for border in borders {
-                let pos = iced::Point::new(top_left_inset, top_left_inset);
+                for border in borders {
+                    let pos = iced::Point::new(top_left_inset, top_left_inset);
 
-                if let Some(bottom_right) = border.bottom_right {
-                    frame.fill_rectangle(
-                        pos,
-                        Size::new(
-                            bounds.width - top_left_inset - bottom_right_inset,
-                            bounds.height - top_left_inset - bottom_right_inset
-                        ),
-                        bottom_right
-                    );
-                    bottom_right_inset += border.width;
-                }
-
-                if let Some(top_left) = border.top_left {
-                    // if the borders are both the same color, we do not need to draw both
-                    if border.top_left != border.bottom_right {
+                    if let Some(bottom_right) = border.bottom_right {
                         frame.fill_rectangle(
                             pos,
                             Size::new(
                                 bounds.width - top_left_inset - bottom_right_inset,
                                 bounds.height - top_left_inset - bottom_right_inset
                             ),
-                            top_left
+                            bottom_right
                         );
+                        bottom_right_inset += border.width;
                     }
-                    top_left_inset += border.width;
+
+                    if let Some(top_left) = border.top_left {
+                        // if the borders are both the same color, we do not need to draw both
+                        if border.top_left != border.bottom_right {
+                            frame.fill_rectangle(
+                                pos,
+                                Size::new(
+                                    bounds.width - top_left_inset - bottom_right_inset,
+                                    bounds.height - top_left_inset - bottom_right_inset
+                                ),
+                                top_left
+                            );
+                        }
+                        top_left_inset += border.width;
+                    }
                 }
-            }
 
-            // draw background
-            pos = iced::Point::new(top_left_inset, top_left_inset);
-            size = Size::new(
-                bounds.width - top_left_inset - bottom_right_inset,
-                bounds.height - top_left_inset - bottom_right_inset
-            );
+                // draw background
+                pos = iced::Point::new(top_left_inset, top_left_inset);
+                size = Size::new(
+                    bounds.width - top_left_inset - bottom_right_inset,
+                    bounds.height - top_left_inset - bottom_right_inset
+                );
 
-            frame.fill_rectangle(pos, size, background);
+                frame.fill_rectangle(pos, size, background);
 
-            renderer.draw_geometry(frame.into_geometry());
+                renderer.draw_geometry(frame.into_geometry());
+            });
         });
-    });
 
-    return Rectangle::new(pos + viewport.position().as_vector(), size);
+        return Rectangle::new(pos + viewport.position().as_vector(), size);
+    } else if let DynamicBorder::Normal(style) = borders {
+        container::draw_background(renderer, style, *bounds);
+
+        let pos = Point::new(style.border.width, style.border.width);
+        let size = Size::new(
+            bounds.width - style.border.width * 2.0,
+            bounds.height - style.border.width * 2.0
+        );
+
+        return Rectangle::new(pos, size);
+    }
+
+    unimplemented!()
 }

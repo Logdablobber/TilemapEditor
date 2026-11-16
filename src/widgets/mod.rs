@@ -4,7 +4,6 @@ pub mod toolbar;
 pub mod sidebar;
 pub mod dialog_panel;
 pub mod property_editor;
-pub mod brush_selector;
 
 pub mod primitives;
 pub mod tileset;

@@ -5,8 +5,6 @@ use iced::{
     Length,
     Padding,
     Renderer,
-    Theme,
-    advanced::Widget,
     widget::{ PaneGrid, Space, column, container, pane_grid, row, svg },
 };
 
@@ -14,6 +12,7 @@ use crate::{
     ASSETS,
     Message,
     object_selection::ObjectSelection,
+    theme::Theme,
     tilemap::{ layer_definition::LayerType, tilemap_world::TilemapWorld },
     updating::{
         dialog::DialogsEvent::{
@@ -50,35 +49,33 @@ pub fn view<'a>(
     sidebar_state: &'a pane_grid::State<SidebarPane>,
     width: f32,
     padding: f32
-) -> Element<'a, Message> {
+) -> Element<'a, Message, Theme, Renderer> {
     container(
         column![
-            Space::new().height(10.0),
-
             row([
-                default_button(
-                    svg(ASSETS.svgs["menu-burger"].clone()).width(Length::Fill)
-                ).on_press(Message::Dialog(OpenSettingsDialog)).into(),
+                default_button(svg(ASSETS.svgs["menu-burger"].clone()).width(Length::Fill))
+                    .on_press(Message::Dialog(OpenSettingsDialog))
+                    .into(),
 
-                default_button(svg(ASSETS.svgs["disk"].clone()).width(Length::Fill)).on_press(
-                    Message::Dialog(OpenSaveDialog)
-                ).into(),
+                default_button(svg(ASSETS.svgs["disk"].clone()).width(Length::Fill))
+                    .on_press(Message::Dialog(OpenSaveDialog))
+                    .into(),
 
-                default_button(svg(ASSETS.svgs["apps"].clone()).width(Length::Fill)).on_press(
-                    Message::Dialog(OpenTilesetDialog)
-                ).into(),
+                default_button(svg(ASSETS.svgs["apps"].clone()).width(Length::Fill))
+                    .on_press(Message::Dialog(OpenTilesetDialog))
+                    .into(),
 
-                default_button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fill)).on_press(
-                    Message::Dialog(OpenLayerDialog)
-                ).into(),
+                default_button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fill))
+                    .on_press(Message::Dialog(OpenLayerDialog))
+                    .into(),
 
-                default_button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fill)).on_press(
-                    Message::Dialog(OpenObjectDialog)
-                ).into(),
+                default_button(svg(ASSETS.svgs["layers"].clone()).width(Length::Fill))
+                    .on_press(Message::Dialog(OpenObjectDialog))
+                    .into(),
 
-                default_button(svg(ASSETS.svgs["add"].clone()).width(Length::Fill)).on_press(
-                    Message::World(WorldEvent::AddTilemap)
-                ).into()
+                default_button(svg(ASSETS.svgs["add"].clone()).width(Length::Fill))
+                    .on_press(Message::World(WorldEvent::AddTilemap))
+                    .into(),
             ]).height(Length::Fixed(30.0)),
 
             Space::new().height(10.0),
@@ -106,7 +103,7 @@ fn get_sidebar_content<'a>(
     tileset_selection: &TilesetSelection,
     obj_selection: &ObjectSelection,
     sidebar_state: &'a pane_grid::State<SidebarPane>
-) -> Element<'a, Message> {
+) -> Element<'a, Message, Theme, Renderer> {
     if editing_world {
         if let Some(selected_map) = map_selection.selected_map {
             let world = world.borrow();
@@ -145,12 +142,7 @@ fn get_sidebar_content<'a>(
                     Space::new().height(10.0),
 
                     container(
-                        nav_area(
-                            Box::new(
-                                TilesetCanvas::view(world.clone(), tileset_selection.clone())
-                            ) as Box<dyn Widget<Message, Theme, Renderer>>
-                        )
-                        //.max_offset(Vector::ZERO)
+                        nav_area(TilesetCanvas::view(world.clone(), tileset_selection.clone()))
                     )
                         .width(Length::Fill)
                         .height(Length::Fill)

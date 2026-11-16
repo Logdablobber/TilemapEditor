@@ -1,10 +1,17 @@
 use std::any;
 
 use iced::{
-    Background, Border, Color, Element, Length, Rectangle, Renderer, Task, Theme, Vector, alignment::Horizontal, widget::{ Space, button, column, container, float, mouse_area, row, svg, text },
+    Background, Color, Element, Length, Padding, Rectangle, Renderer, Task, Vector, alignment::Horizontal, widget::{ Space, column, container, float, mouse_area, row, svg, text },
 };
 
-use crate::{ ASSETS, Message, updating::dialog::DialogsEvent, utils::globals, widgets::primitives::custom_container::extruded_container };
+use crate::{
+    ASSETS,
+    Message,
+    theme::Theme,
+    updating::dialog::DialogsEvent,
+    utils::globals,
+    widgets::primitives::{ custom_container::extruded_container, default_button::default_button },
+};
 
 pub trait Dialog {
     fn title(&self) -> &'static str;
@@ -34,19 +41,18 @@ pub fn view<'a>(
             float(
                 extruded_container(
                     column![
-                        row![
-                            Space::new().width(CLOSE_BUTTON_SIZE),
-                            container(text(title).font(globals::FONT)).align_x(Horizontal::Center).width(Length::Fill),
-                            button(svg(ASSETS.svgs["cross-small"].clone()).width(CLOSE_BUTTON_SIZE))
-                                .style(|_, _| {
-                                    button::Style {
-                                        background: None,
-                                        border: Border::default().color(Color::TRANSPARENT),
-                                        ..Default::default()
-                                    }
-                                })
+                        row([
+                            Space::new().width(CLOSE_BUTTON_SIZE).into(),
+                            container(text(title).font(globals::FONT))
+                                .align_x(Horizontal::Center)
+                                .width(Length::Fill)
+                                .into(),
+                            default_button(
+                                svg(ASSETS.svgs["cross-small"].clone()).width(CLOSE_BUTTON_SIZE)
+                            )
                                 .on_press(Message::Dialog(DialogsEvent::CloseDialogs))
-                        ],
+                                .into(),
+                        ]),
                         dialog.view()
                     ]
                 )

@@ -13,15 +13,18 @@ use iced::{
         mouse,
         widget::tree,
     },
+    theme,
     widget::button,
 };
 
-use crate::utils::extensions::{ color::to_fill as _, point::as_vector };
+use crate::utils::extensions::point::as_vector;
+
+// TODO: Re-theme this to look like the DefaultButton
 
 pub struct Dropdown<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: button::Catalog {
+        Theme: theme::Base {
     button: Element<'a, Message, Theme, Renderer>,
     width: Length,
     height: Length,
@@ -29,18 +32,16 @@ pub struct Dropdown<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     contents: Vec<Element<'a, Message, Theme, Renderer>>,
     from_top: bool,
     from_left: bool,
-    class: Theme::Class<'a>,
     status: Option<button::Status>,
 }
 
 impl<'a, Message, Theme, Renderer> Dropdown<'a, Message, Theme, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: button::Catalog
+        Theme: theme::Base
 {
     pub fn new(
         button: impl Into<Element<'a, Message, Theme, Renderer>>,
-        // TODO: Potentially make this Item = impl Into<Element<'a, Message, Theme, Renderer>>
         contents: impl IntoIterator<Item = Element<'a, Message, Theme, Renderer>>
     ) -> Self {
         Self {
@@ -51,7 +52,6 @@ impl<'a, Message, Theme, Renderer> Dropdown<'a, Message, Theme, Renderer>
             padding: Padding::default(),
             from_left: true,
             from_top: true,
-            class: Theme::default(),
             status: None,
         }
     }
@@ -91,7 +91,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Dropdown<'a, Message, Theme, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: button::Catalog
+        Theme: theme::Base
 {
     fn size(&self) -> iced::Size<iced::Length> {
         self.button.as_widget().size()
@@ -312,7 +312,7 @@ impl<'a, Message: 'a, Theme, Renderer> From<Dropdown<'a, Message, Theme, Rendere
     for Element<'a, Message, Theme, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: button::Catalog + 'a
+        Theme: theme::Base + 'a
 {
     fn from(value: Dropdown<'a, Message, Theme, Renderer>) -> Self {
         Element::new(value)
@@ -322,7 +322,7 @@ impl<'a, Message: 'a, Theme, Renderer> From<Dropdown<'a, Message, Theme, Rendere
 pub struct DropdownOverlay<'a, 'b, Message, Theme, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: button::Catalog {
+        Theme: theme::Base {
     parent: &'a mut Dropdown<'b, Message, Theme, Renderer>,
     state: &'a mut tree::Tree,
     position: Vector,
@@ -333,7 +333,7 @@ impl<Message, Theme, Renderer> Overlay<Message, Theme, Renderer>
     for DropdownOverlay<'_, '_, Message, Theme, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: button::Catalog
+        Theme: theme::Base
 {
     fn layout(&mut self, renderer: &Renderer, _bounds: iced::Size) -> iced::advanced::layout::Node {
         let mut height = 0.0;
@@ -418,15 +418,10 @@ impl<Message, Theme, Renderer> Overlay<Message, Theme, Renderer>
 
         renderer.with_layer(self.viewport, |renderer| {
             renderer.with_translation(self.position, |renderer| {
-                if
-                    let Some(background) = theme.style(
-                        &self.parent.class,
-                        button::Status::Active
-                    ).background
-                {
+                if let Some(palette) = theme.palette() {
                     let mut frame = renderer.new_frame(bounds);
 
-                    frame.fill_rectangle(bounds.position(), bounds.size(), background.to_fill());
+                    frame.fill_rectangle(bounds.position(), bounds.size(), palette.background);
 
                     renderer.draw_geometry(frame.into_geometry());
                 }
@@ -504,19 +499,20 @@ impl<Message, Theme, Renderer> Overlay<Message, Theme, Renderer>
     fn operate(
         &mut self,
         layout: layout::Layout<'_>,
-    	renderer: &Renderer,
+        renderer: &Renderer,
         operation: &mut dyn iced::advanced::graphics::core::widget::Operation
     ) {
-		operation.traverse(&mut |operation| {
-			for ((child, child_layout), child_state) in self.parent.contents
-				.iter_mut()
-				.zip(layout.children())
-				.zip(self.state.children[1..].iter_mut()) {
-
-				child.as_widget_mut().operate(child_state, child_layout, renderer, operation);
-			}
-		});
-	}
+        operation.traverse(
+            &mut (|operation| {
+                for ((child, child_layout), child_state) in self.parent.contents
+                    .iter_mut()
+                    .zip(layout.children())
+                    .zip(self.state.children[1..].iter_mut()) {
+                    child.as_widget_mut().operate(child_state, child_layout, renderer, operation);
+                }
+            })
+        );
+    }
 
     fn overlay<'a>(
         &'a mut self,

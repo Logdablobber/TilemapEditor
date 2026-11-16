@@ -1,20 +1,11 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
 use iced::{
-    Length,
-    Renderer,
-    Task,
-    Theme,
-    advanced::widget::operate,
-    alignment::Horizontal,
-    widget::{ self, Id, Space, column, container, row, scrollable, svg },
+    Length, Renderer, Task, advanced::widget::operate, alignment::Horizontal, widget::{ Id, Space, column, container, row, svg },
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    log,
-    tilemap::{
+    ASSETS, Message, log, theme::Theme, tilemap::{
         layer_definition::{
             LayerDefinition,
             LayerType,
@@ -22,14 +13,11 @@ use crate::{
             TileLayerDefinition,
         },
         tilemap_world::TilemapWorld,
-    },
-    updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
-    utils::{ globals, id::{ self, ID } },
-    widgets::{
+    }, updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent }, utils::{ globals, id::{ self, ID } }, widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
         primitives::{
-            custom_container::white_inset_container,
+            custom_container::inset_content_container,
             default_button::default_button,
             dropdown::Dropdown,
             reorderable_list::ReorderableList,
@@ -72,20 +60,17 @@ impl Dialog for LayerDialog {
         container(
             column![
                 row([
-                    white_inset_container(
-                        scrollable(
-                            ReorderableList::new(&self.layers, 30.0, 30.0, Id::new("layers"))
-                                .selected_index(self.selected_index)
-                                .on_selected(|index|
-                                    Message::Dialog(
-                                        DialogsEvent::UpdateDialog(
-                                            Arc::new(LayerDialogEvent::SelectItem(index))
-                                        )
+                    inset_content_container(
+                        // TODO: Add scrollbar
+                        ReorderableList::new(&self.layers, 30.0, 30.0, Id::new("layers"))
+                            .selected_index(self.selected_index)
+                            .on_selected(|index|
+                                Message::Dialog(
+                                    DialogsEvent::UpdateDialog(
+                                        Arc::new(LayerDialogEvent::SelectItem(index))
                                     )
                                 )
-                        ).direction(
-                            scrollable::Direction::Vertical(scrollable::Scrollbar::default())
-                        )
+                            )
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
@@ -105,8 +90,7 @@ impl Dialog for LayerDialog {
                         Dropdown::new(
                             svg(ASSETS.svgs["add"].clone()).width(Length::Fixed(30.0)),
                             vec![
-                                widget
-                                    ::button("Tile")
+                                default_button("Tile")
                                     .on_press(
                                         Message::Dialog(
                                             DialogsEvent::UpdateDialog(
@@ -115,8 +99,7 @@ impl Dialog for LayerDialog {
                                         )
                                     )
                                     .into(),
-                                widget
-                                    ::button("Object")
+                                default_button("Object")
                                     .on_press(
                                         Message::Dialog(
                                             DialogsEvent::UpdateDialog(
