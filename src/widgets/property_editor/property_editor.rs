@@ -1,20 +1,18 @@
 use std::{ f32::consts::PI, rc::Rc };
 
 use iced::{
-    Length, Radians, Rotation, alignment::{ Horizontal, Vertical }, widget::{ Space, checkbox, column, container, row, svg, text, text_input, image },
+    Length,
+    Radians,
+    Rotation,
+    alignment::{ Horizontal, Vertical },
+    widget::{ Space, checkbox, column, container, row, svg, text, text_input, image },
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    theme::Theme,
-    utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint }, globals },
-    widgets::{
+    ASSETS, Message, theme::Theme, utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint }, globals }, widgets::{
         primitives::{
-            custom_container::{ extruded_container, inset_container2 },
-            default_button::{ DefaultButton, default_button },
-        },
-        property_editor::property::{ Property, PropertyGroup, PropertyType },
+            custom_container::{ extruded_container, inset_container2 }, custom_scrollable::custom_scrollable, default_button::{ DefaultButton, default_button },
+        }, property_editor::property::{ Property, PropertyGroup, PropertyType },
     },
 };
 
@@ -22,13 +20,14 @@ pub fn view(
     property_groups: Option<Vec<PropertyGroup>>,
     theme: &Theme
 ) -> iced::Element<'static, Message, Theme, iced::Renderer> {
-    // TODO: Add scrollable
     if let Some(properties) = property_groups {
-        return column(
-            properties
-                .into_iter()
-                .map(|v| view_group(v, theme))
-                .collect::<Vec<_>>()
+        return custom_scrollable(
+            column(
+                properties
+                    .into_iter()
+                    .map(|v| view_group(v, theme))
+                    .collect::<Vec<_>>()
+            )
         ).into();
     }
 

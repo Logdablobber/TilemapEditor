@@ -1,6 +1,13 @@
 use std::sync::LazyLock;
 
-use iced::{ Background, Border, Color, Font, theme, widget::{checkbox, container, float, pane_grid, svg, text, text_input} };
+use iced::{
+    Background,
+    Border,
+    Color,
+    Font,
+    theme,
+    widget::{ checkbox, container, float, pane_grid, svg, text, text_input },
+};
 
 use crate::{
     utils::globals,
@@ -14,7 +21,7 @@ pub struct Theme {
 
     pub font: Font,
 
-	pub icon_spacing: f32,
+    pub icon_spacing: f32,
 
     pub light_background: Color,
     pub background: Color,
@@ -32,13 +39,17 @@ pub struct Theme {
 
     pub inset_border: Option<DynamicBorder>,
     pub extruded_border: Option<DynamicBorder>,
-    pub inset_border2: Option<DynamicBorder>,
+    pub extruded_border2: Option<DynamicBorder>,
     pub inset_content_container: Option<DynamicBorder>,
 
     pub button_border: Option<DynamicBorder>,
     pub button_disabled_border: Option<DynamicBorder>,
     pub button_hovered_border: Option<DynamicBorder>,
     pub button_pressed_border: Option<DynamicBorder>,
+
+    pub scroll_area_border: Option<DynamicBorder>,
+    pub scroller_border: Option<DynamicBorder>,
+    pub autoscroll_border: Option<DynamicBorder>,
 }
 
 impl theme::Base for Theme {
@@ -121,7 +132,7 @@ impl float::Catalog for crate::Theme {
     }
 }
 
-pub type PaneGridStyleFn<'a, Theme> = Box<dyn Fn(&Theme) -> pane_grid::Style + 'a>;
+pub type PaneGridStyleFn<'a, Theme> = Box<dyn (Fn(&Theme) -> pane_grid::Style) + 'a>;
 
 impl pane_grid::Catalog for Theme {
     type Class<'a> = PaneGridStyleFn<'a, Self>;
@@ -138,7 +149,6 @@ impl pane_grid::Catalog for Theme {
 // TODO: Re-theme
 /// The default style of a [`PaneGrid`].
 pub fn pane_grid_default(theme: &Theme) -> pane_grid::Style {
-
     pane_grid::Style {
         hovered_region: pane_grid::Highlight {
             background: Background::Color(Color {
@@ -148,7 +158,7 @@ pub fn pane_grid_default(theme: &Theme) -> pane_grid::Style {
             border: Border {
                 width: 2.0,
                 color: theme.dark_background,
-                radius: 0.0.into(),
+                radius: (0.0).into(),
             },
         },
         hovered_split: pane_grid::Line {
@@ -162,7 +172,9 @@ pub fn pane_grid_default(theme: &Theme) -> pane_grid::Style {
     }
 }
 
-pub type TextInputStyleFn<'a, Theme> = Box<dyn Fn(&Theme, text_input::Status) -> text_input::Style + 'a>;
+pub type TextInputStyleFn<'a, Theme> = Box<
+    dyn (Fn(&Theme, text_input::Status) -> text_input::Style) + 'a
+>;
 
 impl text_input::Catalog for Theme {
     type Class<'a> = TextInputStyleFn<'a, Self>;
@@ -188,17 +200,22 @@ pub fn text_input_default(theme: &Theme, status: text_input::Status) -> text_inp
     };
 
     match status {
-        text_input::Status::Active | text_input::Status::Hovered | text_input::Status::Focused { is_hovered: _} => active,
-        text_input::Status::Disabled => text_input::Style {
-            background: Background::Color(theme.background),
-            value: active.placeholder,
-            placeholder: theme.text_color,
-            ..active
-        },
+        | text_input::Status::Active
+        | text_input::Status::Hovered
+        | text_input::Status::Focused { is_hovered: _ } => active,
+        text_input::Status::Disabled =>
+            text_input::Style {
+                background: Background::Color(theme.background),
+                value: active.placeholder,
+                placeholder: theme.text_color,
+                ..active
+            },
     }
 }
 
-pub type CheckBoxStyleFn<'a, Theme> = Box<dyn Fn(&Theme, checkbox::Status) -> checkbox::Style + 'a>;
+pub type CheckBoxStyleFn<'a, Theme> = Box<
+    dyn (Fn(&Theme, checkbox::Status) -> checkbox::Style) + 'a
+>;
 
 impl checkbox::Catalog for Theme {
     type Class<'a> = CheckBoxStyleFn<'a, Self>;
@@ -216,48 +233,38 @@ impl checkbox::Catalog for Theme {
 /// A primary checkbox; denoting a main toggle.
 pub fn checkbox_primary(theme: &Theme, status: checkbox::Status) -> checkbox::Style {
     match status {
-        checkbox::Status::Active { is_checked: _ } => checkbox::Style {
-            background: theme.background.into(),
-			icon_color: theme.text_color,
-			border: Border::default().width(globals::PIXEL_SIZE * 2.0).color(theme.dark_background),
-            text_color: Some(theme.text_color)
-		},
-        checkbox::Status::Hovered { is_checked: _ } => checkbox::Style {
-            background: theme.background.into(),
-			icon_color: theme.text_color,
-			border: Border::default().width(globals::PIXEL_SIZE * 2.0).color(theme.dark_background),
-            text_color: Some(theme.text_color)
-		},
-        checkbox::Status::Disabled { is_checked: _ } => checkbox::Style {
-            background: theme.background.into(),
-			icon_color: theme.secondary_text_color,
-			border: Border::default().width(globals::PIXEL_SIZE * 2.0).color(theme.dark_background),
-            text_color: Some(theme.secondary_text_color)
-		},
+        checkbox::Status::Active { is_checked: _ } =>
+            checkbox::Style {
+                background: theme.background.into(),
+                icon_color: theme.text_color,
+                border: Border::default()
+                    .width(globals::PIXEL_SIZE * 2.0)
+                    .color(theme.dark_background),
+                text_color: Some(theme.text_color),
+            },
+        checkbox::Status::Hovered { is_checked: _ } =>
+            checkbox::Style {
+                background: theme.background.into(),
+                icon_color: theme.text_color,
+                border: Border::default()
+                    .width(globals::PIXEL_SIZE * 2.0)
+                    .color(theme.dark_background),
+                text_color: Some(theme.text_color),
+            },
+        checkbox::Status::Disabled { is_checked: _ } =>
+            checkbox::Style {
+                background: theme.background.into(),
+                icon_color: theme.secondary_text_color,
+                border: Border::default()
+                    .width(globals::PIXEL_SIZE * 2.0)
+                    .color(theme.dark_background),
+                text_color: Some(theme.secondary_text_color),
+            },
     }
 }
 
-pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| Theme {
-    name: "Windows 95",
-    mode: theme::Mode::Light,
-
-    font: Font::with_name("W95FA"),
-
-	icon_spacing: 0.0,
-
-    light_background: Color::from_rgb8(223, 223, 223), // Light Gray
-    background: Color::from_rgb8(192, 192, 192), // Gray
-    dark_background: Color::from_rgb8(127, 127, 127), // Dark Gray
-
-    content_background: Color::from_rgb8(255, 255, 255), // White
-
-    text_color: Color::from_rgb8(0, 0, 0), // Black
-    secondary_text_color: Color::from_rgb8(127, 127, 127), // Dark Gray
-
-    primary_color: Color::from_rgb8(0, 128, 128), // Teal
-    secondary_color: Color::from_rgb8(0, 0, 128), // Blue
-
-    default_border: DynamicBorder::Layered(
+pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
+    let default_border = DynamicBorder::Layered(
         vec![
             LayeredBorder {
                 top_left: Some(globals::WHITE),
@@ -270,135 +277,162 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| Theme {
                 width: globals::PIXEL_SIZE,
             }
         ]
-    ),
+    );
 
-    inset_border: Some(
-        DynamicBorder::Layered(
-            vec![LayeredBorder {
-                top_left: Some(globals::DARK_GRAY),
-                bottom_right: Some(globals::WHITE),
+    let inset_border = DynamicBorder::Layered(
+        vec![LayeredBorder {
+            top_left: Some(globals::DARK_GRAY),
+            bottom_right: Some(globals::WHITE),
+            width: globals::PIXEL_SIZE,
+        }]
+    );
+
+    let extruded_border = DynamicBorder::Layered(
+        vec![
+            LayeredBorder {
+                top_left: Some(globals::WHITE),
+                bottom_right: Some(globals::BLACK),
                 width: globals::PIXEL_SIZE,
-            }]
-        )
-    ),
+            },
+            LayeredBorder {
+                top_left: Some(globals::LIGHT_GRAY),
+                bottom_right: Some(globals::DARK_GRAY),
+                width: globals::PIXEL_SIZE,
+            }
+        ]
+    );
 
-    extruded_border: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: Some(globals::LIGHT_GRAY),
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
-    inset_border2: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::GRAY),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
+    let extruded_border2 = DynamicBorder::Layered(
+        vec![
+            LayeredBorder {
+                top_left: Some(globals::GRAY),
+                bottom_right: Some(globals::BLACK),
+                width: globals::PIXEL_SIZE,
+            },
+            LayeredBorder {
+                top_left: Some(globals::WHITE),
+                bottom_right: Some(globals::DARK_GRAY),
+                width: globals::PIXEL_SIZE,
+            }
+        ]
+    );
 
-    inset_content_container: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::DARK_GRAY),
-                    bottom_right: Some(globals::WHITE),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: Some(globals::BLACK),
-                    bottom_right: Some(globals::GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
+    Theme {
+        name: "Windows 95",
+        mode: theme::Mode::Light,
 
-    button_border: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: None,
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
-    button_hovered_border: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::BLACK),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: None,
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
-    button_pressed_border: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::BLACK),
-                    bottom_right: Some(globals::WHITE),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: Some(globals::DARK_GRAY),
-                    bottom_right: Some(globals::GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
-    button_disabled_border: Some(
-        DynamicBorder::Layered(
-            vec![
-                LayeredBorder {
-                    top_left: Some(globals::WHITE),
-                    bottom_right: Some(globals::BLACK),
-                    width: globals::PIXEL_SIZE,
-                },
-                LayeredBorder {
-                    top_left: None,
-                    bottom_right: Some(globals::DARK_GRAY),
-                    width: globals::PIXEL_SIZE,
-                }
-            ]
-        )
-    ),
+        font: Font::with_name("W95FA"),
+
+        icon_spacing: 0.0,
+
+        light_background: Color::from_rgb8(223, 223, 223), // Light Gray
+        background: Color::from_rgb8(192, 192, 192), // Gray
+        dark_background: Color::from_rgb8(127, 127, 127), // Dark Gray
+
+        content_background: Color::from_rgb8(255, 255, 255), // White
+
+        text_color: Color::from_rgb8(0, 0, 0), // Black
+        secondary_text_color: Color::from_rgb8(127, 127, 127), // Dark Gray
+
+        primary_color: Color::from_rgb8(0, 128, 128), // Teal
+        secondary_color: Color::from_rgb8(0, 0, 128), // Blue
+
+        default_border: default_border,
+
+        inset_border: Some(inset_border),
+
+        extruded_border: Some(extruded_border),
+        extruded_border2: Some(extruded_border2.clone()),
+
+        inset_content_container: Some(
+            DynamicBorder::Layered(
+                vec![
+                    LayeredBorder {
+                        top_left: Some(globals::DARK_GRAY),
+                        bottom_right: Some(globals::WHITE),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: Some(globals::BLACK),
+                        bottom_right: Some(globals::GRAY),
+                        width: globals::PIXEL_SIZE,
+                    }
+                ]
+            )
+        ),
+
+        button_border: Some(
+            DynamicBorder::Layered(
+                vec![
+                    LayeredBorder {
+                        top_left: Some(globals::WHITE),
+                        bottom_right: Some(globals::BLACK),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: None,
+                        bottom_right: Some(globals::DARK_GRAY),
+                        width: globals::PIXEL_SIZE,
+                    }
+                ]
+            )
+        ),
+        button_hovered_border: Some(
+            DynamicBorder::Layered(
+                vec![
+                    LayeredBorder {
+                        top_left: Some(globals::BLACK),
+                        bottom_right: Some(globals::BLACK),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: Some(globals::WHITE),
+                        bottom_right: Some(globals::BLACK),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: None,
+                        bottom_right: Some(globals::DARK_GRAY),
+                        width: globals::PIXEL_SIZE,
+                    }
+                ]
+            )
+        ),
+        button_pressed_border: Some(
+            DynamicBorder::Layered(
+                vec![
+                    LayeredBorder {
+                        top_left: Some(globals::BLACK),
+                        bottom_right: Some(globals::WHITE),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: Some(globals::DARK_GRAY),
+                        bottom_right: Some(globals::GRAY),
+                        width: globals::PIXEL_SIZE,
+                    }
+                ]
+            )
+        ),
+        button_disabled_border: Some(
+            DynamicBorder::Layered(
+                vec![
+                    LayeredBorder {
+                        top_left: Some(globals::WHITE),
+                        bottom_right: Some(globals::BLACK),
+                        width: globals::PIXEL_SIZE,
+                    },
+                    LayeredBorder {
+                        top_left: None,
+                        bottom_right: Some(globals::DARK_GRAY),
+                        width: globals::PIXEL_SIZE,
+                    }
+                ]
+            )
+        ),
+
+        scroll_area_border: Some(DynamicBorder::None),
+        scroller_border: Some(extruded_border2),
+        autoscroll_border: Some(DynamicBorder::None),
+    }
 });

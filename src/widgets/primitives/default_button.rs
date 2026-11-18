@@ -24,11 +24,7 @@ use iced::{
     window,
 };
 
-use crate::{
-    theme::Theme,
-    utils::globals,
-    widgets::primitives::custom_container::{ self,  },
-};
+use crate::{ theme::Theme, utils::globals, widgets::primitives::custom_container::{ self } };
 
 pub struct DefaultButton<'a, Message, Renderer>
     where
@@ -317,40 +313,40 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         let bounds = layout.bounds();
         let content_layout = layout.children().next().unwrap();
 
-        if let Some(clipped_viewport) = bounds.intersection(viewport) {
-            let borders = if self.override_pressed {
-                theme.button_pressed_border.as_ref().unwrap_or(
-                    theme.button_border.as_ref().unwrap_or(&theme.default_border)
-                )
-            } else {
-                match self.status {
-                    Some(button::Status::Active) =>
-                        theme.button_border.as_ref().unwrap_or(&theme.default_border),
-                    Some(button::Status::Disabled) =>
-                        theme.button_disabled_border.as_ref().unwrap_or(
-                            theme.button_border.as_ref().unwrap_or(&theme.default_border)
-                        ),
-                    Some(button::Status::Hovered) =>
-                        theme.button_hovered_border.as_ref().unwrap_or(
-                            theme.button_border.as_ref().unwrap_or(&theme.default_border)
-                        ),
-                    Some(button::Status::Pressed) =>
-                        theme.button_pressed_border.as_ref().unwrap_or(
-                            theme.button_border.as_ref().unwrap_or(&theme.default_border)
-                        ),
-                    None => theme.button_border.as_ref().unwrap_or(&theme.default_border),
-                }
-            };
+        let borders = if self.override_pressed {
+            theme.button_pressed_border
+                .as_ref()
+                .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border))
+        } else {
+            match self.status {
+                Some(button::Status::Active) =>
+                    theme.button_border.as_ref().unwrap_or(&theme.default_border),
+                Some(button::Status::Disabled) =>
+                    theme.button_disabled_border
+                        .as_ref()
+                        .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
+                Some(button::Status::Hovered) =>
+                    theme.button_hovered_border
+                        .as_ref()
+                        .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
+                Some(button::Status::Pressed) =>
+                    theme.button_pressed_border
+                        .as_ref()
+                        .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
+                None => theme.button_border.as_ref().unwrap_or(&theme.default_border),
+            }
+        };
 
-            let clipped_rect = custom_container::draw_borders(
-                renderer,
-                &clipped_viewport,
-                &bounds,
-                theme.palette().unwrap().background,
-                borders
-            );
+        let clipped_bounds = custom_container::draw_borders(
+            renderer,
+            viewport,
+            &bounds,
+            theme.palette().unwrap().background.into(),
+            borders
+        );
 
-            renderer.with_layer(if self.clip { clipped_rect } else { *viewport }, |renderer| {
+        if let Some(clipped_viewport) = clipped_bounds.intersection(viewport) {
+            renderer.with_layer(if self.clip { clipped_viewport } else { *viewport }, |renderer| {
                 self.content.as_widget().draw(
                     &tree.children[0],
                     renderer,
@@ -361,7 +357,7 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
                     content_layout,
                     cursor,
                     if self.clip {
-                        &clipped_rect
+                        &clipped_viewport
                     } else {
                         viewport
                     }
@@ -411,7 +407,7 @@ impl<'a, Message, Renderer> Into<Element<'a, Message, Theme, Renderer>>
     for DefaultButton<'a, Message, Renderer>
     where
         Message: Clone + 'a,
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     fn into(self) -> Element<'a, Message, Theme, Renderer> {
         Element::new(self)

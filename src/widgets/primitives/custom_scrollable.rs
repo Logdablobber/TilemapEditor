@@ -1,14 +1,56 @@
-use std::time::{Duration, Instant};
+use std::time::{ Duration, Instant };
 
 use iced::{
-    Background, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow, Size, Vector, advanced::{
-        Clipboard, InputMethod, Layout, Shell, Widget, layout, overlay, renderer, text, widget::{ self, Operation, Tree, tree },
-    }, keyboard, mouse, touch, widget::{ Scrollable, operation::RelativeOffset, scrollable::{ self, Anchor, Direction } }, window,
+    Background,
+    Color,
+    Element,
+    Event,
+    Length,
+    Padding,
+    Pixels,
+    Point,
+    Rectangle,
+    Shadow,
+    Size,
+    Vector,
+    advanced::{
+        Clipboard,
+        InputMethod,
+        Layout,
+        Overlay,
+        Shell,
+        Text,
+        Widget,
+        layout,
+        overlay,
+        renderer,
+        text,
+        widget::{ self, Operation, Tree, operation, tree },
+    },
+    alignment,
+    border,
+    keyboard,
+    mouse,
+    touch,
+    widget::{ container, operation::{ AbsoluteOffset, RelativeOffset }, scrollable },
+    window,
 };
 
 use crate::{ log, theme::Theme, widgets::primitives::custom_container::{ self, DynamicBorder } };
 
-pub struct CustomScrollable<'a, Message, Renderer> where Renderer: text::Renderer {
+pub fn custom_scrollable<'a, Message, Renderer>(
+    content: impl Into<Element<'a, Message, Theme, Renderer>>
+) -> CustomScrollable<'a, Message, Renderer>
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+{
+    CustomScrollable::new(content)
+        .direction(Direction::Vertical(Scrollbar::new()))
+        .width(Length::Fill)
+        .height(Length::Fill)
+}
+
+pub struct CustomScrollable<'a, Message, Renderer>
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer {
     id: Option<widget::Id>,
     width: Length,
     height: Length,
@@ -17,9 +59,12 @@ pub struct CustomScrollable<'a, Message, Renderer> where Renderer: text::Rendere
     content: Element<'a, Message, Theme, Renderer>,
     on_scroll: Option<Box<dyn (Fn(Viewport) -> Message) + 'a>>,
     last_status: Option<scrollable::Status>,
+    class: StyleFn<'a, Theme>,
 }
 
-impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer> where Renderer: text::Renderer {
+impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+{
     /// Creates a new vertical [`Scrollable`].
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         Self::with_direction(content, Direction::default())
@@ -39,6 +84,7 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer> where Render
             content: content.into(),
             on_scroll: None,
             last_status: None,
+            class: <Theme as Catalog>::default(),
         }).enclose()
     }
 
@@ -58,7 +104,7 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer> where Render
 
     /// Makes the [`CustomScrollable`] scroll horizontally, with default [`Scrollbar`] settings.
     pub fn horizontal(self) -> Self {
-        self.direction(Direction::Horizontal(scrollable::Scrollbar::default()))
+        self.direction(Direction::Horizontal(Scrollbar::default()))
     }
 
     /// Sets the [`Direction`] of the [`CustomScrollable`].
@@ -137,10 +183,10 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer> where Render
         self
     }
 
-    /// Embeds the [`Scrollbar`] into the [`CustomScrollable`], instead of floating on top of the
+    /// Embeds the [`CustomScrollable`] into the [`CustomScrollable`], instead of floating on top of the
     /// content.
     ///
-    /// The `spacing` provided will be used as space between the [`Scrollbar`] and the contents
+    /// The `spacing` provided will be used as space between the [`CustomScrollable`] and the contents
     /// of the [`CustomScrollable`].
     pub fn spacing(mut self, new_spacing: impl Into<Pixels>) -> Self {
         match &mut self.direction {
@@ -161,11 +207,159 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer> where Render
         self.auto_scroll = auto_scroll;
         self
     }
+
+    pub fn class(mut self, class: impl Into<<Theme as Catalog>::Class<'a>>) -> Self {
+        self.class = class.into();
+        self
+    }
+}
+
+/// The direction of [`Scrollable`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Direction {
+    /// Vertical scrolling
+    Vertical(Scrollbar),
+    /// Horizontal scrolling
+    Horizontal(Scrollbar),
+    /// Both vertical and horizontal scrolling
+    Both {
+        /// The properties of the vertical scrollbar.
+        vertical: Scrollbar,
+        /// The properties of the horizontal scrollbar.
+        horizontal: Scrollbar,
+    },
+}
+
+impl Direction {
+    /// Returns the horizontal [`Scrollbar`], if any.
+    pub fn horizontal(&self) -> Option<&Scrollbar> {
+        match self {
+            Self::Horizontal(scrollbar) => Some(scrollbar),
+            Self::Both { horizontal, .. } => Some(horizontal),
+            Self::Vertical(_) => None,
+        }
+    }
+
+    /// Returns the vertical [`Scrollbar`], if any.
+    pub fn vertical(&self) -> Option<&Scrollbar> {
+        match self {
+            Self::Vertical(scrollbar) => Some(scrollbar),
+            Self::Both { vertical, .. } => Some(vertical),
+            Self::Horizontal(_) => None,
+        }
+    }
+
+    fn align(&self, delta: Vector) -> Vector {
+        let horizontal_alignment = self
+            .horizontal()
+            .map(|p| p.alignment)
+            .unwrap_or_default();
+
+        let vertical_alignment = self
+            .vertical()
+            .map(|p| p.alignment)
+            .unwrap_or_default();
+
+        let align = |alignment: Anchor, delta: f32| {
+            match alignment {
+                Anchor::Start => delta,
+                Anchor::End => -delta,
+            }
+        };
+
+        Vector::new(align(horizontal_alignment, delta.x), align(vertical_alignment, delta.y))
+    }
+}
+
+impl Default for Direction {
+    fn default() -> Self {
+        Self::Vertical(Scrollbar::default())
+    }
+}
+
+/// A scrollbar within a [`CustomScrollable`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scrollbar {
+    width: f32,
+    margin: f32,
+    scroller_width: f32,
+    alignment: Anchor,
+    spacing: Option<f32>,
+}
+
+impl Default for Scrollbar {
+    fn default() -> Self {
+        Self {
+            width: 10.0,
+            margin: 0.0,
+            scroller_width: 10.0,
+            alignment: Anchor::Start,
+            spacing: None,
+        }
+    }
+}
+
+impl Scrollbar {
+    /// Creates new [`Scrollbar`] for use in a [`Scrollable`].
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Create a [`Scrollbar`] with zero width to allow a [`Scrollable`] to scroll without a visible
+    /// scroller.
+    pub fn hidden() -> Self {
+        Self::default().width(0).scroller_width(0)
+    }
+
+    /// Sets the scrollbar width of the [`Scrollbar`] .
+    pub fn width(mut self, width: impl Into<Pixels>) -> Self {
+        self.width = width.into().0.max(0.0);
+        self
+    }
+
+    /// Sets the scrollbar margin of the [`Scrollbar`] .
+    pub fn margin(mut self, margin: impl Into<Pixels>) -> Self {
+        self.margin = margin.into().0;
+        self
+    }
+
+    /// Sets the scroller width of the [`Scrollbar`] .
+    pub fn scroller_width(mut self, scroller_width: impl Into<Pixels>) -> Self {
+        self.scroller_width = scroller_width.into().0.max(0.0);
+        self
+    }
+
+    /// Sets the [`Anchor`] of the [`Scrollbar`] .
+    pub fn anchor(mut self, alignment: Anchor) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    /// Sets whether the [`Scrollbar`] should be embedded in the [`Scrollable`], using
+    /// the given spacing between itself and the contents.
+    ///
+    /// An embedded [`Scrollbar`] will always be displayed, will take layout space,
+    /// and will not float over the contents.
+    pub fn spacing(mut self, spacing: impl Into<Pixels>) -> Self {
+        self.spacing = Some(spacing.into().0);
+        self
+    }
+}
+
+/// The anchor of the scroller of the [`Scrollable`] relative to its [`Viewport`]
+/// on a given axis.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Anchor {
+    /// Scroller is anchoer to the start of the [`Viewport`].
+    #[default]
+    Start,
+    /// Content is aligned to the end of the [`Viewport`].
+    End,
 }
 
 impl<Message, Renderer> Widget<Message, Theme, Renderer>
     for CustomScrollable<'_, Message, Renderer>
-    where Renderer: text::Renderer
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -235,8 +429,8 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
         };
 
         match self.direction {
-            | Direction::Vertical(scrollable::Scrollbar { width, margin, spacing: Some(spacing), .. })
-            | Direction::Horizontal(scrollable::Scrollbar { width, margin, spacing: Some(spacing), .. }) => {
+            | Direction::Vertical(Scrollbar { width, margin, spacing: Some(spacing), .. })
+            | Direction::Horizontal(Scrollbar { width, margin, spacing: Some(spacing), .. }) => {
                 let is_vertical = matches!(self.direction, Direction::Vertical(_));
 
                 let padding = width + margin * 2.0 + spacing;
@@ -329,7 +523,7 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
         const AUTOSCROLL_DEADZONE: f32 = 20.0;
         const AUTOSCROLL_SMOOTHNESS: f32 = 1.5;
 
-        let state: &mut State = tree.state.downcast_mut::<State>();
+        let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
         let cursor_over_scrollable = cursor.position_over(bounds);
 
@@ -844,16 +1038,6 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
             _ => mouse::Cursor::Unavailable,
         };
 
-        let style = theme.style(
-            &self.class,
-            self.last_status.unwrap_or(Status::Active {
-                is_horizontal_scrollbar_disabled: false,
-                is_vertical_scrollbar_disabled: false,
-            })
-        );
-
-        container::draw_background(renderer, &style.container, layout.bounds());
-
         // Draw inner content
         if scrollbars.active() {
             renderer.with_layer(visible_bounds, |renderer| {
@@ -874,22 +1058,29 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                 });
             });
 
+            let style = theme.style(
+                &self.class,
+                self.last_status.unwrap_or(scrollable::Status::Active {
+                    is_horizontal_scrollbar_disabled: false,
+                    is_vertical_scrollbar_disabled: false,
+                })
+            );
+
             let draw_scrollbar = |
                 renderer: &mut Renderer,
                 style: Rail,
-                scrollbar: &scrollable::Scrollbar
+                scrollbar: &internals::Scrollbar
             | {
                 if
                     scrollbar.bounds.width > 0.0 &&
                     scrollbar.bounds.height > 0.0 &&
-                    (style.background.is_some() ||
-                        (style.border.color != Color::TRANSPARENT && style.border.width > 0.0))
+                    (style.background.is_some() || style.border != DynamicBorder::None)
                 {
-                    custom_container::draw_borders(
+                    let _ = custom_container::draw_borders(
                         renderer,
                         viewport,
                         &scrollbar.bounds,
-                        style.background.unwrap_or(Background::Color(Color::TRANSPARENT)).into(),
+                        style.background.unwrap_or(Background::Color(Color::TRANSPARENT)),
                         &style.border
                     );
                 }
@@ -899,14 +1090,15 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                     scroller.bounds.width > 0.0 &&
                     scroller.bounds.height > 0.0 &&
                     (style.scroller.background != Background::Color(Color::TRANSPARENT) ||
-                        (style.scroller.border.color != Color::TRANSPARENT &&
-                            style.scroller.border.width > 0.0))
+                        style.scroller.border != DynamicBorder::None)
                 {
-                    custom_container::draw_borders(
+                    log!("{:?}, {:?}", scrollbar.bounds, scroller.bounds);
+
+                    let _ = custom_container::draw_borders(
                         renderer,
                         viewport,
                         &scroller.bounds,
-                        style.scroller.background.into(),
+                        style.scroller.background,
                         &style.scroller.border
                     );
                 }
@@ -1065,14 +1257,152 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
     }
 }
 
+struct AutoScrollIcon<'a, Class> {
+    origin: Point,
+    vertical: bool,
+    horizontal: bool,
+    class: &'a Class,
+}
+
+impl<Class> AutoScrollIcon<'_, Class> {
+    const SIZE: f32 = 40.0;
+    const DOT: f32 = Self::SIZE / 10.0;
+    const PADDING: f32 = Self::SIZE / 10.0;
+}
+
+impl<Message, Renderer> Overlay<Message, Theme, Renderer>
+    for AutoScrollIcon<'_, <Theme as Catalog>::Class<'_>>
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+{
+    fn layout(&mut self, _renderer: &Renderer, _bounds: Size) -> layout::Node {
+        layout::Node
+            ::new(Size::new(Self::SIZE, Self::SIZE))
+            .move_to(self.origin - Vector::new(Self::SIZE, Self::SIZE) / 2.0)
+    }
+
+    fn draw(
+        &self,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor
+    ) {
+        let bounds = layout.bounds();
+        let style = theme.style(self.class, scrollable::Status::Active {
+            is_horizontal_scrollbar_disabled: false,
+            is_vertical_scrollbar_disabled: false,
+        }).auto_scroll;
+
+        renderer.with_layer(Rectangle::INFINITE, |renderer| {
+            let _ = custom_container::draw_borders(
+                renderer,
+                &Rectangle::INFINITE,
+                &bounds,
+                style.background,
+                &style.border
+            );
+
+            let _ = custom_container::draw_borders(
+                renderer,
+                &Rectangle::INFINITE,
+                &bounds,
+                style.background,
+                &style.border
+            );
+
+            // TODO: make this more pixelated for Win95
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: Rectangle::new(
+                        bounds.center() - Vector::new(Self::DOT, Self::DOT) / 2.0,
+                        Size::new(Self::DOT, Self::DOT)
+                    ),
+                    border: border::rounded(bounds.width),
+                    snap: false,
+                    ..renderer::Quad::default()
+                },
+                style.icon
+            );
+
+            let arrow = Text {
+                content: String::new(),
+                bounds: bounds.size(),
+                size: Pixels::from(12),
+                line_height: text::LineHeight::Relative(1.0),
+                font: Renderer::ICON_FONT,
+                align_x: text::Alignment::Center,
+                align_y: alignment::Vertical::Center,
+                shaping: text::Shaping::Basic,
+                wrapping: text::Wrapping::None,
+            };
+
+            if self.vertical {
+                renderer.fill_text(
+                    Text {
+                        content: Renderer::SCROLL_UP_ICON.to_string(),
+                        align_y: alignment::Vertical::Top,
+                        ..arrow
+                    },
+                    Point::new(bounds.center_x(), bounds.y + Self::PADDING),
+                    style.icon,
+                    bounds
+                );
+
+                renderer.fill_text(
+                    Text {
+                        content: Renderer::SCROLL_DOWN_ICON.to_string(),
+                        align_y: alignment::Vertical::Bottom,
+                        ..arrow
+                    },
+                    Point::new(bounds.center_x(), bounds.y + bounds.height - Self::PADDING - 0.5),
+                    style.icon,
+                    bounds
+                );
+            }
+
+            if self.horizontal {
+                renderer.fill_text(
+                    Text {
+                        content: Renderer::SCROLL_LEFT_ICON.to_string(),
+                        align_x: text::Alignment::Left,
+                        ..arrow
+                    },
+                    Point::new(bounds.x + Self::PADDING + 1.0, bounds.center_y() + 1.0),
+                    style.icon,
+                    bounds
+                );
+
+                renderer.fill_text(
+                    Text {
+                        content: Renderer::SCROLL_RIGHT_ICON.to_string(),
+                        align_x: text::Alignment::Right,
+                        ..arrow
+                    },
+                    Point::new(
+                        bounds.x + bounds.width - Self::PADDING - 1.0,
+                        bounds.center_y() + 1.0
+                    ),
+                    style.icon,
+                    bounds
+                );
+            }
+        });
+    }
+
+    fn index(&self) -> f32 {
+        f32::MAX
+    }
+}
+
 impl<'a, Message, Renderer> From<CustomScrollable<'a, Message, Renderer>>
     for Element<'a, Message, Theme, Renderer>
-    where Message: 'a, Renderer: 'a + text::Renderer
+    where Message: 'a, Renderer: 'a + text::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn from(
-        scrollable: CustomScrollable<'a, Message, Theme, Renderer>
+        value: CustomScrollable<'a, Message, Renderer>
     ) -> Element<'a, Message, Theme, Renderer> {
-        Element::new(text_input)
+        Element::new(value)
     }
 }
 
@@ -1396,12 +1726,12 @@ impl State {
 #[derive(Debug)]
 /// State of both [`Scrollbar`]s.
 struct Scrollbars {
-    y: Option<Scrollbar>,
-    x: Option<Scrollbar>,
+    y: Option<internals::Scrollbar>,
+    x: Option<internals::Scrollbar>,
 }
 
 impl Scrollbars {
-    /// Create y and/or x scrollbar(s) if content is overflowing the [`CustomScrollable`] bounds.
+    /// Create y and/or x scrollbar(s) if content is overflowing the [`Scrollable`] bounds.
     fn new(
         state: &State,
         direction: Direction,
@@ -1527,12 +1857,12 @@ impl Scrollbars {
                     height: scroller_width,
                 };
 
-                Some(scrollable::Scroller {
+                Some(internals::Scroller {
                     bounds: scroller_bounds,
                 })
             };
 
-            Some(scrollable::Scrollbar {
+            Some(internals::Scrollbar {
                 total_bounds: total_scrollbar_bounds,
                 bounds: scrollbar_bounds,
                 scroller,
@@ -1613,35 +1943,232 @@ impl Scrollbars {
     }
 }
 
+pub(super) mod internals {
+    use iced::{ Point, Rectangle };
+
+    use super::Anchor;
+
+    #[derive(Debug, Copy, Clone)]
+    pub struct Scrollbar {
+        pub total_bounds: Rectangle,
+        pub bounds: Rectangle,
+        pub scroller: Option<Scroller>,
+        pub alignment: Anchor,
+        pub disabled: bool,
+    }
+
+    impl Scrollbar {
+        /// Returns whether the mouse is over the scrollbar or not.
+        pub fn is_mouse_over(&self, cursor_position: Point) -> bool {
+            self.total_bounds.contains(cursor_position)
+        }
+
+        /// Returns the y-axis scrolled percentage from the cursor position.
+        pub fn scroll_percentage_y(&self, grabbed_at: f32, cursor_position: Point) -> f32 {
+            if let Some(scroller) = self.scroller {
+                let percentage =
+                    (cursor_position.y - self.bounds.y - scroller.bounds.height * grabbed_at) /
+                    (self.bounds.height - scroller.bounds.height);
+
+                match self.alignment {
+                    Anchor::Start => percentage,
+                    Anchor::End => 1.0 - percentage,
+                }
+            } else {
+                0.0
+            }
+        }
+
+        /// Returns the x-axis scrolled percentage from the cursor position.
+        pub fn scroll_percentage_x(&self, grabbed_at: f32, cursor_position: Point) -> f32 {
+            if let Some(scroller) = self.scroller {
+                let percentage =
+                    (cursor_position.x - self.bounds.x - scroller.bounds.width * grabbed_at) /
+                    (self.bounds.width - scroller.bounds.width);
+
+                match self.alignment {
+                    Anchor::Start => percentage,
+                    Anchor::End => 1.0 - percentage,
+                }
+            } else {
+                0.0
+            }
+        }
+    }
+
+    /// The handle of a [`Scrollbar`].
+    #[derive(Debug, Clone, Copy)]
+    pub struct Scroller {
+        /// The bounds of the [`Scroller`].
+        pub bounds: Rectangle,
+    }
+}
+
+/// The appearance of a scrollable.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Style {
+    /// The [`container::Style`] of a scrollable.
+    pub container: container::Style,
+    /// The vertical [`Rail`] appearance.
+    pub vertical_rail: Rail,
+    /// The horizontal [`Rail`] appearance.
+    pub horizontal_rail: Rail,
+    /// The [`Background`] of the gap between a horizontal and vertical scrollbar.
+    pub gap: Option<Background>,
+    /// The appearance of the [`AutoScroll`] overlay.
+    pub auto_scroll: AutoScroll,
+}
+
 /// The appearance of the scrollbar of a scrollable.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Rail {
     /// The [`Background`] of a scrollbar.
     pub background: Option<Background>,
-    /// The [`Border`] of a scrollbar.
+    /// The [`DynamicBorder`] of a scrollbar.
     pub border: DynamicBorder,
     /// The appearance of the [`Scroller`] of a scrollbar.
     pub scroller: Scroller,
 }
 
 /// The appearance of the scroller of a scrollable.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Scroller {
     /// The [`Background`] of the scroller.
     pub background: Background,
-    /// The [`Border`] of the scroller.
+    /// The [`DynamicBorder`] of the scroller.
     pub border: DynamicBorder,
 }
 
 /// The appearance of the autoscroll overlay of a scrollable.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AutoScroll {
     /// The [`Background`] of the [`AutoScroll`] overlay.
     pub background: Background,
-    /// The [`Border`] of the [`AutoScroll`] overlay.
+    /// The [`DynamicBorder`] of the [`AutoScroll`] overlay.
     pub border: DynamicBorder,
     /// Thje [`Shadow`] of the [`AutoScroll`] overlay.
     pub shadow: Shadow,
     /// The [`Color`] for the arrow icons of the [`AutoScroll`] overlay.
     pub icon: Color,
+}
+
+//* I can't use the default theme bc of the DynamicBorder :(
+
+/// The theme catalog of a [`CustomScrollable`].
+pub trait Catalog {
+    /// The item class of the [`Catalog`].
+    type Class<'a>;
+
+    /// The default class produced by the [`Catalog`].
+    fn default<'a>() -> Self::Class<'a>;
+
+    /// The [`Style`] of a class with the given status.
+    fn style(&self, class: &Self::Class<'_>, status: scrollable::Status) -> Style;
+}
+
+/// A styling function for a [`CustomScrollable`].
+pub type StyleFn<'a, Theme> = Box<dyn (Fn(&Theme, scrollable::Status) -> Style) + 'a>;
+
+impl Catalog for Theme {
+    type Class<'a> = StyleFn<'a, Self>;
+
+    fn default<'a>() -> Self::Class<'a> {
+        Box::new(default)
+    }
+
+    fn style(&self, class: &Self::Class<'_>, status: scrollable::Status) -> Style {
+        class(self, status)
+    }
+}
+
+/// The default style of a [`Scrollable`].
+pub fn default(theme: &Theme, status: scrollable::Status) -> Style {
+    let scrollbar = Rail {
+        background: Some(theme.light_background.into()),
+        border: theme.scroll_area_border.clone().unwrap_or_else(|| theme.default_border.clone()),
+        scroller: Scroller {
+            background: theme.background.into(),
+            border: theme.extruded_border2.clone().unwrap_or_else(|| theme.default_border.clone()),
+        },
+    };
+
+    let auto_scroll = AutoScroll {
+        background: theme.background.scale_alpha(0.9).into(),
+        border: theme.autoscroll_border.clone().unwrap_or_else(|| theme.default_border.clone()),
+        shadow: Shadow {
+            color: Color::BLACK.scale_alpha(0.7),
+            offset: Vector::ZERO,
+            blur_radius: 2.0,
+        },
+        icon: theme.text_color.scale_alpha(0.8),
+    };
+
+    match status {
+        scrollable::Status::Active { .. } =>
+            Style {
+                container: container::Style::default(),
+                vertical_rail: scrollbar.clone(),
+                horizontal_rail: scrollbar.clone(),
+                gap: None,
+                auto_scroll,
+            },
+        scrollable::Status::Hovered {
+            is_horizontal_scrollbar_hovered,
+            is_vertical_scrollbar_hovered,
+            ..
+        } => {
+            let hovered_scrollbar = Rail {
+                scroller: Scroller {
+                    background: theme.background.into(),
+                    ..scrollbar.scroller.clone()
+                },
+                ..scrollbar.clone()
+            };
+
+            Style {
+                container: container::Style::default(),
+                vertical_rail: if is_vertical_scrollbar_hovered {
+                    hovered_scrollbar.clone()
+                } else {
+                    scrollbar.clone()
+                },
+                horizontal_rail: if is_horizontal_scrollbar_hovered {
+                    hovered_scrollbar.clone()
+                } else {
+                    scrollbar.clone()
+                },
+                gap: None,
+                auto_scroll,
+            }
+        }
+        scrollable::Status::Dragged {
+            is_horizontal_scrollbar_dragged,
+            is_vertical_scrollbar_dragged,
+            ..
+        } => {
+            let dragged_scrollbar = Rail {
+                scroller: Scroller {
+                    background: theme.background.into(),
+                    ..scrollbar.scroller.clone()
+                },
+                ..scrollbar.clone()
+            };
+
+            Style {
+                container: container::Style::default(),
+                vertical_rail: if is_vertical_scrollbar_dragged {
+                    dragged_scrollbar.clone()
+                } else {
+                    scrollbar.clone()
+                },
+                horizontal_rail: if is_horizontal_scrollbar_dragged {
+                    dragged_scrollbar.clone()
+                } else {
+                    scrollbar.clone()
+                },
+                gap: None,
+                auto_scroll,
+            }
+        }
+    }
 }

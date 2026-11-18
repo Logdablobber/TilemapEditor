@@ -1,5 +1,16 @@
 use iced::{
-    Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Size, Vector, advanced::{
+    Background,
+    Color,
+    Element,
+    Event,
+    Length,
+    Padding,
+    Pixels,
+    Point,
+    Rectangle,
+    Size,
+    Vector,
+    advanced::{
         Clipboard,
         Layout,
         Shell,
@@ -8,12 +19,16 @@ use iced::{
         overlay,
         renderer,
         widget::{ Operation, Tree, tree },
-    }, alignment, mouse, theme::Base as _, widget::{ self, Id, canvas, container },
+    },
+    alignment,
+    mouse,
+    theme::Base as _,
+    widget::{ self, Id, canvas, container },
 };
 
-use crate::{ theme::Theme, utils::{ extensions::point::as_vector, globals } };
+use crate::{ theme::Theme, utils::{ extensions::{ color::to_fill, point::as_vector }, globals } };
 
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Clone, Debug, PartialEq)]
 pub enum DynamicBorder {
     #[default]
     None,
@@ -21,7 +36,7 @@ pub enum DynamicBorder {
     Layered(Vec<LayeredBorder>),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Copy, PartialEq)]
 pub struct LayeredBorder {
     pub top_left: Option<Color>,
     pub bottom_right: Option<Color>,
@@ -328,7 +343,7 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
                 renderer,
                 &clipped_viewport,
                 &bounds,
-                self.background.unwrap_or_else(|| theme.palette().unwrap().background),
+                self.background.unwrap_or_else(|| theme.palette().unwrap().background).into(),
                 &self.border
             );
 
@@ -380,11 +395,9 @@ impl<'a, Message: Clone + 'a, Renderer> Into<Element<'a, Message, Theme, Rendere
 
 pub fn inset_container<'a, Message, Renderer>(
     contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-	theme: &Theme
-)
-    -> CustomContainer<'a, Message, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
+    theme: &Theme
+) -> CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     let dyn_border = theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone());
 
@@ -417,11 +430,15 @@ pub fn extruded_container<'a, Message, Renderer>(
 /// For dropdowns and increment/decrement buttons
 pub fn inset_container2<'a, Message, Renderer>(
     contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-	theme: &Theme
+    theme: &Theme
 ) -> CustomContainer<'a, Message, Renderer>
     where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
-    let dyn_border = theme.inset_border2.clone().unwrap_or_else(|| theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone()));
+    let dyn_border = theme.extruded_border2
+        .clone()
+        .unwrap_or_else(||
+            theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
+        );
 
     match dyn_border {
         DynamicBorder::Layered(borders) =>
@@ -434,7 +451,7 @@ pub fn inset_container2<'a, Message, Renderer>(
 
 pub fn inset_content_container<'a, Message, Renderer>(
     contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-	theme: &Theme
+    theme: &Theme
 ) -> CustomContainer<'a, Message, Renderer>
     where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
@@ -449,83 +466,88 @@ pub fn inset_content_container<'a, Message, Renderer>(
     }
 }
 
+// TODO: Implement Shadow
 pub fn draw_borders<'b, Renderer>(
     renderer: &mut Renderer,
     viewport: &Rectangle,
     bounds: &Rectangle,
-    background: Color,
+    background: Background,
     borders: &DynamicBorder
 ) -> Rectangle
     where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b
 {
-    if let DynamicBorder::Layered(borders) = borders {
-        let (mut pos, mut size) = Default::default();
+    let offset = viewport.position().as_vector() + bounds.position().as_vector();
 
-        renderer.with_layer(*viewport, |renderer| {
-            renderer.with_translation(viewport.position().as_vector(), |renderer| {
-                let mut frame = canvas::Frame::new(renderer, viewport.size());
+    match borders {
+        DynamicBorder::Layered(borders) => {
+            let (mut pos, mut size) = Default::default();
 
-                // if the top left or top right border is None,
-                // then we do not add inset
-                let mut top_left_inset = 0.0;
-                let mut bottom_right_inset = 0.0;
+            renderer.with_layer(*viewport, |renderer| {
+                    let mut frame = canvas::Frame::new(renderer, viewport.size());
 
-                for border in borders {
-                    let pos = iced::Point::new(top_left_inset, top_left_inset);
+                    // if the top left or top right border is None,
+                    // then we do not add inset
+                    let mut top_left_inset = 0.0;
+                    let mut bottom_right_inset = 0.0;
 
-                    if let Some(bottom_right) = border.bottom_right {
-                        frame.fill_rectangle(
-                            pos,
-                            Size::new(
-                                bounds.width - top_left_inset - bottom_right_inset,
-                                bounds.height - top_left_inset - bottom_right_inset
-                            ),
-                            bottom_right
-                        );
-                        bottom_right_inset += border.width;
-                    }
+                    for border in borders {
+                        let pos = iced::Point::new(top_left_inset, top_left_inset);
 
-                    if let Some(top_left) = border.top_left {
-                        // if the borders are both the same color, we do not need to draw both
-                        if border.top_left != border.bottom_right {
+                        if let Some(bottom_right) = border.bottom_right {
                             frame.fill_rectangle(
                                 pos,
                                 Size::new(
                                     bounds.width - top_left_inset - bottom_right_inset,
                                     bounds.height - top_left_inset - bottom_right_inset
                                 ),
-                                top_left
+                                bottom_right
                             );
+                            bottom_right_inset += border.width;
                         }
-                        top_left_inset += border.width;
+
+                        if let Some(top_left) = border.top_left {
+                            // if the borders are both the same color, we do not need to draw both
+                            if border.top_left != border.bottom_right {
+                                frame.fill_rectangle(
+                                    pos,
+                                    Size::new(
+                                        bounds.width - top_left_inset - bottom_right_inset,
+                                        bounds.height - top_left_inset - bottom_right_inset
+                                    ),
+                                    top_left
+                                );
+                            }
+                            top_left_inset += border.width;
+                        }
                     }
-                }
 
-                // draw background
-                pos = iced::Point::new(top_left_inset, top_left_inset);
-                size = Size::new(
-                    bounds.width - top_left_inset - bottom_right_inset,
-                    bounds.height - top_left_inset - bottom_right_inset
-                );
+                    // draw background
+                    pos = iced::Point::new(top_left_inset, top_left_inset);
+                    size = Size::new(
+                        bounds.width - top_left_inset - bottom_right_inset,
+                        bounds.height - top_left_inset - bottom_right_inset
+                    );
 
-                frame.fill_rectangle(pos, size, background);
+                    frame.fill_rectangle(pos, size, background.to_fill());
 
-                renderer.draw_geometry(frame.into_geometry());
+                    renderer.draw_geometry(frame.into_geometry());
             });
-        });
 
-        return Rectangle::new(pos + viewport.position().as_vector(), size);
-    } else if let DynamicBorder::Normal(style) = borders {
-        container::draw_background(renderer, style, *bounds);
+            return Rectangle::new(pos, size);
+        }
+        DynamicBorder::Normal(style) => {
+            container::draw_background(renderer, style, *bounds);
 
-        let pos = Point::new(style.border.width, style.border.width);
-        let size = Size::new(
-            bounds.width - style.border.width * 2.0,
-            bounds.height - style.border.width * 2.0
-        );
+            let pos = Point::new(style.border.width, style.border.width);
+            let size = Size::new(
+                bounds.width - style.border.width * 2.0,
+                bounds.height - style.border.width * 2.0
+            );
 
-        return Rectangle::new(pos, size);
+            return Rectangle::new(pos, size);
+        }
+        _ => {
+            return *bounds;
+        }
     }
-
-    unimplemented!()
 }

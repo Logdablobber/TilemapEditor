@@ -10,13 +10,7 @@ use iced::{
 };
 
 use crate::{
-    Message,
-    theme::Theme,
-    tile_selection::TileSelectionPoint,
-    tilesets::tileset::TilesetData,
-    updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent },
-    utils::clipboard_funcs::MiniTilesetData,
-    widgets::{ dialog_panel::Dialog, primitives::default_button::default_button },
+    Message, theme::Theme, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent }, utils::clipboard_funcs::MiniTilesetData, widgets::{ dialog_panel::Dialog, primitives::{custom_scrollable::{CustomScrollable, Direction, Scrollbar, custom_scrollable}, default_button::default_button} },
 };
 
 #[derive(Debug, Clone)]
@@ -78,7 +72,7 @@ impl Dialog for TilesetBindingDialog {
         container(
             column([
                 text("Manual Binding Required").into(),
-                column(items).into(), // TODO: add scrollbar
+                custom_scrollable(column(items)).into(),
                 default_button("Confirm").on_press_maybe(confirm_message).into(),
             ])
                 .align_x(Horizontal::Center)

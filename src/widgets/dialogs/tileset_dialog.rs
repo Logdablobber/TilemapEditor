@@ -27,6 +27,7 @@ use crate::{
         operations::list_operations,
         primitives::{
             custom_container::inset_content_container,
+            custom_scrollable:: custom_scrollable ,
             default_button::default_button,
             reorderable_list::ReorderableList,
         },
@@ -52,16 +53,17 @@ impl Dialog for TilesetDialog {
             column![
                 row([
                     inset_content_container(
-                        // TODO: Add scrollbar
-                        ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
-                            .selected_index(self.selected_index)
-                            .on_selected(|index|
-                                Message::Dialog(
-                                    DialogsEvent::UpdateDialog(
-                                        Arc::new(TilesetDialogEvent::SelectItem(index))
+                        custom_scrollable(
+                            ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
+                                .selected_index(self.selected_index)
+                                .on_selected(|index|
+                                    Message::Dialog(
+                                        DialogsEvent::UpdateDialog(
+                                            Arc::new(TilesetDialogEvent::SelectItem(index))
+                                        )
                                     )
                                 )
-                            ),
+                        ),
                         theme
                     )
                         .width(Length::FillPortion(1))

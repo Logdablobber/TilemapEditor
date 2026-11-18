@@ -3,14 +3,10 @@ use std::{ cell::RefCell, rc::Rc };
 use iced::{ Element, Length, Renderer, widget::{ column, container, row, text } };
 
 use crate::{
-    Message,
-    TilemapEvent,
-    theme::Theme,
-    tilemap::tilemap_world::TilemapWorld,
-    utils::globals,
-    widgets::{
-        primitives::{ custom_container::{ inset_container, inset_content_container }, list_select },
-        tilemap_canvas::MapSelectionState,
+    Message, TilemapEvent, theme::Theme, tilemap::tilemap_world::TilemapWorld, utils::globals, widgets::{
+        primitives::{
+            custom_container::{ inset_container, inset_content_container }, custom_scrollable::custom_scrollable, list_select,
+        }, tilemap_canvas::MapSelectionState,
     },
 };
 
@@ -18,15 +14,15 @@ pub fn view<'a>(
     world: Rc<RefCell<TilemapWorld>>,
     map_selection: &MapSelectionState,
     item_height: f32,
-	theme: &Theme
+    theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     let world = world.borrow();
 
-	let mut map = None;
+    let mut map = None;
 
-	if let Some(selected_map) = map_selection.selected_map {
-		map = world.get_map(selected_map);
-	}
+    if let Some(selected_map) = map_selection.selected_map {
+        map = world.get_map(selected_map);
+    }
 
     let layers = world.layer_definitions.borrow();
 
@@ -72,17 +68,18 @@ pub fn view<'a>(
         column([
             text("Layers").into(),
             inset_content_container(
-                // TODO: Implement scrollbar
-                list_select::view(items, |index|
-                    Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
+                custom_scrollable(
+                    list_select::view(items, |index|
+                        Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
+                    )
                 ),
-				theme
+                theme
             )
                 .height(item_height * 8.0)
                 .clip(true)
                 .into(),
         ]),
-		theme
+        theme
     )
         .padding(globals::PIXEL_SIZE * 5.0)
         .height(Length::Shrink)

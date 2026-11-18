@@ -1,6 +1,6 @@
 use std::{fs::File, io::Read, path::PathBuf};
 
-use iced::{Font, Settings, Task, font};
+use iced::{Task, font};
 
 use crate::{Editor, Message, theme::Theme};
 

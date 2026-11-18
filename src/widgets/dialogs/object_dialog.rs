@@ -10,22 +10,10 @@ use iced::{
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    log,
-    theme::Theme,
-    tilemap::{ object_definition::ObjectDefinition, tilemap_world::TilemapWorld },
-    updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
-    utils::{ globals, id::{ self, ID } },
-    widgets::{
-        dialog_panel::Dialog,
-        operations::list_operations,
-        primitives::{
-            custom_container::inset_content_container,
-            default_button::default_button,
-            reorderable_list::ReorderableList,
-        },
-        property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
+    ASSETS, Message, log, theme::Theme, tilemap::{ object_definition::ObjectDefinition, tilemap_world::TilemapWorld }, updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent }, utils::{ globals, id::{ self, ID } }, widgets::{
+        dialog_panel::Dialog, operations::list_operations, primitives::{
+            custom_container::inset_content_container, custom_scrollable::custom_scrollable, default_button::default_button, reorderable_list::ReorderableList,
+        }, property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
 
@@ -62,16 +50,17 @@ impl Dialog for ObjectDialog {
             column![
                 row([
                     inset_content_container(
-                        // TODO: Add scrollbar
-                        ReorderableList::new(&self.objects, 30.0, 30.0, Id::new("objects"))
-                            .selected_index(self.selected_index)
-                            .on_selected(|index|
-                                Message::Dialog(
-                                    DialogsEvent::UpdateDialog(
-                                        Arc::new(ObjectDialogEvent::SelectItem(index))
+                        custom_scrollable(
+                            ReorderableList::new(&self.objects, 30.0, 30.0, Id::new("objects"))
+                                .selected_index(self.selected_index)
+                                .on_selected(|index|
+                                    Message::Dialog(
+                                        DialogsEvent::UpdateDialog(
+                                            Arc::new(ObjectDialogEvent::SelectItem(index))
+                                        )
                                     )
                                 )
-                            ),
+                        ),
                         theme
                     )
                         .width(Length::FillPortion(1))
