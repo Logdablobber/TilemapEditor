@@ -55,7 +55,7 @@ impl Dialog for ObjectDialog {
         "Objects"
     }
 
-    fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
+    fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_object = self.objects.get(self.selected_index);
 
         container(
@@ -71,7 +71,8 @@ impl Dialog for ObjectDialog {
                                         Arc::new(ObjectDialogEvent::SelectItem(index))
                                     )
                                 )
-                            )
+                            ),
+                        theme
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
@@ -81,7 +82,10 @@ impl Dialog for ObjectDialog {
                     Space::new().width(5.0).into(),
 
                     container(
-                        property_editor::view(selected_object.map(|l| l.get_properties(None)))
+                        property_editor::view(
+                            selected_object.map(|l| l.get_properties(None)),
+                            theme
+                        )
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)

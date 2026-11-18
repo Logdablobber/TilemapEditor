@@ -38,7 +38,7 @@ impl Dialog for TilesetBindingDialog {
         "Missing Tilesets"
     }
 
-    fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
+    fn view<'a>(&'a self, _theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let mut items = Vec::with_capacity(self.tilesets_to_bind.len());
 
         for (tileset, i) in self.tilesets_to_bind.keys().zip(0..self.tilesets_to_bind.len()) {

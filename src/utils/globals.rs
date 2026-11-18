@@ -31,13 +31,4 @@ pub const LIGHT_GRAY: Color = Color::from_rgb8(223, 223, 223);
 
 pub const PIXEL_SIZE: f32 = 2.0;
 
-pub static PALETTE: Palette = Palette {
-    background: GRAY, 
-    text: BLACK,
-    primary: LIGHT_GRAY, // header color
-    success: TEAL, // teal/lighter blue
-    warning: DARK_GRAY, // dark gray
-    danger: BLUE, // light gray
-};
-
 pub const FONT: Font = Font::with_name("W95FA");

@@ -6,3 +6,4 @@ pub mod dialog;
 pub mod world;
 pub mod pane;
 pub mod objects;
+pub mod system;

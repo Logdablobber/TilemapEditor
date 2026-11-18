@@ -1,19 +1,22 @@
 use iced::{ Element, Length, Padding, mouse, theme, widget::{ Space, column, mouse_area, row } };
 
-use crate::{ InputEvent, Message, widgets::primitives::custom_container::extruded_container };
+use crate::{
+    InputEvent,
+    Message,
+    theme::Theme,
+    widgets::primitives::custom_container::extruded_container,
+};
 
-pub fn panel<'a, Theme, Renderer>(
+pub fn panel<'a, Renderer>(
     child: Element<'a, Message, Theme, Renderer>,
     padding: Padding,
     width: f32,
     vertical_padding: f32,
     horizontal_offset: f32,
-    height: Length
-)
-    -> Element<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: theme::Base + 'a
+    height: Length,
+    theme: &Theme
+) -> Element<'a, Message, Theme, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     row![
         Space::new().width(horizontal_offset),
@@ -21,7 +24,7 @@ pub fn panel<'a, Theme, Renderer>(
             Space::new().height(vertical_padding),
 
             mouse_area(
-                extruded_container(child)
+                extruded_container(child, theme)
                     .width(Length::Fixed(width))
                     .height(height)
                     .padding(padding)

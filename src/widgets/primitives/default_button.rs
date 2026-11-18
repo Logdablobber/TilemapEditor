@@ -18,18 +18,22 @@ use iced::{
         widget::{ Operation, Tree, tree },
     },
     mouse,
+    theme::Base as _,
     touch,
     widget::button::{ self, Status },
     window,
 };
 
-use crate::{ utils::globals, widgets::primitives::custom_container::{ self, DynamicBorder, LayeredBorder } };
+use crate::{
+    theme::Theme,
+    utils::globals,
+    widgets::primitives::custom_container::{ self,  },
+};
 
-pub struct DefaultButton<'a, Message, Theme, Renderer>
+pub struct DefaultButton<'a, Message, Renderer>
     where
         Message: Clone + 'a,
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a {
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a {
     content: Element<'a, Message, Theme, Renderer>,
     on_press: Option<OnPress<'a, Message>>,
     width: Length,
@@ -55,11 +59,10 @@ impl<Message: Clone> OnPress<'_, Message> {
     }
 }
 
-impl<'a, Message, Theme, Renderer> DefaultButton<'a, Message, Theme, Renderer>
+impl<'a, Message, Renderer> DefaultButton<'a, Message, Renderer>
     where
         Message: Clone + 'a,
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         let content = content.into();
@@ -149,12 +152,11 @@ struct State {
     is_pressed: bool,
 }
 
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for DefaultButton<'a, Message, Theme, Renderer>
+impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
+    for DefaultButton<'a, Message, Renderer>
     where
         Message: 'a + Clone,
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -317,65 +319,26 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
 
         if let Some(clipped_viewport) = bounds.intersection(viewport) {
             let borders = if self.override_pressed {
-                vec![
-                    LayeredBorder {
-                        top_left: Some(globals::BLACK),
-                        bottom_right: Some(globals::WHITE),
-                        width: globals::PIXEL_SIZE,
-                    },
-                    LayeredBorder {
-                        top_left: Some(globals::DARK_GRAY),
-                        bottom_right: Some(globals::GRAY),
-                        width: globals::PIXEL_SIZE,
-                    },
-                ]
+                theme.button_pressed_border.as_ref().unwrap_or(
+                    theme.button_border.as_ref().unwrap_or(&theme.default_border)
+                )
             } else {
                 match self.status {
-                    Some(button::Status::Active | button::Status::Disabled) =>
-                        vec![
-                            LayeredBorder {
-                                top_left: Some(globals::WHITE),
-                                bottom_right: Some(globals::BLACK),
-                                width: globals::PIXEL_SIZE,
-                            },
-                            LayeredBorder {
-                                top_left: None,
-                                bottom_right: Some(globals::DARK_GRAY),
-                                width: globals::PIXEL_SIZE,
-                            },
-                        ],
+                    Some(button::Status::Active) =>
+                        theme.button_border.as_ref().unwrap_or(&theme.default_border),
+                    Some(button::Status::Disabled) =>
+                        theme.button_disabled_border.as_ref().unwrap_or(
+                            theme.button_border.as_ref().unwrap_or(&theme.default_border)
+                        ),
                     Some(button::Status::Hovered) =>
-                        vec![
-                            LayeredBorder {
-                                top_left: Some(globals::BLACK),
-                                bottom_right: Some(globals::BLACK),
-                                width: globals::PIXEL_SIZE,
-                            },
-                            LayeredBorder {
-                                top_left: Some(globals::WHITE),
-                                bottom_right: Some(globals::BLACK),
-                                width: globals::PIXEL_SIZE,
-                            },
-                            LayeredBorder {
-                                top_left: None,
-                                bottom_right: Some(globals::DARK_GRAY),
-                                width: globals::PIXEL_SIZE,
-                            },
-                        ],
+                        theme.button_hovered_border.as_ref().unwrap_or(
+                            theme.button_border.as_ref().unwrap_or(&theme.default_border)
+                        ),
                     Some(button::Status::Pressed) =>
-                        vec![
-                            LayeredBorder {
-                                top_left: Some(globals::BLACK),
-                                bottom_right: Some(globals::WHITE),
-                                width: globals::PIXEL_SIZE,
-                            },
-                            LayeredBorder {
-                                top_left: Some(globals::DARK_GRAY),
-                                bottom_right: Some(globals::GRAY),
-                                width: globals::PIXEL_SIZE,
-                            },
-                        ],
-                    None => vec![],
+                        theme.button_pressed_border.as_ref().unwrap_or(
+                            theme.button_border.as_ref().unwrap_or(&theme.default_border)
+                        ),
+                    None => theme.button_border.as_ref().unwrap_or(&theme.default_border),
                 }
             };
 
@@ -384,7 +347,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                 &clipped_viewport,
                 &bounds,
                 theme.palette().unwrap().background,
-                &DynamicBorder::Layered(borders)
+                borders
             );
 
             renderer.with_layer(if self.clip { clipped_rect } else { *viewport }, |renderer| {
@@ -444,25 +407,23 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
-    for DefaultButton<'a, Message, Theme, Renderer>
+impl<'a, Message, Renderer> Into<Element<'a, Message, Theme, Renderer>>
+    for DefaultButton<'a, Message, Renderer>
     where
         Message: Clone + 'a,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
 {
     fn into(self) -> Element<'a, Message, Theme, Renderer> {
         Element::new(self)
     }
 }
 
-pub fn default_button<'a, Message, Theme, Renderer>(
+pub fn default_button<'a, Message, Renderer>(
     content: impl Into<Element<'a, Message, Theme, Renderer>>
 )
-    -> DefaultButton<'a, Message, Theme, Renderer>
+    -> DefaultButton<'a, Message, Renderer>
     where
         Message: Clone + 'a,
-        Theme: iced::theme::Base,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     DefaultButton::new(content)

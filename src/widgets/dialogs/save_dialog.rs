@@ -14,7 +14,7 @@ impl Dialog for SaveDialog {
         "Save"
     }
 
-    fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, iced::Renderer> {
+    fn view<'a>(&'a self, _theme: &Theme) -> iced::Element<'a, Message, Theme, iced::Renderer> {
         container(
             column([
                 default_button(text("Save"))

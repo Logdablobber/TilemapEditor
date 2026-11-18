@@ -1,7 +1,12 @@
 use std::{ cell::RefCell, rc::Rc, sync::Arc };
 
 use iced::{
-    Length, Renderer, Task, advanced::widget::operate, alignment::Horizontal, widget::{ Id, Space, column, container, row, svg },
+    Length,
+    Renderer,
+    Task,
+    advanced::widget::operate,
+    alignment::Horizontal,
+    widget::{ Id, Space, column, container, row, svg },
 };
 
 use crate::{
@@ -40,7 +45,7 @@ impl Dialog for TilesetDialog {
         "Tilesets"
     }
 
-    fn view<'a>(&'a self) -> iced::Element<'a, Message, Theme, Renderer> {
+    fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_tileset = self.tilesets.get(self.selected_index);
 
         container(
@@ -56,7 +61,8 @@ impl Dialog for TilesetDialog {
                                         Arc::new(TilesetDialogEvent::SelectItem(index))
                                     )
                                 )
-                            )
+                            ),
+                        theme
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
@@ -66,7 +72,10 @@ impl Dialog for TilesetDialog {
                     Space::new().width(5.0).into(),
 
                     container(
-                        property_editor::view(selected_tileset.map(|l| l.get_properties(None)))
+                        property_editor::view(
+                            selected_tileset.map(|l| l.get_properties(None)),
+                            theme
+                        )
                     )
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)

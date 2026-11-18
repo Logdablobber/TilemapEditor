@@ -1,18 +1,20 @@
 use std::sync::LazyLock;
 
-use iced::{ Background, Border, Color, Font, theme, widget::{container, float, pane_grid, svg, text} };
+use iced::{ Background, Border, Color, Font, theme, widget::{checkbox, container, float, pane_grid, svg, text, text_input} };
 
 use crate::{
     utils::globals,
     widgets::primitives::custom_container::{ DynamicBorder, LayeredBorder },
 };
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Debug)]
 pub struct Theme {
     pub mode: theme::Mode,
     pub name: &'static str,
 
     pub font: Font,
+
+	pub icon_spacing: f32,
 
     pub light_background: Color,
     pub background: Color,
@@ -30,7 +32,7 @@ pub struct Theme {
 
     pub inset_border: Option<DynamicBorder>,
     pub extruded_border: Option<DynamicBorder>,
-    pub extruded_border2: Option<DynamicBorder>,
+    pub inset_border2: Option<DynamicBorder>,
     pub inset_content_container: Option<DynamicBorder>,
 
     pub button_border: Option<DynamicBorder>,
@@ -125,7 +127,7 @@ impl pane_grid::Catalog for Theme {
     type Class<'a> = PaneGridStyleFn<'a, Self>;
 
     fn default<'a>() -> PaneGridStyleFn<'a, Self> {
-        Box::new(default)
+        Box::new(pane_grid_default)
     }
 
     fn style(&self, class: &PaneGridStyleFn<'_, Self>) -> pane_grid::Style {
@@ -135,7 +137,7 @@ impl pane_grid::Catalog for Theme {
 
 // TODO: Re-theme
 /// The default style of a [`PaneGrid`].
-pub fn default(theme: &Theme) -> pane_grid::Style {
+pub fn pane_grid_default(theme: &Theme) -> pane_grid::Style {
 
     pane_grid::Style {
         hovered_region: pane_grid::Highlight {
@@ -160,11 +162,88 @@ pub fn default(theme: &Theme) -> pane_grid::Style {
     }
 }
 
+pub type TextInputStyleFn<'a, Theme> = Box<dyn Fn(&Theme, text_input::Status) -> text_input::Style + 'a>;
+
+impl text_input::Catalog for Theme {
+    type Class<'a> = TextInputStyleFn<'a, Self>;
+
+    fn default<'a>() -> Self::Class<'a> {
+        Box::new(text_input_default)
+    }
+
+    fn style(&self, class: &Self::Class<'_>, status: text_input::Status) -> text_input::Style {
+        class(self, status)
+    }
+}
+
+/// The default style of a [`TextInput`].
+pub fn text_input_default(theme: &Theme, status: text_input::Status) -> text_input::Style {
+    let active = text_input::Style {
+        background: Background::Color(theme.content_background),
+        border: Border::default(),
+        icon: theme.text_color,
+        placeholder: theme.secondary_text_color,
+        value: theme.text_color,
+        selection: theme.primary_color,
+    };
+
+    match status {
+        text_input::Status::Active | text_input::Status::Hovered | text_input::Status::Focused { is_hovered: _} => active,
+        text_input::Status::Disabled => text_input::Style {
+            background: Background::Color(theme.background),
+            value: active.placeholder,
+            placeholder: theme.text_color,
+            ..active
+        },
+    }
+}
+
+pub type CheckBoxStyleFn<'a, Theme> = Box<dyn Fn(&Theme, checkbox::Status) -> checkbox::Style + 'a>;
+
+impl checkbox::Catalog for Theme {
+    type Class<'a> = CheckBoxStyleFn<'a, Self>;
+
+    fn default<'a>() -> Self::Class<'a> {
+        Box::new(checkbox_primary)
+    }
+
+    fn style(&self, class: &Self::Class<'_>, status: checkbox::Status) -> checkbox::Style {
+        class(self, status)
+    }
+}
+
+// TODO: Make a custom checkbox for borders
+/// A primary checkbox; denoting a main toggle.
+pub fn checkbox_primary(theme: &Theme, status: checkbox::Status) -> checkbox::Style {
+    match status {
+        checkbox::Status::Active { is_checked: _ } => checkbox::Style {
+            background: theme.background.into(),
+			icon_color: theme.text_color,
+			border: Border::default().width(globals::PIXEL_SIZE * 2.0).color(theme.dark_background),
+            text_color: Some(theme.text_color)
+		},
+        checkbox::Status::Hovered { is_checked: _ } => checkbox::Style {
+            background: theme.background.into(),
+			icon_color: theme.text_color,
+			border: Border::default().width(globals::PIXEL_SIZE * 2.0).color(theme.dark_background),
+            text_color: Some(theme.text_color)
+		},
+        checkbox::Status::Disabled { is_checked: _ } => checkbox::Style {
+            background: theme.background.into(),
+			icon_color: theme.secondary_text_color,
+			border: Border::default().width(globals::PIXEL_SIZE * 2.0).color(theme.dark_background),
+            text_color: Some(theme.secondary_text_color)
+		},
+    }
+}
+
 pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| Theme {
     name: "Windows 95",
     mode: theme::Mode::Light,
 
     font: Font::with_name("W95FA"),
+
+	icon_spacing: 0.0,
 
     light_background: Color::from_rgb8(223, 223, 223), // Light Gray
     background: Color::from_rgb8(192, 192, 192), // Gray
@@ -219,7 +298,7 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| Theme {
             ]
         )
     ),
-    extruded_border2: Some(
+    inset_border2: Some(
         DynamicBorder::Layered(
             vec![
                 LayeredBorder {

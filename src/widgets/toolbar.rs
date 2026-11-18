@@ -7,16 +7,10 @@ use iced::{
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    brush::tile_brush::{ BrushIcon, TileBrush },
-    tile_selection::TileSelection,
-    updating::{ tilemap::TilemapEvent, world::WorldEvent },
-    utils::globals,
-    widgets::primitives::default_button::default_button,
+    ASSETS, Message, brush::tile_brush::{ BrushIcon, TileBrush }, theme::Theme, tile_selection::TileSelection, updating::{ tilemap::TilemapEvent, world::WorldEvent }, utils::globals, widgets::primitives::default_button::default_button,
 };
 
-pub fn view<'a, Theme, Renderer>(
+pub fn view<'a, Renderer>(
     tile_selection: &TileSelection,
     spacing: f32,
     icon_size: f32,
@@ -25,7 +19,6 @@ pub fn view<'a, Theme, Renderer>(
 )
     -> Element<'a, Message, Theme, Renderer>
     where
-        Theme: iced::theme::Base + container::Catalog + svg::Catalog + 'a,
         Renderer: iced::advanced::Renderer +
             iced::advanced::graphics::geometry::Renderer +
             iced::advanced::svg::Renderer +

@@ -14,7 +14,7 @@ impl Dialog for SettingsDialog {
         "Settings"
     }
 
-    fn view<'a>(&'a self) -> iced::Element<'a, crate::Message, Theme, iced::Renderer> {
+    fn view<'a>(&'a self, _theme: &Theme) -> iced::Element<'a, crate::Message, Theme, iced::Renderer> {
         container(column![text("Insert Settings Stuff Here")])
             .width(600.0)
             .height(400.0)

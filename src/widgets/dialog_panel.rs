@@ -1,7 +1,7 @@
 use std::any;
 
 use iced::{
-    Background, Color, Element, Length, Padding, Rectangle, Renderer, Task, Vector, alignment::Horizontal, widget::{ Space, column, container, float, mouse_area, row, svg, text },
+    Background, Element, Length, Rectangle, Renderer, Task, Vector, alignment::Horizontal, widget::{ Space, column, container, float, mouse_area, row, svg, text },
 };
 
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
 pub trait Dialog {
     fn title(&self) -> &'static str;
 
-    fn view<'a>(&'a self) -> Element<'a, Message, Theme, Renderer>;
+    fn view<'a>(&'a self, _theme: &Theme) -> Element<'a, Message, Theme, Renderer>;
 
     fn update(&mut self, _event: &dyn any::Any) -> Task<Message> {
         Task::none()
@@ -25,7 +25,8 @@ pub trait Dialog {
 
 pub fn view<'a>(
     title: &'static str,
-    dialog: &'a dyn Dialog
+    dialog: &'a dyn Dialog,
+	theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     const LIGHT_GRAY: Background = Background::Color(iced::Color {
         r: 0.0,
@@ -53,8 +54,9 @@ pub fn view<'a>(
                                 .on_press(Message::Dialog(DialogsEvent::CloseDialogs))
                                 .into(),
                         ]),
-                        dialog.view()
-                    ]
+                        dialog.view(theme)
+                    ],
+					theme
                 )
                     .width(Length::Shrink)
                     .height(Length::Shrink)

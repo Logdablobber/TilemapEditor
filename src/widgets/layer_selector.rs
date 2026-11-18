@@ -1,6 +1,6 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::{ Element, Length, Renderer, widget::{ Space, column, container, row, text } };
+use iced::{ Element, Length, Renderer, widget::{ column, container, row, text } };
 
 use crate::{
     Message,
@@ -17,7 +17,8 @@ use crate::{
 pub fn view<'a>(
     world: Rc<RefCell<TilemapWorld>>,
     map_selection: &MapSelectionState,
-    item_height: f32
+    item_height: f32,
+	theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     let world = world.borrow();
 
@@ -74,12 +75,14 @@ pub fn view<'a>(
                 // TODO: Implement scrollbar
                 list_select::view(items, |index|
                     Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
-                )
+                ),
+				theme
             )
                 .height(item_height * 8.0)
                 .clip(true)
                 .into(),
-        ])
+        ]),
+		theme
     )
         .padding(globals::PIXEL_SIZE * 5.0)
         .height(Length::Shrink)

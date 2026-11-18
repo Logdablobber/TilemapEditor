@@ -26,6 +26,7 @@ use crate::updating::input::InputEvent;
 use crate::updating::objects::ObjectEvent;
 use crate::updating::pane::PaneEvent;
 use crate::updating::state::StateEvent;
+use crate::updating::system::SystemEvent;
 use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
@@ -156,6 +157,7 @@ pub enum Message {
     Dialog(DialogsEvent),
     Pane(PaneEvent),
     Object(ObjectEvent),
+	System(SystemEvent),
     None,
 }
 
@@ -195,6 +197,10 @@ impl Editor {
             Message::Object(event) => {
                 return self.update_objects(event);
             }
+
+			Message::System(event) => {
+				return self.update_system(event);
+			}
             _ => {}
         }
 
@@ -215,13 +221,14 @@ impl Editor {
                             &self.obj_selection,
                             &self.sidebar_state,
                             self.sidebar_width,
-                            self.sidebar_padding
+                            self.sidebar_padding,
+							&self.theme
                         ),
 
                         column([
                             toolbar::view(
                                 &self.tile_selection,
-                                0.0, // TODO: Make this themed
+                                self.theme.icon_spacing,
                                 globals::PIXEL_SIZE * 15.0,
                                 &self.brushes,
                                 self.selected_brush
@@ -241,7 +248,8 @@ impl Editor {
                                     .zoom_threshold(globals::ZOOM_THRESHOLD)
                                     .on_threshold(|direction|
                                         Message::World(WorldEvent::OverThreshold(direction))
-                                    )
+                                    ),
+								&self.theme
                             )
                                 .width(Length::Fill)
                                 .height(Length::Fill)
@@ -253,7 +261,8 @@ impl Editor {
                         .height(Length::Fill)
                 ]
                     .width(Length::Fill)
-                    .height(Length::Fill)
+                    .height(Length::Fill),
+				&self.theme
             )
                 .padding(globals::PIXEL_SIZE * 2.0)
                 .width(Length::Fill)
@@ -263,7 +272,7 @@ impl Editor {
         ];
 
         if let Some(current_dialog) = &self.current_dialog {
-            content.push(dialog_panel::view(current_dialog.title(), current_dialog.as_ref()));
+            content.push(dialog_panel::view(current_dialog.title(), current_dialog.as_ref(), &self.theme));
         }
 
         themer(

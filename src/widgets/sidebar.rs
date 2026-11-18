@@ -48,7 +48,8 @@ pub fn view<'a>(
     obj_selection: &ObjectSelection,
     sidebar_state: &'a pane_grid::State<SidebarPane>,
     width: f32,
-    padding: f32
+    padding: f32,
+	theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     container(
         column![
@@ -86,7 +87,8 @@ pub fn view<'a>(
                 map_selection,
                 tileset_selection,
                 obj_selection,
-                sidebar_state
+                sidebar_state,
+				theme
             )
         ]
     )
@@ -102,7 +104,8 @@ fn get_sidebar_content<'a>(
     map_selection: &MapSelectionState,
     tileset_selection: &TilesetSelection,
     obj_selection: &ObjectSelection,
-    sidebar_state: &'a pane_grid::State<SidebarPane>
+    sidebar_state: &'a pane_grid::State<SidebarPane>,
+	theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     if editing_world {
         if let Some(selected_map) = map_selection.selected_map {
@@ -115,7 +118,7 @@ fn get_sidebar_content<'a>(
                 .chain(map.get_properties(None))
                 .collect();
 
-            return property_editor::view(Some(properties));
+            return property_editor::view(Some(properties), theme);
         }
         return Space::new().into();
     }
@@ -131,7 +134,7 @@ fn get_sidebar_content<'a>(
     PaneGrid::new(sidebar_state, |_pane, state, _is_maximized| {
         match state {
             SidebarPane::Layers => {
-                layer_selector::view(world.clone(), map_selection, 20.0).into()
+                layer_selector::view(world.clone(), map_selection, 20.0, theme).into()
             }
             SidebarPane::Secondary if
                 matches!(selected_layer_type, Some(LayerType::TileLayer(_)))

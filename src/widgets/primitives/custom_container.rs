@@ -1,15 +1,5 @@
 use iced::{
-    Color,
-    Element,
-    Event,
-    Length,
-    Padding,
-    Pixels,
-    Point,
-    Rectangle,
-    Size,
-    Vector,
-    advanced::{
+    Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Size, Vector, advanced::{
         Clipboard,
         Layout,
         Shell,
@@ -18,33 +8,28 @@ use iced::{
         overlay,
         renderer,
         widget::{ Operation, Tree, tree },
-    },
-    alignment,
-    mouse,
-    widget::{ self, Id, canvas, container },
+    }, alignment, mouse, theme::Base as _, widget::{ self, Id, canvas, container },
 };
 
-use crate::utils::{ extensions::point::as_vector, globals };
+use crate::{ theme::Theme, utils::{ extensions::point::as_vector, globals } };
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Debug)]
 pub enum DynamicBorder {
-	#[default]
+    #[default]
     None,
     Normal(container::Style),
     Layered(Vec<LayeredBorder>),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct LayeredBorder {
     pub top_left: Option<Color>,
     pub bottom_right: Option<Color>,
     pub width: f32,
 }
 
-pub struct CustomContainer<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base {
+pub struct CustomContainer<'a, Message, Renderer = iced::Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer {
     id: Option<Id>,
     padding: Padding,
     width: Length,
@@ -61,14 +46,12 @@ pub struct CustomContainer<'a, Message, Theme = iced::Theme, Renderer = iced::Re
     text_color: Option<Color>,
 }
 
-impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
+impl<'a, Message, Renderer> CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     pub fn new(
         content: impl Into<Element<'a, Message, Theme, Renderer>>
-    ) -> CustomContainer<'a, Message, Theme, Renderer> {
+    ) -> CustomContainer<'a, Message, Renderer> {
         let content = content.into();
         let size = content.as_widget().size_hint();
 
@@ -226,11 +209,9 @@ impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
+impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
+    for CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn tag(&self) -> tree::Tag {
         self.content.as_widget().tag()
@@ -267,7 +248,7 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
             self.height,
             self.max_width,
             self.max_height,
-			// TODO: increase padding by border size
+            // TODO: increase padding by border size
             self.padding,
             self.horizontal_alignment,
             self.vertical_alignment,
@@ -388,107 +369,84 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message: Clone + 'a, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
-    for CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
+impl<'a, Message: Clone + 'a, Renderer> Into<Element<'a, Message, Theme, Renderer>>
+    for CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     fn into(self) -> Element<'a, Message, Theme, Renderer> {
         Element::new(self)
     }
 }
 
-pub fn inset_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>
+pub fn inset_container<'a, Message, Renderer>(
+    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
+	theme: &Theme
 )
-    -> CustomContainer<'a, Message, Theme, Renderer>
+    -> CustomContainer<'a, Message, Renderer>
     where
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
 {
-    let borders = [
-        LayeredBorder {
-            top_left: Some(globals::DARK_GRAY),
-            bottom_right: Some(globals::WHITE),
-            width: globals::PIXEL_SIZE,
-        },
-    ];
+    let dyn_border = theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone());
 
-    CustomContainer::new(contents).layered_border(borders).background(globals::GRAY)
+    match dyn_border {
+        DynamicBorder::Layered(borders) =>
+            CustomContainer::new(contents).layered_border(borders).background(theme.background),
+        DynamicBorder::Normal(style) =>
+            CustomContainer::new(contents).style(style).background(theme.background),
+        _ => unimplemented!(),
+    }
 }
 
-pub fn extruded_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>
-)
-    -> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
+pub fn extruded_container<'a, Message, Renderer>(
+    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
+    theme: &Theme
+) -> CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
-    let borders = [
-        LayeredBorder {
-            top_left: Some(globals::WHITE),
-            bottom_right: Some(globals::BLACK),
-            width: globals::PIXEL_SIZE,
-        },
-        LayeredBorder {
-            top_left: Some(globals::LIGHT_GRAY),
-            bottom_right: Some(globals::DARK_GRAY),
-            width: globals::PIXEL_SIZE,
-        },
-    ];
+    let dyn_border = theme.extruded_border.clone().unwrap_or_else(|| theme.default_border.clone());
 
-    CustomContainer::new(contents).layered_border(borders).background(globals::GRAY)
+    match dyn_border {
+        DynamicBorder::Layered(borders) =>
+            CustomContainer::new(contents).layered_border(borders).background(theme.background),
+        DynamicBorder::Normal(style) =>
+            CustomContainer::new(contents).style(style).background(theme.background),
+        _ => unimplemented!(),
+    }
 }
 
 /// For dropdowns and increment/decrement buttons
-pub fn extruded_container2<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>
-)
-    -> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
-        Theme: iced::theme::Base + 'a
+pub fn inset_container2<'a, Message, Renderer>(
+    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
+	theme: &Theme
+) -> CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
-    let borders = [
-        LayeredBorder {
-            top_left: Some(globals::GRAY),
-            bottom_right: Some(globals::BLACK),
-            width: globals::PIXEL_SIZE,
-        },
-        LayeredBorder {
-            top_left: Some(globals::WHITE),
-            bottom_right: Some(globals::DARK_GRAY),
-            width: globals::PIXEL_SIZE,
-        },
-    ];
+    let dyn_border = theme.inset_border2.clone().unwrap_or_else(|| theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone()));
 
-    CustomContainer::new(contents).layered_border(borders).background(globals::GRAY)
+    match dyn_border {
+        DynamicBorder::Layered(borders) =>
+            CustomContainer::new(contents).layered_border(borders).background(globals::GRAY),
+        DynamicBorder::Normal(style) =>
+            CustomContainer::new(contents).style(style).background(globals::GRAY),
+        _ => unimplemented!(),
+    }
 }
 
-pub fn inset_content_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>
-)
-    -> CustomContainer<'a, Message, Theme, Renderer>
-    where
-        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-        Theme: iced::theme::Base
+pub fn inset_content_container<'a, Message, Renderer>(
+    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
+	theme: &Theme
+) -> CustomContainer<'a, Message, Renderer>
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
-    let borders = [
-        LayeredBorder {
-            top_left: Some(globals::DARK_GRAY),
-            bottom_right: Some(globals::WHITE),
-            width: globals::PIXEL_SIZE,
-        },
-        LayeredBorder {
-            top_left: Some(globals::BLACK),
-            bottom_right: Some(globals::GRAY),
-            width: globals::PIXEL_SIZE,
-        },
-    ];
+    let dyn_border = theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone());
 
-    CustomContainer::new(contents).layered_border(borders).background(globals::WHITE)
+    match dyn_border {
+        DynamicBorder::Layered(borders) =>
+            CustomContainer::new(contents).layered_border(borders).background(globals::WHITE),
+        DynamicBorder::Normal(style) =>
+            CustomContainer::new(contents).style(style).background(globals::WHITE),
+        _ => unimplemented!(),
+    }
 }
 
 pub fn draw_borders<'b, Renderer>(

@@ -1,15 +1,13 @@
 use iced::{
     Element,
     Point,
-    Theme,
     Transformation,
     Vector,
-    advanced::{ Renderer, Widget, layout, widget::tree },
+    advanced::{ Widget, layout, widget::tree },
     widget::Id,
 };
 
 use crate::{
-    Message,
     mouse_state::MouseState,
     utils::{ globals, math::clamp_f32, extensions::point::as_vector },
 };

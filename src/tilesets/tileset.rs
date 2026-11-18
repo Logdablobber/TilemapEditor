@@ -42,7 +42,6 @@ pub struct TilesetData {
     /// If a initialization of a [`Tileset`] is attempted when this is [`None`], the [`Tileset::new`] method will return [`None`]
     pub source_file: Option<PathBuf>,
 
-    // TODO: Make this work better in the properties menu
     pub tile_width: u32,
     pub tile_height: u32,
 

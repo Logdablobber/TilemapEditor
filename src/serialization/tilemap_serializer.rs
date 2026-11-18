@@ -3,7 +3,6 @@ use std::{ fs::File, io::{ Read, Write as _ }, path::Path };
 use crate::{ log, tilemap::tilemap_world::TilemapWorld };
 
 pub fn serialize(world: &TilemapWorld, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    // TODO: make tileset source image paths local
     let serialized = serde_json::to_string_pretty(world)?;
 
     let mut file = File::create(path)?;
