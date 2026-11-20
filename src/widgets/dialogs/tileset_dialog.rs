@@ -27,7 +27,7 @@ use crate::{
         operations::list_operations,
         primitives::{
             custom_container::inset_content_container,
-            custom_scrollable:: custom_scrollable ,
+            custom_scrollable::custom_scrollable,
             default_button::default_button,
             reorderable_list::ReorderableList,
         },
@@ -62,7 +62,8 @@ impl Dialog for TilesetDialog {
                                             Arc::new(TilesetDialogEvent::SelectItem(index))
                                         )
                                     )
-                                )
+                                ),
+                            theme
                         ),
                         theme
                     )

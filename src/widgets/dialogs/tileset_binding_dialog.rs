@@ -32,7 +32,7 @@ impl Dialog for TilesetBindingDialog {
         "Missing Tilesets"
     }
 
-    fn view<'a>(&'a self, _theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
+    fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let mut items = Vec::with_capacity(self.tilesets_to_bind.len());
 
         for (tileset, i) in self.tilesets_to_bind.keys().zip(0..self.tilesets_to_bind.len()) {
@@ -72,7 +72,7 @@ impl Dialog for TilesetBindingDialog {
         container(
             column([
                 text("Manual Binding Required").into(),
-                custom_scrollable(column(items)).into(),
+                custom_scrollable(column(items), theme).into(),
                 default_button("Confirm").on_press_maybe(confirm_message).into(),
             ])
                 .align_x(Horizontal::Center)

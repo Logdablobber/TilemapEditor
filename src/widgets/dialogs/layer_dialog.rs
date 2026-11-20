@@ -20,7 +20,7 @@ use crate::{
         tilemap_world::TilemapWorld,
     }, updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent }, utils::{ globals, id::{ self, ID } }, widgets::{
         dialog_panel::Dialog, operations::list_operations, primitives::{
-            custom_container::inset_content_container, custom_scrollable::{CustomScrollable, Direction, Scrollbar, custom_scrollable}, default_button::default_button, dropdown::Dropdown, reorderable_list::ReorderableList,
+            custom_container::inset_content_container, custom_scrollable::custom_scrollable, default_button::default_button, dropdown::Dropdown, reorderable_list::ReorderableList,
         }, property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
@@ -69,7 +69,8 @@ impl Dialog for LayerDialog {
                                             Arc::new(LayerDialogEvent::SelectItem(index))
                                         )
                                     )
-                                )
+                                ),
+							theme
                         ),
                         theme
                     )

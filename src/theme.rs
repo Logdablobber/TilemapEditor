@@ -11,9 +11,15 @@ use iced::{
 
 use crate::{
     utils::globals,
-    widgets::primitives::custom_container::{ DynamicBorder, LayeredBorder },
+    widgets::primitives::custom_container::{
+        DitheredBackground,
+        DynamicBackground,
+        DynamicBorder,
+        LayeredBorder,
+    },
 };
 
+// TODO: Add defaults as docstrings
 #[derive(Default, Clone, Debug)]
 pub struct Theme {
     pub mode: theme::Mode,
@@ -48,8 +54,13 @@ pub struct Theme {
     pub button_pressed_border: Option<DynamicBorder>,
 
     pub scroll_area_border: Option<DynamicBorder>,
+    pub scrollbar_background: Option<DynamicBackground>,
     pub scroller_border: Option<DynamicBorder>,
+    // defaults to
     pub autoscroll_border: Option<DynamicBorder>,
+    pub scrollbar_width: f32,
+    /// defaults to scrollbar_width
+    pub scroller_width: Option<f32>,
 }
 
 impl theme::Base for Theme {
@@ -432,7 +443,16 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
         ),
 
         scroll_area_border: Some(DynamicBorder::None),
+        scrollbar_background: Some(
+            DynamicBackground::Dithered(DitheredBackground {
+                background: globals::WHITE,
+                dither_color: globals::GRAY,
+                dither_size: globals::PIXEL_SIZE,
+            })
+        ),
         scroller_border: Some(extruded_border2),
         autoscroll_border: Some(DynamicBorder::None),
+        scrollbar_width: globals::PIXEL_SIZE * 18.0,
+        scroller_width: Some(globals::PIXEL_SIZE * 16.0),
     }
 });

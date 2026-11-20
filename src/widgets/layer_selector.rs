@@ -1,12 +1,20 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::{ Element, Length, Renderer, widget::{ column, container, row, text } };
+use iced::{ Element, Length, Renderer, widget::{ checkbox, column, container, row, text } };
 
 use crate::{
-    Message, TilemapEvent, theme::Theme, tilemap::tilemap_world::TilemapWorld, utils::globals, widgets::{
+    Message,
+    TilemapEvent,
+    theme::Theme,
+    tilemap::tilemap_world::TilemapWorld,
+    utils::globals,
+    widgets::{
         primitives::{
-            custom_container::{ inset_container, inset_content_container }, custom_scrollable::custom_scrollable, list_select,
-        }, tilemap_canvas::MapSelectionState,
+            custom_container::{ inset_container, inset_content_container },
+            custom_scrollable::custom_scrollable,
+            list_select,
+        },
+        tilemap_canvas::MapSelectionState,
     },
 };
 
@@ -41,10 +49,9 @@ pub fn view<'a>(
 
         let item = container(
             row![
-                // TODO: Implement checkbox
-                // checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
-                //     Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
-                // ),
+                checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
+                    Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
+                ),
                 text(name)
             ]
         )
@@ -71,7 +78,8 @@ pub fn view<'a>(
                 custom_scrollable(
                     list_select::view(items, |index|
                         Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
-                    )
+                    ),
+                    theme
                 ),
                 theme
             )

@@ -36,15 +36,30 @@ use iced::{
     window,
 };
 
-use crate::{ log, theme::Theme, widgets::primitives::custom_container::{ self, DynamicBorder } };
+use crate::{
+    log,
+    theme::Theme,
+    widgets::primitives::custom_container::{
+        self,
+        DynamicBackground,
+        DynamicBorder,
+    },
+};
 
 pub fn custom_scrollable<'a, Message, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>
+    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    theme: &Theme
 ) -> CustomScrollable<'a, Message, Renderer>
     where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     CustomScrollable::new(content)
-        .direction(Direction::Vertical(Scrollbar::new()))
+        .direction(
+            Direction::Vertical(
+                Scrollbar::new()
+                    .width(theme.scrollbar_width)
+                    .scroller_width(theme.scroller_width.unwrap_or(theme.scrollbar_width))
+            )
+        )
         .width(Length::Fill)
         .height(Length::Fill)
 }
@@ -350,7 +365,7 @@ impl Scrollbar {
 /// on a given axis.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Anchor {
-    /// Scroller is anchoer to the start of the [`Viewport`].
+    /// Scroller is anchor to the start of the [`Viewport`].
     #[default]
     Start,
     /// Content is aligned to the end of the [`Viewport`].
@@ -1080,7 +1095,7 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                         renderer,
                         viewport,
                         &scrollbar.bounds,
-                        style.background.unwrap_or(Background::Color(Color::TRANSPARENT)),
+                        style.background.unwrap_or(Background::Color(Color::TRANSPARENT).into()),
                         &style.border
                     );
                 }
@@ -1092,8 +1107,6 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                     (style.scroller.background != Background::Color(Color::TRANSPARENT) ||
                         style.scroller.border != DynamicBorder::None)
                 {
-                    log!("{:?}, {:?}", scrollbar.bounds, scroller.bounds);
-
                     let _ = custom_container::draw_borders(
                         renderer,
                         viewport,
@@ -1120,20 +1133,21 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                     }
 
                     if let (Some(x), Some(y)) = (scrollbars.x, scrollbars.y) {
-                        let background = style.gap.or(style.container.background);
+                        let background = style.gap.or_else(||
+                            style.container.background.map(|bg| bg.into())
+                        );
 
                         if let Some(background) = background {
-                            renderer.fill_quad(
-                                renderer::Quad {
-                                    bounds: Rectangle {
-                                        x: y.bounds.x,
-                                        y: x.bounds.y,
-                                        width: y.bounds.width,
-                                        height: x.bounds.height,
-                                    },
-                                    ..renderer::Quad::default()
-                                },
-                                background
+                            custom_container::draw_background(
+                                renderer,
+                                background,
+                                &(Rectangle {
+                                    x: y.bounds.x,
+                                    y: x.bounds.y,
+                                    width: y.bounds.width,
+                                    height: x.bounds.height,
+                                }),
+                                viewport
                             );
                         }
                     }
@@ -1299,7 +1313,7 @@ impl<Message, Renderer> Overlay<Message, Theme, Renderer>
                 renderer,
                 &Rectangle::INFINITE,
                 &bounds,
-                style.background,
+                style.background.clone(),
                 &style.border
             );
 
@@ -2014,7 +2028,7 @@ pub struct Style {
     /// The horizontal [`Rail`] appearance.
     pub horizontal_rail: Rail,
     /// The [`Background`] of the gap between a horizontal and vertical scrollbar.
-    pub gap: Option<Background>,
+    pub gap: Option<DynamicBackground>,
     /// The appearance of the [`AutoScroll`] overlay.
     pub auto_scroll: AutoScroll,
 }
@@ -2023,7 +2037,7 @@ pub struct Style {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rail {
     /// The [`Background`] of a scrollbar.
-    pub background: Option<Background>,
+    pub background: Option<DynamicBackground>,
     /// The [`DynamicBorder`] of a scrollbar.
     pub border: DynamicBorder,
     /// The appearance of the [`Scroller`] of a scrollbar.
@@ -2034,7 +2048,7 @@ pub struct Rail {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scroller {
     /// The [`Background`] of the scroller.
-    pub background: Background,
+    pub background: DynamicBackground,
     /// The [`DynamicBorder`] of the scroller.
     pub border: DynamicBorder,
 }
@@ -2043,10 +2057,10 @@ pub struct Scroller {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AutoScroll {
     /// The [`Background`] of the [`AutoScroll`] overlay.
-    pub background: Background,
+    pub background: DynamicBackground,
     /// The [`DynamicBorder`] of the [`AutoScroll`] overlay.
     pub border: DynamicBorder,
-    /// Thje [`Shadow`] of the [`AutoScroll`] overlay.
+    /// The [`Shadow`] of the [`AutoScroll`] overlay.
     pub shadow: Shadow,
     /// The [`Color`] for the arrow icons of the [`AutoScroll`] overlay.
     pub icon: Color,
@@ -2084,7 +2098,7 @@ impl Catalog for Theme {
 /// The default style of a [`Scrollable`].
 pub fn default(theme: &Theme, status: scrollable::Status) -> Style {
     let scrollbar = Rail {
-        background: Some(theme.light_background.into()),
+        background: theme.scrollbar_background.clone(),
         border: theme.scroll_area_border.clone().unwrap_or_else(|| theme.default_border.clone()),
         scroller: Scroller {
             background: theme.background.into(),

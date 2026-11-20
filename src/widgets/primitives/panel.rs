@@ -1,4 +1,4 @@
-use iced::{ Element, Length, Padding, mouse, theme, widget::{ Space, column, mouse_area, row } };
+use iced::{ Element, Length, Padding, mouse, widget::{ Space, column, mouse_area, row } };
 
 use crate::{
     InputEvent,

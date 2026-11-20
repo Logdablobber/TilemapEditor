@@ -9,10 +9,17 @@ use iced::{
 };
 
 use crate::{
-    ASSETS, Message, theme::Theme, utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint }, globals }, widgets::{
+    ASSETS,
+    Message,
+    theme::Theme,
+    utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint }, globals },
+    widgets::{
         primitives::{
-            custom_container::{ extruded_container, inset_container2 }, custom_scrollable::custom_scrollable, default_button::{ DefaultButton, default_button },
-        }, property_editor::property::{ Property, PropertyGroup, PropertyType },
+            custom_container::{ extruded_container, inset_container2 },
+            custom_scrollable::custom_scrollable,
+            default_button::{ DefaultButton, default_button },
+        },
+        property_editor::property::{ Property, PropertyGroup, PropertyType },
     },
 };
 
@@ -27,7 +34,8 @@ pub fn view(
                     .into_iter()
                     .map(|v| view_group(v, theme))
                     .collect::<Vec<_>>()
-            )
+            ),
+            theme
         ).into();
     }
 

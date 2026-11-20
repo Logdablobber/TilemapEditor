@@ -59,7 +59,8 @@ impl Dialog for ObjectDialog {
                                             Arc::new(ObjectDialogEvent::SelectItem(index))
                                         )
                                     )
-                                )
+                                ),
+							theme
                         ),
                         theme
                     )

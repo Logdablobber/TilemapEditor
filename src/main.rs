@@ -6,7 +6,6 @@ use std::rc::Rc;
 use std::sync::LazyLock;
 use std::fmt::Debug;
 
-use iced::advanced::Widget;
 use iced::window::Settings;
 use iced::{ Element, Length, Renderer, Size, Subscription, Task, keyboard };
 use iced::widget::{ Id, Space, Stack, column, pane_grid, row, themer };
