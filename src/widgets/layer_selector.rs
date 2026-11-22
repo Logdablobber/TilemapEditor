@@ -85,6 +85,7 @@ pub fn view<'a>(
             )
                 .height(item_height * 8.0)
                 .clip(true)
+				.pad_border(true)
                 .into(),
         ]),
         theme

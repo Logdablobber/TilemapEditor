@@ -5,17 +5,18 @@ use iced::{
     Border,
     Color,
     Font,
+    Shadow,
     theme,
     widget::{ checkbox, container, float, pane_grid, svg, text, text_input },
 };
 
 use crate::{
+    ASSETS,
+    brush::tile_brush::DynamicIcon,
     utils::globals,
-    widgets::primitives::custom_container::{
-        DitheredBackground,
-        DynamicBackground,
-        DynamicBorder,
-        LayeredBorder,
+    widgets::primitives::{
+        custom_container::{ DitheredBackground, DynamicBackground, DynamicBorder, LayeredBorder },
+        custom_scrollable::ScrollButtons,
     },
 };
 
@@ -46,7 +47,7 @@ pub struct Theme {
     pub inset_border: Option<DynamicBorder>,
     pub extruded_border: Option<DynamicBorder>,
     pub extruded_border2: Option<DynamicBorder>,
-    pub inset_content_container: Option<DynamicBorder>,
+    pub inset_content_border: Option<DynamicBorder>,
 
     pub button_border: Option<DynamicBorder>,
     pub button_disabled_border: Option<DynamicBorder>,
@@ -61,6 +62,9 @@ pub struct Theme {
     pub scrollbar_width: f32,
     /// defaults to scrollbar_width
     pub scroller_width: Option<f32>,
+
+    pub scroll_buttons: Option<ScrollButtons>,
+    pub scroll_buttons_size: Option<f32>,
 }
 
 impl theme::Base for Theme {
@@ -328,6 +332,21 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
         ]
     );
 
+    let button_border = DynamicBorder::Layered(
+        vec![
+            LayeredBorder {
+                top_left: Some(globals::WHITE),
+                bottom_right: Some(globals::BLACK),
+                width: globals::PIXEL_SIZE,
+            },
+            LayeredBorder {
+                top_left: None,
+                bottom_right: Some(globals::DARK_GRAY),
+                width: globals::PIXEL_SIZE,
+            }
+        ]
+    );
+
     Theme {
         name: "Windows 95",
         mode: theme::Mode::Light,
@@ -355,7 +374,7 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
         extruded_border: Some(extruded_border),
         extruded_border2: Some(extruded_border2.clone()),
 
-        inset_content_container: Some(
+        inset_content_border: Some(
             DynamicBorder::Layered(
                 vec![
                     LayeredBorder {
@@ -372,43 +391,8 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
             )
         ),
 
-        button_border: Some(
-            DynamicBorder::Layered(
-                vec![
-                    LayeredBorder {
-                        top_left: Some(globals::WHITE),
-                        bottom_right: Some(globals::BLACK),
-                        width: globals::PIXEL_SIZE,
-                    },
-                    LayeredBorder {
-                        top_left: None,
-                        bottom_right: Some(globals::DARK_GRAY),
-                        width: globals::PIXEL_SIZE,
-                    }
-                ]
-            )
-        ),
-        button_hovered_border: Some(
-            DynamicBorder::Layered(
-                vec![
-                    LayeredBorder {
-                        top_left: Some(globals::BLACK),
-                        bottom_right: Some(globals::BLACK),
-                        width: globals::PIXEL_SIZE,
-                    },
-                    LayeredBorder {
-                        top_left: Some(globals::WHITE),
-                        bottom_right: Some(globals::BLACK),
-                        width: globals::PIXEL_SIZE,
-                    },
-                    LayeredBorder {
-                        top_left: None,
-                        bottom_right: Some(globals::DARK_GRAY),
-                        width: globals::PIXEL_SIZE,
-                    }
-                ]
-            )
-        ),
+        button_border: Some(button_border.clone()),
+        button_hovered_border: Some(button_border.clone()),
         button_pressed_border: Some(
             DynamicBorder::Layered(
                 vec![
@@ -450,9 +434,19 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
                 dither_size: globals::PIXEL_SIZE,
             })
         ),
-        scroller_border: Some(extruded_border2),
+        scroller_border: Some(extruded_border2.clone()),
         autoscroll_border: Some(DynamicBorder::None),
-        scrollbar_width: globals::PIXEL_SIZE * 18.0,
+        scrollbar_width: globals::PIXEL_SIZE * 16.0,
         scroller_width: Some(globals::PIXEL_SIZE * 16.0),
+
+        scroll_buttons: Some(ScrollButtons {
+            background: globals::GRAY.into(),
+            border: extruded_border2,
+            shadow: Shadow::default(),
+            icon: globals::BLACK,
+            scroll_image: DynamicIcon::Svg(ASSETS.svgs["win95-scroll"].clone()),
+			bottom_image: Some(DynamicIcon::Svg(ASSETS.svgs["win95-scroll-down"].clone()))
+        }),
+        scroll_buttons_size: Some(globals::PIXEL_SIZE * 16.0),
     }
 });

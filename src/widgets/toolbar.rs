@@ -7,7 +7,7 @@ use iced::{
 };
 
 use crate::{
-    ASSETS, Message, brush::tile_brush::{ BrushIcon, TileBrush }, theme::Theme, tile_selection::TileSelection, updating::{ tilemap::TilemapEvent, world::WorldEvent }, utils::globals, widgets::primitives::default_button::default_button,
+    ASSETS, Message, brush::tile_brush::{ DynamicIcon, TileBrush }, theme::Theme, tile_selection::TileSelection, updating::{ tilemap::TilemapEvent, world::WorldEvent }, utils::globals, widgets::primitives::default_button::default_button,
 };
 
 pub fn view<'a, Renderer>(
@@ -38,12 +38,12 @@ pub fn view<'a, Renderer>(
         let icon = brushes[i].get_icon();
 
         let button_content: Element<'a, Message, Theme, Renderer> = match icon {
-            BrushIcon::Image(handle) =>
+            DynamicIcon::Image(handle) =>
                 image(handle)
                     .width(Length::Fixed((icon_size * 3.0) / 4.0))
                     .height(Length::Fixed((icon_size * 3.0) / 4.0))
                     .into(),
-            BrushIcon::Svg(handle) =>
+            DynamicIcon::Svg(handle) =>
                 svg(handle)
                     .width(Length::Fixed((icon_size * 3.0) / 4.0))
                     .height(Length::Fixed((icon_size * 3.0) / 4.0))

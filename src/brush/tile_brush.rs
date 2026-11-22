@@ -10,7 +10,8 @@ use crate::{
     utils::extensions::rectangle::contains_pt,
 };
 
-pub enum BrushIcon {
+#[derive(Debug, Clone, PartialEq)]
+pub enum DynamicIcon {
     Image(image::Handle),
     Svg(svg::Handle),
 }
@@ -28,7 +29,7 @@ pub trait TileBrush: Sync + Send + std::fmt::Debug {
         state: &TileSelection
     ) -> Vec<TileSelectionPoint>;
 
-    fn get_icon(&self) -> BrushIcon;
+    fn get_icon(&self) -> DynamicIcon;
 
     fn mouse_down(
         &mut self,
@@ -129,8 +130,8 @@ impl TileBrush for DefaultBrush {
         true
     }
 
-    fn get_icon(&self) -> BrushIcon {
-        BrushIcon::Svg(ASSETS.svgs["paint"].clone())
+    fn get_icon(&self) -> DynamicIcon {
+        DynamicIcon::Svg(ASSETS.svgs["paint"].clone())
     }
 }
 
@@ -298,7 +299,7 @@ impl TileBrush for FillBrush {
         vec![]
     }
 
-    fn get_icon(&self) -> BrushIcon {
-        BrushIcon::Svg(ASSETS.svgs["fill"].clone())
+    fn get_icon(&self) -> DynamicIcon {
+        DynamicIcon::Svg(ASSETS.svgs["fill"].clone())
     }
 }

@@ -77,6 +77,7 @@ impl Dialog for LayerDialog {
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
                         .clip(true)
+						.pad_border(true)
                         .into(),
 
                     Space::new().width(5.0).into(),

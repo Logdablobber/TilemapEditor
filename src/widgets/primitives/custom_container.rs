@@ -99,6 +99,7 @@ pub struct CustomContainer<'a, Message, Renderer = iced::Renderer>
     horizontal_alignment: alignment::Horizontal,
     vertical_alignment: alignment::Vertical,
     clip: bool,
+    pad_border: bool,
     content: Element<'a, Message, Theme, Renderer>,
     /// these are drawn from the outside-in where the first item is the outer border
     border: DynamicBorder,
@@ -125,6 +126,7 @@ impl<'a, Message, Renderer> CustomContainer<'a, Message, Renderer>
             horizontal_alignment: alignment::Horizontal::Left,
             vertical_alignment: alignment::Vertical::Top,
             clip: false,
+            pad_border: false,
             content: content,
             border: DynamicBorder::None,
             background: None,
@@ -242,9 +244,15 @@ impl<'a, Message, Renderer> CustomContainer<'a, Message, Renderer>
 
     /// Sets whether the contents of the [`CustomContainer`] should be clipped on
     /// overflow.
-    #[allow(unused)]
     pub fn clip(mut self, clip: bool) -> Self {
         self.clip = clip;
+        self
+    }
+
+    /// Sets whether the contents of the [`CustomContainer`] should be should be
+    /// padded based on the size of the [`DynamicBorder`].
+    pub fn pad_border(mut self, pad: bool) -> Self {
+        self.pad_border = pad;
         self
     }
 
@@ -307,14 +315,50 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         renderer: &Renderer,
         limits: &layout::Limits
     ) -> layout::Node {
+        let padding = if !self.pad_border {
+            self.padding
+        } else {
+            match &self.border {
+                DynamicBorder::Layered(borders) => {
+                    let mut top_left = 0.0;
+                    let mut bottom_right = 0.0;
+
+                    for border in borders {
+                        if border.top_left.is_some() {
+                            top_left += border.width;
+                        }
+
+                        if border.bottom_right.is_some() {
+                            bottom_right += border.width;
+                        }
+                    }
+
+                    Padding::default()
+                        .top(self.padding.top + top_left)
+                        .left(self.padding.left + top_left)
+                        .bottom(self.padding.bottom + bottom_right)
+                        .right(self.padding.right + bottom_right)
+                }
+                DynamicBorder::Normal(style) if style.border.width != 0.0 => {
+                    let border_width = style.border.width;
+
+                    Padding::default()
+                        .top(self.padding.top + border_width)
+                        .left(self.padding.left + border_width)
+                        .bottom(self.padding.bottom + border_width)
+                        .right(self.padding.right + border_width)
+                }
+                _ => self.padding,
+            }
+        };
+
         widget::container::layout(
             limits,
             self.width,
             self.height,
             self.max_width,
             self.max_height,
-            // TODO: increase padding by border size
-            self.padding,
+            padding,
             self.horizontal_alignment,
             self.vertical_alignment,
             |limits| { self.content.as_widget_mut().layout(tree, renderer, limits) }
@@ -488,7 +532,7 @@ pub fn inset_container2<'a, Message, Renderer>(
     let dyn_border = theme.extruded_border2
         .clone()
         .unwrap_or_else(||
-            theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
+            theme.extruded_border.clone().unwrap_or_else(|| theme.default_border.clone())
         );
 
     match dyn_border {
@@ -506,7 +550,11 @@ pub fn inset_content_container<'a, Message, Renderer>(
 ) -> CustomContainer<'a, Message, Renderer>
     where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
-    let dyn_border = theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone());
+    let dyn_border = theme.inset_content_border
+        .clone()
+        .unwrap_or_else(||
+            theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
+        );
 
     match dyn_border {
         DynamicBorder::Layered(borders) =>
@@ -534,8 +582,8 @@ pub fn draw_borders<'b, Renderer>(
             let (mut pos, mut size) = Default::default();
 
             renderer.with_layer(*viewport, |renderer| {
-                let mut frame = canvas::Frame::new(renderer, viewport.size());
-				frame.translate(offset);
+                let mut frame = canvas::Frame::with_bounds(renderer, *viewport);
+                frame.translate(offset);
 
                 // if the top left or top right border is None,
                 // then we do not add inset
@@ -584,7 +632,7 @@ pub fn draw_borders<'b, Renderer>(
                 draw_background(renderer, background, &Rectangle::new(pos, size), viewport);
             });
 
-            return Rectangle::new(pos + offset, size);
+            return Rectangle::new(pos, size);
         }
         DynamicBorder::Normal(style) => {
             container::draw_background(renderer, style, *bounds);
@@ -616,16 +664,13 @@ pub fn draw_background<'b, Renderer>(
     match background {
         DynamicBackground::Normal(background) => {
             renderer.with_layer(*viewport, |renderer| {
-                renderer.with_translation(
-                    bounds.position().as_vector(),
-                    |renderer| {
-                        let mut frame = canvas::Frame::new(renderer, bounds.size());
+                renderer.with_translation(bounds.position().as_vector(), |renderer| {
+                    let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-                        frame.fill_rectangle(Point::ORIGIN, bounds.size(), background.to_fill());
+                    frame.fill_rectangle(Point::ORIGIN, bounds.size(), background.to_fill());
 
-                        renderer.draw_geometry(frame.into_geometry());
-                    }
-                );
+                    renderer.draw_geometry(frame.into_geometry());
+                });
             });
         }
         DynamicBackground::Dithered(dither) => {
@@ -653,35 +698,32 @@ pub fn dither_rect<'b, Renderer>(
     where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     renderer.with_layer(*viewport, |renderer| {
-        renderer.with_translation(
-            bounds.position().as_vector(),
-            |renderer| {
-                let mut frame = canvas::Frame::new(renderer, bounds.size());
+        renderer.with_translation(bounds.position().as_vector(), |renderer| {
+            let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-                frame.fill_rectangle(Point::ORIGIN, bounds.size(), background);
+            frame.fill_rectangle(Point::ORIGIN, bounds.size(), background);
 
-                let segments = [dither_size, dither_size];
+            let segments = [dither_size, dither_size];
 
-                let mut stroke = Stroke::default().with_color(dither).with_width(dither_size);
-                stroke.line_dash = LineDash {
-                    segments: &segments,
-                    offset: 0,
-                };
+            let mut stroke = Stroke::default().with_color(dither).with_width(dither_size);
+            stroke.line_dash = LineDash {
+                segments: &segments,
+                offset: 0,
+            };
 
-                let line_count = (bounds.width / dither_size).ceil() as usize;
-                for i in 0..line_count {
-                    let i_f32 = i as f32;
+            let line_count = (bounds.width / dither_size).ceil() as usize;
+            for i in 0..line_count {
+                let i_f32 = i as f32;
 
-                    let x = i_f32 * dither_size + dither_size * 0.5;
-					let y = if i % 2 == 0 { dither_size } else { 0.0};
+                let x = i_f32 * dither_size + dither_size * 0.5;
+                let y = if i % 2 == 0 { dither_size } else { 0.0 };
 
-                    let path = path::Path::line(Point::new(x, y), Point::new(x, y + bounds.height));
+                let path = path::Path::line(Point::new(x, y), Point::new(x, y + bounds.height));
 
-                    frame.stroke(&path, stroke);
-                }
-
-                renderer.draw_geometry(frame.into_geometry());
+                frame.stroke(&path, stroke);
             }
-        );
+
+            renderer.draw_geometry(frame.into_geometry());
+        });
     });
 }

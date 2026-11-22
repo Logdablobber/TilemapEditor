@@ -210,7 +210,7 @@ impl Editor {
         let mut content: Vec<Element<'_, Message, Theme, Renderer>> = vec![
             extruded_container(
                 column![
-                    Space::new().height(globals::PIXEL_SIZE * 20.0),
+                    Space::new().height(globals::PIXEL_SIZE * 16.0),
                     row![
                         sidebar::view(
                             self.editing_world,
@@ -228,7 +228,7 @@ impl Editor {
                             toolbar::view(
                                 &self.tile_selection,
                                 self.theme.icon_spacing,
-                                globals::PIXEL_SIZE * 15.0,
+                                globals::PIXEL_SIZE * 32.0,
                                 &self.brushes,
                                 self.selected_brush
                             ),
@@ -253,6 +253,7 @@ impl Editor {
                                 .width(Length::Fill)
                                 .height(Length::Fill)
                                 .clip(true)
+								.pad_border(true)
                                 .into(),
                         ])
                     ]
@@ -267,6 +268,7 @@ impl Editor {
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .clip(true)
+				.pad_border(true)
                 .into()
         ];
 

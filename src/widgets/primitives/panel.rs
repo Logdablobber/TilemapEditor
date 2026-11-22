@@ -29,6 +29,7 @@ pub fn panel<'a, Renderer>(
                     .height(height)
                     .padding(padding)
                     .clip(true)
+					.pad_border(true)
             )
                 .on_scroll(|delta| Message::Input(InputEvent::ScrollEvent(delta)))
                 .on_press(

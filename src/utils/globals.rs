@@ -29,6 +29,6 @@ pub const GRAY: Color = Color::from_rgb8(192, 192, 192);
 pub const DARK_GRAY: Color = Color::from_rgb8(127, 127, 127);
 pub const LIGHT_GRAY: Color = Color::from_rgb8(223, 223, 223);
 
-pub const PIXEL_SIZE: f32 = 2.0;
+pub const PIXEL_SIZE: f32 = 1.0;
 
 pub const FONT: Font = Font::with_name("W95FA");
