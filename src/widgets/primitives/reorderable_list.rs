@@ -1,14 +1,7 @@
 use std::fmt::Display;
 
 use iced::{
-    Element,
-    Length,
-    Point,
-    Rectangle,
-    Renderer,
-    Size,
-    Vector,
-    advanced::{
+    Color, Element, Length, Point, Rectangle, Renderer, Size, Vector, advanced::{
         Layout,
         Overlay,
         Renderer as _,
@@ -17,8 +10,7 @@ use iced::{
         layout,
         overlay,
         widget,
-    },
-    widget::Id,
+    }, widget::Id,
 };
 
 use crate::{ Message, theme::Theme, utils::{extensions::vector::as_point, globals, math::clamp_f32} };
@@ -153,10 +145,12 @@ impl<T> Widget<Message, Theme, Renderer> for ReorderableList<'_, T> where T: Dis
                     let mut frame = renderer.new_frame(item_bounds);
 
 					// TODO: Re-theme this
+					// * For Win95, this should be a dark blue box around selected text
+					// * And White text
                     let background = if self.selected_index == i {
                         theme.background
                     } else {
-                        theme.dark_background
+                        Color::TRANSPARENT
                     };
 
                     if state.grabbed_index.is_some_and(|value| value == i) {

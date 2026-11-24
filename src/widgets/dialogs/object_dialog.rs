@@ -46,12 +46,14 @@ impl Dialog for ObjectDialog {
     fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_object = self.objects.get(self.selected_index);
 
+		let item_height = globals::PIXEL_SIZE * 24.0;
+
         container(
             column![
                 row([
                     inset_content_container(
                         custom_scrollable(
-                            ReorderableList::new(&self.objects, 30.0, 30.0, Id::new("objects"))
+                            ReorderableList::new(&self.objects, 30.0, item_height, Id::new("objects"))
                                 .selected_index(self.selected_index)
                                 .on_selected(|index|
                                     Message::Dialog(
@@ -61,7 +63,7 @@ impl Dialog for ObjectDialog {
                                     )
                                 ),
 							theme
-                        ),
+                        ).y_step_size(item_height),
                         theme
                     )
                         .width(Length::FillPortion(1))

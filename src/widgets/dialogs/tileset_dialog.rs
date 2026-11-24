@@ -10,19 +10,11 @@ use iced::{
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    load_tileset,
-    log,
-    theme::Theme,
-    tilemap::tilemap_world::TilemapWorld,
-    tilesets::tileset::TilesetData,
-    updating::{
+    ASSETS, Message, load_tileset, log, theme::Theme, tilemap::tilemap_world::TilemapWorld, tilesets::tileset::TilesetData, updating::{
         dialog::{ DialogsEvent, TilesetDialogEvent },
         state::StateEvent,
         tileset::TilesetEvent,
-    },
-    widgets::{
+    }, utils::globals, widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
         primitives::{
@@ -49,12 +41,14 @@ impl Dialog for TilesetDialog {
     fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_tileset = self.tilesets.get(self.selected_index);
 
+		let item_height = globals::PIXEL_SIZE * 24.0;
+
         container(
             column![
                 row([
                     inset_content_container(
                         custom_scrollable(
-                            ReorderableList::new(&self.tilesets, 30.0, 30.0, Id::new("tilesets"))
+                            ReorderableList::new(&self.tilesets, 30.0, item_height, Id::new("tilesets"))
                                 .selected_index(self.selected_index)
                                 .on_selected(|index|
                                     Message::Dialog(
@@ -64,7 +58,7 @@ impl Dialog for TilesetDialog {
                                     )
                                 ),
                             theme
-                        ),
+                        ).y_step_size(item_height),
                         theme
                     )
                         .width(Length::FillPortion(1))

@@ -56,12 +56,14 @@ impl Dialog for LayerDialog {
     fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_layer = self.layers.get(self.selected_index);
 
+		let item_height = globals::PIXEL_SIZE * 24.0;
+
         container(
             column![
                 row([
                     inset_content_container(
                         custom_scrollable(
-                            ReorderableList::new(&self.layers, 30.0, 30.0, Id::new("layers"))
+                            ReorderableList::new(&self.layers, 30.0, item_height, Id::new("layers"))
                                 .selected_index(self.selected_index)
                                 .on_selected(|index|
                                     Message::Dialog(
@@ -71,7 +73,7 @@ impl Dialog for LayerDialog {
                                     )
                                 ),
 							theme
-                        ),
+                        ).y_step_size(item_height),
                         theme
                     )
                         .width(Length::FillPortion(1))

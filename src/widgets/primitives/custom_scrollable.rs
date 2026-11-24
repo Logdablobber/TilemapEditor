@@ -22,20 +22,26 @@ use iced::{
         Shell,
         Text,
         Widget,
+        image,
         layout,
         overlay,
         renderer,
         svg,
-        image,
         text,
         widget::{ self, Operation, Tree, operation, tree },
     },
     alignment,
     border,
     keyboard,
-    mouse,
+    mouse::{ self, Button },
     touch,
-    widget::{ canvas, container, operation::{ AbsoluteOffset, RelativeOffset }, scrollable },
+    widget::{
+        button,
+        canvas,
+        container,
+        operation::{ AbsoluteOffset, RelativeOffset },
+        scrollable,
+    },
     window,
 };
 
@@ -43,23 +49,17 @@ use crate::{
     brush::tile_brush::DynamicIcon,
     log,
     theme::Theme,
-    widgets::primitives::custom_container::{ self, DynamicBackground, DynamicBorder },
+    widgets::primitives::{
+        custom_container::{ self, DynamicBackground, DynamicBorder },
+        default_button,
+    },
 };
-
-pub trait Renderer: text::Renderer +
-    iced::advanced::graphics::geometry::Renderer +
-    iced::advanced::svg::Renderer +
-    iced::advanced::image::Renderer {}
 
 pub fn custom_scrollable<'a, Message, Renderer>(
     content: impl Into<Element<'a, Message, Theme, Renderer>>,
     theme: &Theme
 ) -> CustomScrollable<'a, Message, Renderer>
-    where
-        Renderer: text::Renderer +
-            iced::advanced::graphics::geometry::Renderer +
-            iced::advanced::svg::Renderer +
-            iced::advanced::image::Renderer
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     CustomScrollable::new(content)
         .direction(
@@ -86,22 +86,26 @@ pub struct CustomScrollable<'a, Message, Renderer>
     on_scroll: Option<Box<dyn (Fn(Viewport) -> Message) + 'a>>,
     last_status: Option<scrollable::Status>,
     scroll_buttons_size: Option<f32>,
+    y_step_size: Option<f32>,
+    x_step_size: Option<f32>,
+    left_button_status: button::Status,
+    right_button_status: button::Status,
+    top_button_status: button::Status,
+    bottom_button_status: button::Status,
+    scroll_speed: f32,
+    button_scroll_amount: f32,
     class: StyleFn<'a, Theme>,
 }
 
 impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
-    where
-        Renderer: text::Renderer +
-            iced::advanced::graphics::geometry::Renderer +
-            iced::advanced::svg::Renderer +
-            iced::advanced::image::Renderer
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
 {
-    /// Creates a new vertical [`Scrollable`].
+    /// Creates a new vertical [`CustomScrollable`].
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         Self::with_direction(content, Direction::default())
     }
 
-    /// Creates a new [`Scrollable`] with the given [`Direction`].
+    /// Creates a new [`CustomScrollable`] with the given [`Direction`].
     pub fn with_direction(
         content: impl Into<Element<'a, Message, Theme, Renderer>>,
         direction: impl Into<Direction>
@@ -115,7 +119,15 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
             content: content.into(),
             on_scroll: None,
             last_status: None,
+            x_step_size: None,
+            y_step_size: None,
+            left_button_status: button::Status::Active,
+            right_button_status: button::Status::Active,
+            top_button_status: button::Status::Active,
+            bottom_button_status: button::Status::Active,
             scroll_buttons_size: None,
+            scroll_speed: 60.0,
+            button_scroll_amount: 0.6,
             class: <Theme as Catalog>::default(),
         }).enclose()
     }
@@ -255,9 +267,25 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
         self.scroll_buttons_size = size;
         self
     }
+
+    /// Sets the horizontal step size of the [`CustomScrollable`]
+    ///
+    /// By default, it is disabled and scrolling is smooth
+    pub fn x_step_size(mut self, size: f32) -> Self {
+        self.x_step_size = Some(size);
+        self
+    }
+
+    /// Sets the vertical step size of the [`CustomScrollable`]
+    ///
+    /// By default, it is disabled and scrolling is smooth
+    pub fn y_step_size(mut self, size: f32) -> Self {
+        self.y_step_size = Some(size);
+        self
+    }
 }
 
-/// The direction of [`Scrollable`].
+/// The direction of [`CustomScrollable`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Direction {
     /// Vertical scrolling
@@ -343,12 +371,12 @@ impl Default for Scrollbar {
 }
 
 impl Scrollbar {
-    /// Creates new [`Scrollbar`] for use in a [`Scrollable`].
+    /// Creates new [`Scrollbar`] for use in a [`CustomScrollable`].
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Create a [`Scrollbar`] with zero width to allow a [`Scrollable`] to scroll without a visible
+    /// Create a [`Scrollbar`] with zero width to allow a [`CustomScrollable`] to scroll without a visible
     /// scroller.
     pub fn hidden() -> Self {
         Self::default().width(0).scroller_width(0)
@@ -378,7 +406,7 @@ impl Scrollbar {
         self
     }
 
-    /// Sets whether the [`Scrollbar`] should be embedded in the [`Scrollable`], using
+    /// Sets whether the [`Scrollbar`] should be embedded in the [`CustomScrollable`], using
     /// the given spacing between itself and the contents.
     ///
     /// An embedded [`Scrollbar`] will always be displayed, will take layout space,
@@ -389,7 +417,7 @@ impl Scrollbar {
     }
 }
 
-/// The anchor of the scroller of the [`Scrollable`] relative to its [`Viewport`]
+/// The anchor of the scroller of the [`CustomScrollable`] relative to its [`Viewport`]
 /// on a given axis.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Anchor {
@@ -402,11 +430,7 @@ pub enum Anchor {
 
 impl<Message, Renderer> Widget<Message, Theme, Renderer>
     for CustomScrollable<'_, Message, Renderer>
-    where
-        Renderer: text::Renderer +
-            iced::advanced::graphics::geometry::Renderer +
-            iced::advanced::svg::Renderer +
-            iced::advanced::image::Renderer
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -538,7 +562,13 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
         let bounds = layout.bounds();
         let content_layout = layout.children().next().unwrap();
         let content_bounds = content_layout.bounds();
-        let translation = state.translation(self.direction, bounds, content_bounds);
+        let translation = state.translation(
+            self.direction,
+            bounds,
+            content_bounds,
+            self.x_step_size,
+            self.y_step_size
+        );
 
         operation.scrollable(self.id.as_ref(), bounds, content_bounds, translation, state);
 
@@ -604,6 +634,7 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
 
             if clear_transaction {
                 state.last_scrolled = None;
+                state.drop(bounds, content_bounds, self.x_step_size, self.y_step_size);
             }
         }
 
@@ -630,6 +661,15 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                                 content_bounds,
                                 shell
                             );
+
+                            shell.capture_event();
+                        }
+                    }
+
+                    | Event::Mouse(mouse::Event::ButtonReleased(Button::Left))
+                    | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                        if scrollbars.y.is_some() {
+                            state.drop(bounds, content_bounds, self.x_step_size, self.y_step_size);
 
                             shell.capture_event();
                         }
@@ -671,6 +711,7 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                     }
                     _ => {}
                 }
+                // Update scroll buttons
             } else if let Some(buttons_size) = self.scroll_buttons_size {
                 match event {
                     | Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
@@ -686,7 +727,8 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             );
 
                             if left_button.contains(cursor_position) {
-                                // TODO
+                                self.left_button_status = button::Status::Pressed;
+                                state.mouse_down = true;
                                 shell.capture_event();
                                 return;
                             }
@@ -697,7 +739,8 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             );
 
                             if right_button.contains(cursor_position) {
-                                // TODO
+                                self.right_button_status = button::Status::Pressed;
+                                state.mouse_down = true;
                                 shell.capture_event();
                                 return;
                             }
@@ -710,8 +753,10 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             );
 
                             if top_button.contains(cursor_position) {
-                                // TODO
+                                self.top_button_status = button::Status::Pressed;
+                                state.mouse_down = true;
                                 shell.capture_event();
+                                shell.request_redraw();
                                 return;
                             }
 
@@ -721,8 +766,242 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             );
 
                             if bottom_button.contains(cursor_position) {
-                                // TODO
+                                self.bottom_button_status = button::Status::Pressed;
+                                state.mouse_down = true;
                                 shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+                        }
+                    }
+
+                    | Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                    | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                        let Some(cursor_position) = cursor.position() else {
+                            return;
+                        };
+
+                        state.mouse_down = false;
+
+                        if let Some(x) = &scrollbars.x {
+                            let left_button = Rectangle::new(
+                                Point::new(x.bounds.x - buttons_size, x.bounds.y),
+                                Size::new(buttons_size, x.bounds.height)
+                            );
+
+                            if left_button.contains(cursor_position) {
+                                self.left_button_status = button::Status::Hovered;
+                                state.scroll(
+                                    Vector::new(
+                                        -self.x_step_size.unwrap_or(
+                                            self.scroll_speed * self.button_scroll_amount
+                                        ),
+                                        0.0
+                                    ),
+                                    bounds,
+                                    content_bounds
+                                );
+                                let _ = notify_scroll(
+                                    state,
+                                    &self.on_scroll,
+                                    bounds,
+                                    content_bounds,
+                                    shell
+                                );
+                                state.drop(
+                                    bounds,
+                                    content_bounds,
+                                    self.x_step_size,
+                                    self.y_step_size
+                                );
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+
+                            let right_button = Rectangle::new(
+                                Point::new(x.bounds.x + x.bounds.width, x.bounds.y),
+                                left_button.size()
+                            );
+
+                            if right_button.contains(cursor_position) {
+                                self.right_button_status = button::Status::Hovered;
+                                state.scroll(
+                                    Vector::new(
+                                        self.x_step_size.unwrap_or(
+                                            self.scroll_speed * self.button_scroll_amount
+                                        ),
+                                        0.0
+                                    ),
+                                    bounds,
+                                    content_bounds
+                                );
+                                let _ = notify_scroll(
+                                    state,
+                                    &self.on_scroll,
+                                    bounds,
+                                    content_bounds,
+                                    shell
+                                );
+
+                                state.drop(
+                                    bounds,
+                                    content_bounds,
+                                    self.x_step_size,
+                                    self.y_step_size
+                                );
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+                        }
+
+                        if let Some(y) = &scrollbars.y {
+                            let top_button = Rectangle::new(
+                                Point::new(y.bounds.x, y.bounds.y - buttons_size),
+                                Size::new(y.bounds.width, buttons_size)
+                            );
+
+                            if top_button.contains(cursor_position) {
+                                self.top_button_status = button::Status::Hovered;
+                                state.scroll(
+                                    Vector::new(
+                                        0.0,
+                                        -self.y_step_size.unwrap_or(
+                                            self.scroll_speed * self.button_scroll_amount
+                                        )
+                                    ),
+                                    bounds,
+                                    content_bounds
+                                );
+
+                                let _ = notify_scroll(
+                                    state,
+                                    &self.on_scroll,
+                                    bounds,
+                                    content_bounds,
+                                    shell
+                                );
+
+                                state.drop(
+                                    bounds,
+                                    content_bounds,
+                                    self.x_step_size,
+                                    self.y_step_size
+                                );
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+
+                            let bottom_button = Rectangle::new(
+                                Point::new(y.bounds.x, y.bounds.y + y.bounds.height),
+                                top_button.size()
+                            );
+
+                            if bottom_button.contains(cursor_position) {
+                                self.bottom_button_status = button::Status::Hovered;
+                                state.scroll(
+                                    Vector::new(
+                                        0.0,
+                                        self.y_step_size.unwrap_or(
+                                            self.scroll_speed * self.button_scroll_amount
+                                        )
+                                    ),
+                                    bounds,
+                                    content_bounds
+                                );
+
+                                let _ = notify_scroll(
+                                    state,
+                                    &self.on_scroll,
+                                    bounds,
+                                    content_bounds,
+                                    shell
+                                );
+
+                                state.drop(
+                                    bounds,
+                                    content_bounds,
+                                    self.x_step_size,
+                                    self.y_step_size
+                                );
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+                        }
+                    }
+                    | Event::Mouse(mouse::Event::CursorMoved { .. })
+                    | Event::Touch(touch::Event::FingerMoved { .. }) => {
+                        let Some(cursor_position) = cursor.position() else {
+                            return;
+                        };
+
+                        if let Some(x) = &scrollbars.x {
+                            let left_button = Rectangle::new(
+                                Point::new(x.bounds.x - buttons_size, x.bounds.y),
+                                Size::new(buttons_size, x.bounds.height)
+                            );
+
+                            if left_button.contains(cursor_position) {
+                                self.left_button_status = if state.mouse_down {
+                                    button::Status::Pressed
+                                } else {
+                                    button::Status::Hovered
+                                };
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+
+                            let right_button = Rectangle::new(
+                                Point::new(x.bounds.x + x.bounds.width, x.bounds.y),
+                                left_button.size()
+                            );
+
+                            if right_button.contains(cursor_position) {
+                                self.right_button_status = if state.mouse_down {
+                                    button::Status::Pressed
+                                } else {
+                                    button::Status::Hovered
+                                };
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+                        }
+
+                        if let Some(y) = &scrollbars.y {
+                            let top_button = Rectangle::new(
+                                Point::new(y.bounds.x, y.bounds.y - buttons_size),
+                                Size::new(y.bounds.width, buttons_size)
+                            );
+
+                            if top_button.contains(cursor_position) {
+                                self.top_button_status = if state.mouse_down {
+                                    button::Status::Pressed
+                                } else {
+                                    button::Status::Hovered
+                                };
+                                shell.capture_event();
+                                shell.request_redraw();
+                                return;
+                            }
+
+                            let bottom_button = Rectangle::new(
+                                Point::new(y.bounds.x, y.bounds.y + y.bounds.height),
+                                top_button.size()
+                            );
+
+                            if bottom_button.contains(cursor_position) {
+                                self.bottom_button_status = if state.mouse_down {
+                                    button::Status::Pressed
+                                } else {
+                                    button::Status::Hovered
+                                };
+                                shell.capture_event();
+                                shell.request_redraw();
                                 return;
                             }
                         }
@@ -757,6 +1036,15 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
 
                         shell.capture_event();
                     }
+
+                    | Event::Mouse(mouse::Event::ButtonReleased(Button::Left))
+                    | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                        if scrollbars.x.is_some() {
+                            state.drop(bounds, content_bounds, self.x_step_size, self.y_step_size);
+
+                            shell.capture_event();
+                        }
+                    }
                     _ => {}
                 }
             } else if mouse_over_x_scrollbar {
@@ -780,6 +1068,23 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             );
 
                             state.interaction = Interaction::XScrollerGrabbed(scroller_grabbed_at);
+
+                            let _ = notify_scroll(
+                                state,
+                                &self.on_scroll,
+                                bounds,
+                                content_bounds,
+                                shell
+                            );
+
+                            shell.capture_event();
+                        }
+                    }
+
+                    | Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                    | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                        if scrollbars.x.is_some() {
+                            state.drop(bounds, content_bounds, self.x_step_size, self.y_step_size);
 
                             let _ = notify_scroll(
                                 state,
@@ -818,7 +1123,13 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                 state.last_scrolled.is_none() ||
                 !matches!(event, Event::Mouse(mouse::Event::WheelScrolled { .. }))
             {
-                let translation = state.translation(self.direction, bounds, content_bounds);
+                let translation = state.translation(
+                    self.direction,
+                    bounds,
+                    content_bounds,
+                    self.x_step_size,
+                    self.y_step_size
+                );
 
                 let cursor = match cursor_over_scrollable {
                     Some(cursor_position) if !(mouse_over_x_scrollbar || mouse_over_y_scrollbar) => {
@@ -893,7 +1204,7 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             };
 
                             // TODO: Configurable speed/friction (?)
-                            -movement * 60.0
+                            -movement * self.scroll_speed
                         }
                         mouse::ScrollDelta::Pixels { x, y } => { -Vector::new(x, y) }
                     };
@@ -1146,7 +1457,13 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
         let cursor_over_scrollable = cursor.position_over(bounds);
         let (mouse_over_y_scrollbar, mouse_over_x_scrollbar) = scrollbars.is_mouse_over(cursor);
 
-        let translation = state.translation(self.direction, bounds, content_bounds);
+        let translation = state.translation(
+            self.direction,
+            bounds,
+            content_bounds,
+            self.x_step_size,
+            self.y_step_size
+        );
 
         let cursor = match cursor_over_scrollable {
             Some(cursor_position) if !(mouse_over_x_scrollbar || mouse_over_y_scrollbar) => {
@@ -1223,12 +1540,17 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                     let Some(buttons) = style.scroll_buttons &&
                     let Some(button_size) = self.scroll_buttons_size
                 {
-                    let (start_bounds, end_bounds, start_rotation);
+                    let (start_bounds, end_bounds, start_rotation, start_border, end_border);
 
                     if horizontal {
                         start_bounds = Rectangle::new(
                             Point::new(scrollbar.bounds.x - button_size, scrollbar.bounds.y),
                             Size::new(button_size, scrollbar.bounds.height)
+                        );
+                        start_border = default_button::get_border(
+                            Some(self.left_button_status),
+                            theme,
+                            false
                         );
                         end_bounds = Rectangle::new(
                             Point::new(
@@ -1237,6 +1559,11 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             ),
                             start_bounds.size()
                         );
+                        end_border = default_button::get_border(
+                            Some(self.right_button_status),
+                            theme,
+                            false
+                        );
 
                         start_rotation = Radians::PI * 0.5;
                     } else {
@@ -1244,12 +1571,22 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             Point::new(scrollbar.bounds.x, scrollbar.bounds.y - button_size),
                             Size::new(scrollbar.bounds.width, button_size)
                         );
+                        start_border = default_button::get_border(
+                            Some(self.top_button_status),
+                            theme,
+                            false
+                        );
                         end_bounds = Rectangle::new(
                             Point::new(
                                 scrollbar.bounds.x,
                                 scrollbar.bounds.y + scrollbar.bounds.height
                             ),
                             start_bounds.size()
+                        );
+                        end_border = default_button::get_border(
+                            Some(self.bottom_button_status),
+                            theme,
+                            false
                         );
 
                         start_rotation = Radians(0.0);
@@ -1260,17 +1597,17 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                         viewport,
                         &start_bounds,
                         buttons.background.clone(),
-                        &buttons.border
+                        &start_border
                     );
                     let _ = custom_container::draw_borders(
                         renderer,
                         viewport,
                         &end_bounds,
                         buttons.background.clone(),
-                        &buttons.border
+                        &end_border
                     );
 
-					// draw button icons
+                    // draw button icons
                     renderer.with_layer(bounds, |renderer| {
                         match &buttons.scroll_image {
                             DynamicIcon::Image(handle) => {
@@ -1436,7 +1773,13 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
             return mouse::Interaction::None;
         }
 
-        let translation = state.translation(self.direction, bounds, content_bounds);
+        let translation = state.translation(
+            self.direction,
+            bounds,
+            content_bounds,
+            self.x_step_size,
+            self.y_step_size
+        );
 
         let cursor = match cursor_over_scrollable {
             Some(cursor_position) if !(mouse_over_x_scrollbar || mouse_over_y_scrollbar) => {
@@ -1471,7 +1814,13 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
         let content_layout = layout.children().next().unwrap();
         let content_bounds = content_layout.bounds();
         let visible_bounds = bounds.intersection(viewport).unwrap_or(*viewport);
-        let offset = state.translation(self.direction, bounds, content_bounds);
+        let offset = state.translation(
+            self.direction,
+            bounds,
+            content_bounds,
+            self.x_step_size,
+            self.y_step_size
+        );
 
         let overlay = self.content
             .as_widget_mut()
@@ -1751,6 +2100,7 @@ struct State {
     last_notified: Option<Viewport>,
     last_scrolled: Option<Instant>,
     is_scrollbar_visible: bool,
+    mouse_down: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1776,6 +2126,7 @@ impl Default for State {
             last_notified: None,
             last_scrolled: None,
             is_scrollbar_visible: true,
+            mouse_down: false,
         }
     }
 }
@@ -1932,7 +2283,7 @@ impl State {
     }
 
     /// Unsnaps the current scroll position, if snapped, given the bounds of the
-    /// [`Scrollable`] and its contents.
+    /// [`CustomScrollable`] and its contents.
     fn unsnap(&mut self, bounds: Rectangle, content_bounds: Rectangle) {
         self.offset_x = Offset::Absolute(
             self.offset_x.absolute(bounds.width, content_bounds.width)
@@ -1942,26 +2293,73 @@ impl State {
         );
     }
 
+    /// Snaps to the nearest step size, if it exists
+    fn drop(
+        &mut self,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        x_step_size: Option<f32>,
+        y_step_size: Option<f32>
+    ) {
+        if let Some(x_step) = x_step_size {
+            let mut offset = self.offset_x.absolute(bounds.width, content_bounds.width);
+
+            if offset < content_bounds.width - bounds.width {
+                offset -= offset % x_step;
+            }
+
+            self.offset_x = Offset::Absolute(
+                offset.min((content_bounds.width - bounds.width).max(0.0))
+            );
+        }
+
+        if let Some(y_step) = y_step_size {
+            let mut offset = self.offset_y.absolute(bounds.height, content_bounds.height);
+
+            if offset < content_bounds.height - bounds.height {
+                offset -= offset % y_step;
+            }
+
+            self.offset_y = Offset::Absolute(
+                offset.min((content_bounds.height - bounds.height).max(0.0))
+            );
+        }
+    }
+
     /// Returns the scrolling translation of the [`State`], given a [`Direction`],
-    /// the bounds of the [`Scrollable`] and its contents.
+    /// the bounds of the [`CustomScrollable`] and its contents.
     fn translation(
         &self,
         direction: Direction,
         bounds: Rectangle,
-        content_bounds: Rectangle
+        content_bounds: Rectangle,
+        x_step_size: Option<f32>,
+        y_step_size: Option<f32>
     ) -> Vector {
         Vector::new(
             if let Some(horizontal) = direction.horizontal() {
-                self.offset_x
+                let mut offset = self.offset_x
                     .translation(bounds.width, content_bounds.width, horizontal.alignment)
-                    .round()
+                    .round();
+
+                if let Some(x_step) = x_step_size {
+                    offset -= offset % x_step;
+                }
+
+                offset
             } else {
                 0.0
             },
             if let Some(vertical) = direction.vertical() {
-                self.offset_y
+                let mut offset = self.offset_y
                     .translation(bounds.height, content_bounds.height, vertical.alignment)
-                    .round()
+                    .round();
+
+                if let Some(y_step) = y_step_size {
+                    offset -= offset % y_step;
+                }
+
+                offset
             } else {
                 0.0
             }
@@ -2000,7 +2398,7 @@ struct Scrollbars {
 }
 
 impl Scrollbars {
-    /// Create y and/or x scrollbar(s) if content is overflowing the [`Scrollable`] bounds.
+    /// Create y and/or x scrollbar(s) if content is overflowing the [`CustomScrollable`] bounds.
     fn new(
         state: &State,
         direction: Direction,
@@ -2008,7 +2406,7 @@ impl Scrollbars {
         content_bounds: Rectangle,
         scroll_buttons_size: Option<f32>
     ) -> Self {
-        let translation = state.translation(direction, bounds, content_bounds);
+        let translation = state.translation(direction, bounds, content_bounds, None, None);
 
         let show_scrollbar_x = direction
             .horizontal()
@@ -2216,7 +2614,7 @@ impl Scrollbars {
 }
 
 pub(super) mod internals {
-    use iced::{ Point, Rectangle };
+    use iced::{ Point, Rectangle, widget::button };
 
     use super::Anchor;
 

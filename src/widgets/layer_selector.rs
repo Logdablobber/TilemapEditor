@@ -1,6 +1,6 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::{ Element, Length, Renderer, widget::{ checkbox, column, container, row, text } };
+use iced::{ Color, Element, Length, Renderer, widget::{ checkbox, column, container, row, text } };
 
 use crate::{
     Message,
@@ -59,7 +59,7 @@ pub fn view<'a>(
                 let background: iced::Color = if selected {
                     theme.background
                 } else {
-                    theme.dark_background
+                    Color::TRANSPARENT
                 };
 
                 container::background(background)
@@ -80,7 +80,7 @@ pub fn view<'a>(
                         Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
                     ),
                     theme
-                ),
+                ).y_step_size(item_height),
                 theme
             )
                 .height(item_height * 8.0)

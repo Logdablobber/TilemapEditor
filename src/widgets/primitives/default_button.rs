@@ -24,7 +24,11 @@ use iced::{
     window,
 };
 
-use crate::{ theme::Theme, utils::globals, widgets::primitives::custom_container::{ self } };
+use crate::{
+    theme::Theme,
+    utils::globals,
+    widgets::primitives::custom_container::{ self, DynamicBorder },
+};
 
 pub struct DefaultButton<'a, Message, Renderer>
     where
@@ -77,38 +81,38 @@ impl<'a, Message, Renderer> DefaultButton<'a, Message, Renderer>
         }
     }
 
-    /// Sets the width of the [`CustomButton`].
+    /// Sets the width of the [`DefaultButton`].
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
         self
     }
 
-    /// Sets the height of the [`CustomButton`].
+    /// Sets the height of the [`DefaultButton`].
     pub fn height(mut self, height: impl Into<Length>) -> Self {
         self.height = height.into();
         self
     }
 
-    /// Sets the [`Padding`] of the [`CustomButton`].
+    /// Sets the [`Padding`] of the [`DefaultButton`].
     pub fn padding<P: Into<Padding>>(mut self, padding: P) -> Self {
         self.padding = padding.into();
         self
     }
 
-    /// Sets the message that will be produced when the [`CustomButton`] is pressed.
+    /// Sets the message that will be produced when the [`DefaultButton`] is pressed.
     ///
-    /// Unless `on_press` is called, the [`CustomButton`] will be disabled.
+    /// Unless `on_press` is called, the [`DefaultButton`] will be disabled.
     pub fn on_press(mut self, on_press: Message) -> Self {
         self.on_press = Some(OnPress::Direct(on_press));
         self
     }
 
-    /// Sets the message that will be produced when the [`CustomButton`] is pressed.
+    /// Sets the message that will be produced when the [`DefaultButton`] is pressed.
     ///
-    /// This is analogous to [`Button::on_press`], but using a closure to produce
+    /// This is analogous to [`DefaultButton::on_press`], but using a closure to produce
     /// the message.
     ///
-    /// This closure will only be called when the [`CustomButton`] is actually pressed and,
+    /// This closure will only be called when the [`DefaultButton`] is actually pressed and,
     /// therefore, this method is useful to reduce overhead if creating the resulting
     /// message is slow.
     pub fn on_press_with(mut self, on_press: impl (Fn() -> Message) + 'a) -> Self {
@@ -116,16 +120,16 @@ impl<'a, Message, Renderer> DefaultButton<'a, Message, Renderer>
         self
     }
 
-    /// Sets the message that will be produced when the [`CustomButton`] is pressed,
+    /// Sets the message that will be produced when the [`DefaultButton`] is pressed,
     /// if `Some`.
     ///
-    /// If `None`, the [`CustomButton`] will be disabled.
+    /// If `None`, the [`DefaultButton`] will be disabled.
     pub fn on_press_maybe(mut self, on_press: Option<Message>) -> Self {
         self.on_press = on_press.map(OnPress::Direct);
         self
     }
 
-    /// Sets whether the contents of the [`CustomButton`] should be clipped on
+    /// Sets whether the contents of the [`DefaultButton`] should be clipped on
     /// overflow.
     pub fn clip(mut self, clip: bool) -> Self {
         self.clip = clip;
@@ -313,29 +317,7 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         let bounds = layout.bounds();
         let content_layout = layout.children().next().unwrap();
 
-        let borders = if self.override_pressed {
-            theme.button_pressed_border
-                .as_ref()
-                .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border))
-        } else {
-            match self.status {
-                Some(button::Status::Active) =>
-                    theme.button_border.as_ref().unwrap_or(&theme.default_border),
-                Some(button::Status::Disabled) =>
-                    theme.button_disabled_border
-                        .as_ref()
-                        .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
-                Some(button::Status::Hovered) =>
-                    theme.button_hovered_border
-                        .as_ref()
-                        .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
-                Some(button::Status::Pressed) =>
-                    theme.button_pressed_border
-                        .as_ref()
-                        .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
-                None => theme.button_border.as_ref().unwrap_or(&theme.default_border),
-            }
-        };
+        let borders = get_border(self.status, theme, self.override_pressed);
 
         let clipped_bounds = custom_container::draw_borders(
             renderer,
@@ -423,4 +405,30 @@ pub fn default_button<'a, Message, Renderer>(
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     DefaultButton::new(content)
+}
+
+pub fn get_border(status: Option<button::Status>, theme: &Theme, override_pressed: bool) -> &DynamicBorder {
+    if override_pressed {
+        theme.button_pressed_border
+            .as_ref()
+            .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border))
+    } else {
+        match status {
+            Some(button::Status::Active) =>
+                theme.button_border.as_ref().unwrap_or(&theme.default_border),
+            Some(button::Status::Disabled) =>
+                theme.button_disabled_border
+                    .as_ref()
+                    .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
+            Some(button::Status::Hovered) =>
+                theme.button_hovered_border
+                    .as_ref()
+                    .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
+            Some(button::Status::Pressed) =>
+                theme.button_pressed_border
+                    .as_ref()
+                    .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
+            None => theme.button_border.as_ref().unwrap_or(&theme.default_border),
+        }
+    }
 }
