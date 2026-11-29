@@ -1,17 +1,72 @@
-pub struct CustomPickList<
-    'a,
-    T,
-    L,
-    V,
-    Message,
-    Renderer = iced::Renderer,
-> where
-    T: ToString + PartialEq + Clone,
-    L: Borrow<[T]> + 'a,
-    V: Borrow<T> + 'a,
-    Renderer: text::Renderer,
+use std::borrow::Borrow;
+
+use iced::{
+    Color,
+    Element,
+    Event,
+    Length,
+    Padding,
+    Pixels,
+    Point,
+    Rectangle,
+    Size,
+    Vector,
+    advanced::{
+        Clipboard,
+        Layout,
+        Shell,
+        Text,
+        Widget,
+        graphics::geometry,
+        layout,
+        renderer,
+        text::{ self, paragraph },
+        widget::{ Tree, tree },
+    },
+    alignment,
+    keyboard,
+    mouse,
+    overlay,
+    touch,
+    window,
+};
+
+use crate::{
+    theme::Theme,
+    utils::globals,
+    widgets::primitives::{
+        custom_container::{ self, DynamicBackground, DynamicBorder },
+        custom_menu::{ self, CustomMenu },
+    },
+};
+
+// TODO: Add button
+
+pub fn custom_pick_list<'a, T, L, V, Message, Theme, Renderer>(
+    options: L,
+    selected: Option<V>,
+    on_select: impl (Fn(T) -> Message) + 'a
+)
+    -> CustomPickList<'a, T, L, V, Message, Theme, Renderer>
+    where
+        T: ToString + PartialEq + Clone,
+        L: Borrow<[T]> + 'a,
+        V: Borrow<T> + 'a,
+        Message: Clone,
+        Theme: Catalog,
+        Renderer: text::Renderer + geometry::Renderer
 {
-    on_select: Box<dyn Fn(T) -> Message + 'a>,
+    CustomPickList::new(options, selected, on_select).padding(Padding::default().horizontal(globals::PIXEL_SIZE * 3.0))
+}
+
+pub struct CustomPickList<'a, T, L, V, Message, Theme, Renderer = iced::Renderer>
+    where
+        T: ToString + PartialEq + Clone,
+        L: Borrow<[T]> + 'a,
+        V: Borrow<T> + 'a,
+        Theme: Catalog,
+        Renderer: text::Renderer + geometry::Renderer {
+    on_select: Box<dyn (Fn(T) -> Message) + 'a>,
     on_open: Option<Message>,
     on_close: Option<Message>,
     options: L,
@@ -25,28 +80,23 @@ pub struct CustomPickList<
     font: Option<Renderer::Font>,
     handle: Handle<Renderer::Font>,
     class: <Theme as Catalog>::Class<'a>,
-    menu_class: <Theme as menu::Catalog>::Class<'a>,
+    menu_class: <Theme as custom_menu::Catalog>::Class<'a>,
     last_status: Option<Status>,
     menu_height: Length,
 }
 
-impl<'a, T, L, V, Message, Theme, Renderer>
-    PickList<'a, T, L, V, Message, Theme, Renderer>
-where
-    T: ToString + PartialEq + Clone,
-    L: Borrow<[T]> + 'a,
-    V: Borrow<T> + 'a,
-    Message: Clone,
-    Theme: Catalog,
-    Renderer: text::Renderer,
+impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message, Theme, Renderer>
+    where
+        T: ToString + PartialEq + Clone,
+        L: Borrow<[T]> + 'a,
+        V: Borrow<T> + 'a,
+        Message: Clone,
+        Theme: Catalog,
+        Renderer: text::Renderer + geometry::Renderer
 {
-    /// Creates a new [`PickList`] with the given list of options, the current
+    /// Creates a new [`CustomPickList`] with the given list of options, the current
     /// selected value, and the message to produce when an option is selected.
-    pub fn new(
-        options: L,
-        selected: Option<V>,
-        on_select: impl Fn(T) -> Message + 'a,
-    ) -> Self {
+    pub fn new(options: L, selected: Option<V>, on_select: impl (Fn(T) -> Message) + 'a) -> Self {
         Self {
             on_select: Box::new(on_select),
             on_open: None,
@@ -55,7 +105,7 @@ where
             placeholder: None,
             selected,
             width: Length::Shrink,
-            padding: crate::button::DEFAULT_PADDING,
+            padding: globals::PIXEL_SIZE.into(),
             text_size: None,
             text_line_height: text::LineHeight::default(),
             text_shaping: text::Shaping::default(),
@@ -68,13 +118,13 @@ where
         }
     }
 
-    /// Sets the placeholder of the [`PickList`].
+    /// Sets the placeholder of the [`CustomPickList`].
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.placeholder = Some(placeholder.into());
         self
     }
 
-    /// Sets the width of the [`PickList`].
+    /// Sets the width of the [`CustomPickList`].
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
         self
@@ -86,97 +136,84 @@ where
         self
     }
 
-    /// Sets the [`Padding`] of the [`PickList`].
+    /// Sets the [`Padding`] of the [`CustomPickList`].
     pub fn padding<P: Into<Padding>>(mut self, padding: P) -> Self {
         self.padding = padding.into();
         self
     }
 
-    /// Sets the text size of the [`PickList`].
+    /// Sets the text size of the [`CustomPickList`].
     pub fn text_size(mut self, size: impl Into<Pixels>) -> Self {
         self.text_size = Some(size.into());
         self
     }
 
-    /// Sets the text [`text::LineHeight`] of the [`PickList`].
-    pub fn text_line_height(
-        mut self,
-        line_height: impl Into<text::LineHeight>,
-    ) -> Self {
+    /// Sets the text [`text::LineHeight`] of the [`CustomPickList`].
+    pub fn text_line_height(mut self, line_height: impl Into<text::LineHeight>) -> Self {
         self.text_line_height = line_height.into();
         self
     }
 
-    /// Sets the [`text::Shaping`] strategy of the [`PickList`].
+    /// Sets the [`text::Shaping`] strategy of the [`CustomPickList`].
     pub fn text_shaping(mut self, shaping: text::Shaping) -> Self {
         self.text_shaping = shaping;
         self
     }
 
-    /// Sets the font of the [`PickList`].
+    /// Sets the font of the [`CustomPickList`].
     pub fn font(mut self, font: impl Into<Renderer::Font>) -> Self {
         self.font = Some(font.into());
         self
     }
 
-    /// Sets the [`Handle`] of the [`PickList`].
+    /// Sets the [`Handle`] of the [`CustomPickList`].
     pub fn handle(mut self, handle: Handle<Renderer::Font>) -> Self {
         self.handle = handle;
         self
     }
 
-    /// Sets the message that will be produced when the [`PickList`] is opened.
+    /// Sets the message that will be produced when the [`CustomPickList`] is opened.
     pub fn on_open(mut self, on_open: Message) -> Self {
         self.on_open = Some(on_open);
         self
     }
 
-    /// Sets the message that will be produced when the [`PickList`] is closed.
+    /// Sets the message that will be produced when the [`CustomPickList`] is closed.
     pub fn on_close(mut self, on_close: Message) -> Self {
         self.on_close = Some(on_close);
         self
     }
 
-    /// Sets the style of the [`PickList`].
+    /// Sets the style of the [`CustomPickList`].
     #[must_use]
-    pub fn style(mut self, style: impl Fn(&Theme, Status) -> Style + 'a) -> Self
-    where
-        <Theme as Catalog>::Class<'a>: From<StyleFn<'a, Theme>>,
+    pub fn style(mut self, style: impl (Fn(&Theme, Status) -> Style) + 'a) -> Self
+        where <Theme as Catalog>::Class<'a>: From<StyleFn<'a, Theme>>
     {
         self.class = (Box::new(style) as StyleFn<'a, Theme>).into();
         self
     }
 
-    /// Sets the style of the [`Menu`].
+    /// Sets the style of the [`CustomMenu`].
     #[must_use]
-    pub fn menu_style(
-        mut self,
-        style: impl Fn(&Theme) -> menu::Style + 'a,
-    ) -> Self
-    where
-        <Theme as menu::Catalog>::Class<'a>: From<menu::StyleFn<'a, Theme>>,
+    pub fn menu_style(mut self, style: impl (Fn(&Theme) -> custom_menu::Style) + 'a) -> Self
+        where <Theme as custom_menu::Catalog>::Class<'a>: From<custom_menu::StyleFn<'a, Theme>>
     {
-        self.menu_class = (Box::new(style) as menu::StyleFn<'a, Theme>).into();
+        self.menu_class = (Box::new(style) as custom_menu::StyleFn<'a, Theme>).into();
         self
     }
 
-    /// Sets the style class of the [`PickList`].
-    #[cfg(feature = "advanced")]
+    /// Sets the style class of the [`CustomPickList`].
     #[must_use]
-    pub fn class(
-        mut self,
-        class: impl Into<<Theme as Catalog>::Class<'a>>,
-    ) -> Self {
+    pub fn class(mut self, class: impl Into<<Theme as Catalog>::Class<'a>>) -> Self {
         self.class = class.into();
         self
     }
 
-    /// Sets the style class of the [`Menu`].
-    #[cfg(feature = "advanced")]
+    /// Sets the style class of the [`CustomMenu`].
     #[must_use]
     pub fn menu_class(
         mut self,
-        class: impl Into<<Theme as menu::Catalog>::Class<'a>>,
+        class: impl Into<<Theme as custom_menu::Catalog>::Class<'a>>
     ) -> Self {
         self.menu_class = class.into();
         self
@@ -184,14 +221,14 @@ where
 }
 
 impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for PickList<'a, T, L, V, Message, Theme, Renderer>
-where
-    T: Clone + ToString + PartialEq + 'a,
-    L: Borrow<[T]>,
-    V: Borrow<T>,
-    Message: Clone + 'a,
-    Theme: Catalog + 'a,
-    Renderer: text::Renderer + 'a,
+    for CustomPickList<'a, T, L, V, Message, Theme, Renderer>
+    where
+        T: Clone + ToString + PartialEq + 'a,
+        L: Borrow<[T]>,
+        V: Borrow<T>,
+        Message: Clone + 'a,
+        Theme: Catalog + 'a,
+        Renderer: text::Renderer + geometry::Renderer + 'a
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State<Renderer::Paragraph>>()
@@ -212,23 +249,19 @@ where
         &mut self,
         tree: &mut Tree,
         renderer: &Renderer,
-        limits: &layout::Limits,
+        limits: &layout::Limits
     ) -> layout::Node {
         let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();
 
         let font = self.font.unwrap_or_else(|| renderer.default_font());
-        let text_size =
-            self.text_size.unwrap_or_else(|| renderer.default_size());
+        let text_size = self.text_size.unwrap_or_else(|| renderer.default_size());
         let options = self.options.borrow();
 
         state.options.resize_with(options.len(), Default::default);
 
         let option_text = Text {
             content: "",
-            bounds: Size::new(
-                f32::INFINITY,
-                self.text_line_height.to_absolute(text_size).into(),
-            ),
+            bounds: Size::new(f32::INFINITY, self.text_line_height.to_absolute(text_size).into()),
             size: text_size,
             line_height: self.text_line_height,
             font,
@@ -238,8 +271,7 @@ where
             wrapping: text::Wrapping::default(),
         };
 
-        for (option, paragraph) in options.iter().zip(state.options.iter_mut())
-        {
+        for (option, paragraph) in options.iter().zip(state.options.iter_mut()) {
             let label = option.to_string();
 
             let _ = paragraph.update(Text {
@@ -257,16 +289,15 @@ where
 
         let max_width = match self.width {
             Length::Shrink => {
-                let labels_width =
-                    state.options.iter().fold(0.0, |width, paragraph| {
-                        f32::max(width, paragraph.min_width())
-                    });
+                let labels_width = state.options
+                    .iter()
+                    .fold(0.0, |width, paragraph| { f32::max(width, paragraph.min_width()) });
 
                 labels_width.max(
                     self.placeholder
                         .as_ref()
                         .map(|_| state.placeholder.min_width())
-                        .unwrap_or(0.0),
+                        .unwrap_or(0.0)
                 )
             }
             _ => 0.0,
@@ -275,7 +306,7 @@ where
         let size = {
             let intrinsic = Size::new(
                 max_width + text_size.0 + self.padding.left,
-                f32::from(self.text_line_height.to_absolute(text_size)),
+                f32::from(self.text_line_height.to_absolute(text_size))
             );
 
             limits
@@ -297,12 +328,12 @@ where
         _renderer: &Renderer,
         _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        _viewport: &Rectangle,
+        _viewport: &Rectangle
     ) {
         let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();
 
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
             | Event::Touch(touch::Event::FingerPressed { .. }) => {
                 if state.is_open {
                     // Event wasn't processed by overlay, so cursor was clicked either outside its
@@ -318,8 +349,7 @@ where
                     let selected = self.selected.as_ref().map(Borrow::borrow);
 
                     state.is_open = true;
-                    state.hovered_option = self
-                        .options
+                    state.hovered_option = self.options
                         .borrow()
                         .iter()
                         .position(|option| Some(option) == selected);
@@ -331,16 +361,17 @@ where
                     shell.capture_event();
                 }
             }
-            Event::Mouse(mouse::Event::WheelScrolled {
-                delta: mouse::ScrollDelta::Lines { y, .. },
-            }) => {
-                if state.keyboard_modifiers.command()
-                    && cursor.is_over(layout.bounds())
-                    && !state.is_open
+            Event::Mouse(
+                mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { y, .. } },
+            ) => {
+                if
+                    state.keyboard_modifiers.command() &&
+                    cursor.is_over(layout.bounds()) &&
+                    !state.is_open
                 {
                     fn find_next<'a, T: PartialEq>(
                         selected: &'a T,
-                        mut options: impl Iterator<Item = &'a T>,
+                        mut options: impl Iterator<Item = &'a T>
                     ) -> Option<&'a T> {
                         let _ = options.find(|&option| option == selected);
 
@@ -377,7 +408,7 @@ where
                 state.keyboard_modifiers = *modifiers;
             }
             _ => {}
-        };
+        }
 
         let status = {
             let is_hovered = cursor.is_over(layout.bounds());
@@ -393,10 +424,7 @@ where
 
         if let Event::Window(window::Event::RedrawRequested(_now)) = event {
             self.last_status = Some(status);
-        } else if self
-            .last_status
-            .is_some_and(|last_status| last_status != status)
-        {
+        } else if self.last_status.is_some_and(|last_status| last_status != status) {
             shell.request_redraw();
         }
     }
@@ -407,7 +435,7 @@ where
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
-        _renderer: &Renderer,
+        _renderer: &Renderer
     ) -> mouse::Interaction {
         let bounds = layout.bounds();
         let is_mouse_over = cursor.is_over(bounds);
@@ -427,7 +455,7 @@ where
         _style: &renderer::Style,
         layout: Layout<'_>,
         _cursor: mouse::Cursor,
-        viewport: &Rectangle,
+        viewport: &Rectangle
     ) {
         let font = self.font.unwrap_or_else(|| renderer.default_font());
         let selected = self.selected.as_ref().map(Borrow::borrow);
@@ -435,45 +463,30 @@ where
 
         let bounds = layout.bounds();
 
-        let style = Catalog::style(
-            theme,
-            &self.class,
-            self.last_status.unwrap_or(Status::Active),
-        );
+        let style = Catalog::style(theme, &self.class, self.last_status.unwrap_or(Status::Active));
 
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds,
-                border: style.border,
-                ..renderer::Quad::default()
-            },
-            style.background,
+        custom_container::draw_borders(
+            renderer,
+            viewport,
+            &bounds,
+            style.background.clone(),
+            &style.border
         );
 
         let handle = match &self.handle {
-            Handle::Arrow { size } => Some((
-                Renderer::ICON_FONT,
-                Renderer::ARROW_DOWN_ICON,
-                *size,
-                text::LineHeight::default(),
-                text::Shaping::Basic,
-            )),
-            Handle::Static(Icon {
-                font,
-                code_point,
-                size,
-                line_height,
-                shaping,
-            }) => Some((*font, *code_point, *size, *line_height, *shaping)),
+            Handle::Arrow { size } =>
+                Some((
+                    Renderer::ICON_FONT,
+                    Renderer::ARROW_DOWN_ICON,
+                    *size,
+                    text::LineHeight::default(),
+                    text::Shaping::Basic,
+                )),
+            Handle::Static(Icon { font, code_point, size, line_height, shaping }) =>
+                Some((*font, *code_point, *size, *line_height, *shaping)),
             Handle::Dynamic { open, closed } => {
                 if state.is_open {
-                    Some((
-                        open.font,
-                        open.code_point,
-                        open.size,
-                        open.line_height,
-                        open.shaping,
-                    ))
+                    Some((open.font, open.code_point, open.size, open.line_height, open.shaping))
                 } else {
                     Some((
                         closed.font,
@@ -487,63 +500,58 @@ where
             Handle::None => None,
         };
 
-        if let Some((font, code_point, size, line_height, shaping)) = handle {
-            let size = size.unwrap_or_else(|| renderer.default_size());
+        renderer.with_layer(*viewport, |renderer| {
+            if let Some((font, code_point, size, line_height, shaping)) = handle {
+                let size = size.unwrap_or_else(|| renderer.default_size());
 
-            renderer.fill_text(
-                Text {
-                    content: code_point.to_string(),
-                    size,
-                    line_height,
-                    font,
-                    bounds: Size::new(
-                        bounds.width,
-                        f32::from(line_height.to_absolute(size)),
-                    ),
-                    align_x: text::Alignment::Right,
-                    align_y: alignment::Vertical::Center,
-                    shaping,
-                    wrapping: text::Wrapping::default(),
-                },
-                Point::new(
-                    bounds.x + bounds.width - self.padding.right,
-                    bounds.center_y(),
-                ),
-                style.handle_color,
-                *viewport,
-            );
-        }
+                renderer.fill_text(
+                    Text {
+                        content: code_point.to_string(),
+                        size,
+                        line_height,
+                        font,
+                        bounds: Size::new(bounds.width, f32::from(line_height.to_absolute(size))),
+                        align_x: text::Alignment::Right,
+                        align_y: alignment::Vertical::Center,
+                        shaping,
+                        wrapping: text::Wrapping::default(),
+                    },
+                    Point::new(bounds.x + bounds.width - self.padding.right, bounds.center_y()),
+                    style.handle_color,
+                    *viewport
+                );
+            }
 
-        let label = selected.map(ToString::to_string);
+            let label = selected.map(ToString::to_string);
 
-        if let Some(label) = label.or_else(|| self.placeholder.clone()) {
-            let text_size =
-                self.text_size.unwrap_or_else(|| renderer.default_size());
+            if let Some(label) = label.or_else(|| self.placeholder.clone()) {
+                let text_size = self.text_size.unwrap_or_else(|| renderer.default_size());
 
-            renderer.fill_text(
-                Text {
-                    content: label,
-                    size: text_size,
-                    line_height: self.text_line_height,
-                    font,
-                    bounds: Size::new(
-                        bounds.width - self.padding.x(),
-                        f32::from(self.text_line_height.to_absolute(text_size)),
-                    ),
-                    align_x: text::Alignment::Default,
-                    align_y: alignment::Vertical::Center,
-                    shaping: self.text_shaping,
-                    wrapping: text::Wrapping::default(),
-                },
-                Point::new(bounds.x + self.padding.left, bounds.center_y()),
-                if selected.is_some() {
-                    style.text_color
-                } else {
-                    style.placeholder_color
-                },
-                *viewport,
-            );
-        }
+                renderer.fill_text(
+                    Text {
+                        content: label,
+                        size: text_size,
+                        line_height: self.text_line_height,
+                        font,
+                        bounds: Size::new(
+                            bounds.width - self.padding.x(),
+                            f32::from(self.text_line_height.to_absolute(text_size))
+                        ),
+                        align_x: text::Alignment::Default,
+                        align_y: alignment::Vertical::Center,
+                        shaping: self.text_shaping,
+                        wrapping: text::Wrapping::default(),
+                    },
+                    Point::new(bounds.x + self.padding.left, bounds.center_y()),
+                    if selected.is_some() {
+                        style.text_color
+                    } else {
+                        style.placeholder_color
+                    },
+                    *viewport
+                );
+            }
+        });
     }
 
     fn overlay<'b>(
@@ -552,7 +560,7 @@ where
         layout: Layout<'_>,
         renderer: &Renderer,
         viewport: &Rectangle,
-        translation: Vector,
+        translation: Vector
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
         let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();
         let font = self.font.unwrap_or_else(|| renderer.default_font());
@@ -562,60 +570,61 @@ where
 
             let on_select = &self.on_select;
 
-            let mut menu = Menu::new(
+            let mut menu = CustomMenu::new(
                 &mut state.menu,
                 self.options.borrow(),
                 &mut state.hovered_option,
                 |option| {
                     state.is_open = false;
 
-                    (on_select)(option)
+                    on_select(option)
                 },
                 None,
-                &self.menu_class,
+                &self.menu_class
             )
-            .width(bounds.width)
-            .padding(self.padding)
-            .font(font)
-            .text_shaping(self.text_shaping);
+                .width(bounds.width)
+                .padding(self.padding)
+                .font(font)
+                .text_shaping(self.text_shaping);
 
             if let Some(text_size) = self.text_size {
                 menu = menu.text_size(text_size);
             }
 
-            Some(menu.overlay(
-                layout.position() + translation,
-                *viewport,
-                bounds.height,
-                self.menu_height,
-            ))
+            Some(
+                menu.overlay(
+                    layout.position() + translation,
+                    *viewport,
+                    bounds.height,
+                    self.menu_height
+                )
+            )
         } else {
             None
         }
     }
 }
 
-impl<'a, T, L, V, Message, Theme, Renderer>
-    From<PickList<'a, T, L, V, Message, Theme, Renderer>>
+impl<'a, T, L, V, Message, Theme, Renderer> From<
+    CustomPickList<'a, T, L, V, Message, Theme, Renderer>
+>
     for Element<'a, Message, Theme, Renderer>
-where
-    T: Clone + ToString + PartialEq + 'a,
-    L: Borrow<[T]> + 'a,
-    V: Borrow<T> + 'a,
-    Message: Clone + 'a,
-    Theme: Catalog + 'a,
-    Renderer: text::Renderer + 'a,
+    where
+        T: Clone + ToString + PartialEq + 'a,
+        L: Borrow<[T]> + 'a,
+        V: Borrow<T> + 'a,
+        Message: Clone + 'a,
+        Theme: Catalog + 'a,
+        Renderer: text::Renderer + geometry::Renderer + 'a
 {
-    fn from(
-        pick_list: PickList<'a, T, L, V, Message, Theme, Renderer>,
-    ) -> Self {
+    fn from(pick_list: CustomPickList<'a, T, L, V, Message, Theme, Renderer>) -> Self {
         Self::new(pick_list)
     }
 }
 
 #[derive(Debug)]
 struct State<P: text::Paragraph> {
-    menu: menu::State,
+    menu: custom_menu::State,
     keyboard_modifiers: keyboard::Modifiers,
     is_open: bool,
     hovered_option: Option<usize>,
@@ -624,10 +633,10 @@ struct State<P: text::Paragraph> {
 }
 
 impl<P: text::Paragraph> State<P> {
-    /// Creates a new [`State`] for a [`PickList`].
+    /// Creates a new [`State`] for a [`CustomPickList`].
     fn new() -> Self {
         Self {
-            menu: menu::State::default(),
+            menu: custom_menu::State::default(),
             keyboard_modifiers: keyboard::Modifiers::default(),
             is_open: bool::default(),
             hovered_option: Option::default(),
@@ -643,7 +652,7 @@ impl<P: text::Paragraph> Default for State<P> {
     }
 }
 
-/// The handle to the right side of the [`PickList`].
+/// The handle to the right side of the [`CustomPickList`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Handle<Font> {
     /// Displays an arrow icon (▼).
@@ -657,9 +666,9 @@ pub enum Handle<Font> {
     Static(Icon<Font>),
     /// A custom dynamic handle.
     Dynamic {
-        /// The [`Icon`] used when [`PickList`] is closed.
+        /// The [`Icon`] used when [`CustomPickList`] is closed.
         closed: Icon<Font>,
-        /// The [`Icon`] used when [`PickList`] is open.
+        /// The [`Icon`] used when [`CustomPickList`] is open.
         open: Icon<Font>,
     },
     /// No handle will be shown.
@@ -687,22 +696,24 @@ pub struct Icon<Font> {
     pub shaping: text::Shaping,
 }
 
-/// The possible status of a [`PickList`].
+/// The possible status of a [`CustomPickList`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
-    /// The [`PickList`] can be interacted with.
+    /// The [`CustomPickList`] can be interacted with.
     Active,
-    /// The [`PickList`] is being hovered.
+    /// The [`CustomPickList`] can be interacted with.
+    Disabled,
+    /// The [`CustomPickList`] is being hovered.
     Hovered,
-    /// The [`PickList`] is open.
+    /// The [`CustomPickList`] is open.
     Opened {
-        /// Whether the [`PickList`] is hovered, while open.
+        /// Whether the [`CustomPickList`] is hovered, while open.
         is_hovered: bool,
     },
 }
 
 /// The appearance of a pick list.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Style {
     /// The text [`Color`] of the pick list.
     pub text_color: Color,
@@ -710,37 +721,33 @@ pub struct Style {
     pub placeholder_color: Color,
     /// The handle [`Color`] of the pick list.
     pub handle_color: Color,
-    /// The [`Background`] of the pick list.
-    pub background: Background,
-    /// The [`Border`] of the pick list.
-    pub border: Border,
+    /// The [`DynamicBackground`] of the pick list.
+    pub background: DynamicBackground,
+    /// The [`DynamicBorder`] of the pick list.
+    pub border: DynamicBorder,
 }
 
-/// The theme catalog of a [`PickList`].
-pub trait Catalog: menu::Catalog {
+/// The theme catalog of a [`CustomPickList`].
+pub trait Catalog: custom_menu::Catalog {
     /// The item class of the [`Catalog`].
     type Class<'a>;
 
     /// The default class produced by the [`Catalog`].
     fn default<'a>() -> <Self as Catalog>::Class<'a>;
 
-    /// The default class for the menu of the [`PickList`].
-    fn default_menu<'a>() -> <Self as menu::Catalog>::Class<'a> {
-        <Self as menu::Catalog>::default()
+    /// The default class for the menu of the [`CustomPickList`].
+    fn default_menu<'a>() -> <Self as custom_menu::Catalog>::Class<'a> {
+        <Self as custom_menu::Catalog>::default()
     }
 
     /// The [`Style`] of a class with the given status.
-    fn style(
-        &self,
-        class: &<Self as Catalog>::Class<'_>,
-        status: Status,
-    ) -> Style;
+    fn style(&self, class: &<Self as Catalog>::Class<'_>, status: Status) -> Style;
 }
 
-/// A styling function for a [`PickList`].
+/// A styling function for a [`CustomPickList`].
 ///
 /// This is just a boxed closure: `Fn(&Theme, Status) -> Style`.
-pub type StyleFn<'a, Theme> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
+pub type StyleFn<'a, Theme> = Box<dyn (Fn(&Theme, Status) -> Style) + 'a>;
 
 impl Catalog for Theme {
     type Class<'a> = StyleFn<'a, Self>;
@@ -754,30 +761,27 @@ impl Catalog for Theme {
     }
 }
 
-/// The default style of the field of a [`PickList`].
+/// The default style of the field of a [`CustomPickList`].
 pub fn default(theme: &Theme, status: Status) -> Style {
-    let palette = theme.extended_palette();
-
     let active = Style {
-        text_color: palette.background.weak.text,
-        background: palette.background.weak.color.into(),
-        placeholder_color: palette.secondary.base.color,
-        handle_color: palette.background.weak.text,
-        border: Border {
-            radius: 2.0.into(),
-            width: 1.0,
-            color: palette.background.strong.color,
-        },
+        text_color: theme.text_color,
+        background: theme.content_background.into(),
+        placeholder_color: theme.secondary_text_color,
+        handle_color: theme.text_color,
+        border: theme.inset_content_border
+            .clone()
+            .unwrap_or_else(||
+                theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
+            ),
     };
 
     match status {
-        Status::Active => active,
-        Status::Hovered | Status::Opened { .. } => Style {
-            border: Border {
-                color: palette.primary.strong.color,
-                ..active.border
+        Status::Active | Status::Hovered | Status::Opened { .. } => active,
+        Status::Disabled =>
+            Style {
+                background: theme.background.into(),
+                text_color: theme.secondary_text_color,
+                ..active
             },
-            ..active
-        },
     }
 }

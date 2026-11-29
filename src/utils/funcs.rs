@@ -3,16 +3,18 @@ use std::{ ops::{ AddAssign, BitAnd, Shl, Shr }, sync::LazyLock };
 use num_traits::{ AsPrimitive, FromPrimitive, Num };
 use regex::Regex;
 
+const MAX_DIGITS: usize = 8;
+
 pub fn is_uint(value: &str) -> bool {
-    UINT_REGEX.is_match(value)
+    value.len() <= MAX_DIGITS && UINT_REGEX.is_match(value)
 }
 
 pub fn is_int(value: &str) -> bool {
-    INT_REGEX.is_match(value)
+    value.len() <= MAX_DIGITS && INT_REGEX.is_match(value)
 }
 
 pub fn is_float(value: &str) -> bool {
-    FLOAT_REGEX.is_match(value)
+    value.len() <= MAX_DIGITS && FLOAT_REGEX.is_match(value)
 }
 
 static UINT_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]*$").unwrap());

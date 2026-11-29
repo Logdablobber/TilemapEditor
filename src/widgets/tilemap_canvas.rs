@@ -1,13 +1,24 @@
 use std::{ cell::RefCell, cmp::{ max, min }, fmt::Debug, rc::Rc };
 
 use iced::{
-    Color, Element, Length, Point, Rectangle, Renderer, Size, Vector, advanced::{
+    Color,
+    Element,
+    Length,
+    Point,
+    Rectangle,
+    Renderer,
+    Size,
+    Vector,
+    advanced::{
         Renderer as _,
         Widget,
         graphics::geometry::{ self, Renderer as _, frame::Backend as _ },
         layout,
         widget,
-    }, keyboard::key::Named, mouse, widget::Id,
+    },
+    keyboard::key::Named,
+    mouse,
+    widget::Id,
 };
 
 use crate::{
@@ -369,7 +380,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                             // draw border
                             let border_stroke = geometry::Stroke
                                 ::default()
-                                .with_color(selection_color)
+                                .with_color(theme.primary_color)
                                 .with_width(self.style.drag_border_width);
 
                             let border_rect = geometry::Path::rectangle(
@@ -707,137 +718,147 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilemapCanvas {
                                 state.dragging_map == ResizeDrag::None &&
                                 !state.placing_map &&
                                 let Some(selected_map_id) = self.map_selection.selected_map &&
-                                let Some(selected_layer_id) = self.map_selection.selected_layer &&
-                                let Some(map) = self.world.borrow().get_map(selected_map_id) &&
-                                let Some(layer) = map
-                                    .get_layer(selected_layer_id)
-                                    .unwrap()
-                                    ._as::<TileLayer>()
+                                let Some(selected_layer_id) = self.map_selection.selected_layer
                             => {
-                                // all this should only occur if the current layer is a tile layer
-                                state.left_down = false;
+                                let world = self.world.borrow();
 
                                 if
-                                    state.over_map &&
-                                    let Some(mouse_x) = state.mouse_tile_x &&
-                                    let Some(mouse_y) = state.mouse_tile_y
+                                    let Some(map) = world.get_map(selected_map_id) &&
+                                    let Some(layer) = map
+                                        .get_layer(selected_layer_id)
+                                        .unwrap()
+                                        ._as::<TileLayer>()
                                 {
-                                    if self.tile_selection.selection_enabled && !self.editing_world {
-                                        // drop selection
-                                        if state.dragging_selection {
-                                            if
-                                                mouse_x >= 0 &&
-                                                mouse_y >= 0 &&
-                                                !Self::is_in_selection(
-                                                    mouse_x as usize,
-                                                    mouse_y as usize,
-                                                    &self.tile_selection
-                                                )
-                                            {
-                                                shell.publish(
-                                                    Message::Tilemap(
-                                                        TilemapEvent::SetTile(
-                                                            self.tile_selection.selection_start_x.unwrap(),
-                                                            self.tile_selection.selection_start_y.unwrap()
+                                    // all this should only occur if the current layer is a tile layer
+                                    state.left_down = false;
+
+                                    if
+                                        state.over_map &&
+                                        let Some(mouse_x) = state.mouse_tile_x &&
+                                        let Some(mouse_y) = state.mouse_tile_y
+                                    {
+                                        if
+                                            self.tile_selection.selection_enabled &&
+                                            !self.editing_world
+                                        {
+                                            // drop selection
+                                            if state.dragging_selection {
+                                                if
+                                                    mouse_x >= 0 &&
+                                                    mouse_y >= 0 &&
+                                                    !Self::is_in_selection(
+                                                        mouse_x as usize,
+                                                        mouse_y as usize,
+                                                        &self.tile_selection
+                                                    )
+                                                {
+                                                    shell.publish(
+                                                        Message::Tilemap(
+                                                            TilemapEvent::SetTile(
+                                                                self.tile_selection.selection_start_x.unwrap(),
+                                                                self.tile_selection.selection_start_y.unwrap()
+                                                            )
                                                         )
-                                                    )
-                                                );
-                                                shell.publish(
-                                                    Message::Tilemap(
-                                                        TilemapEvent::ResetDragSelection
-                                                    )
-                                                );
+                                                    );
+                                                    shell.publish(
+                                                        Message::Tilemap(
+                                                            TilemapEvent::ResetDragSelection
+                                                        )
+                                                    );
 
-                                                state.dragging_selection = false;
+                                                    state.dragging_selection = false;
 
-                                                shell.publish(
-                                                    Message::State(StateEvent::SaveState)
-                                                );
+                                                    shell.publish(
+                                                        Message::State(StateEvent::SaveState)
+                                                    );
+                                                }
+                                            } else if
+                                                // discard selection
+                                                let Some(pressed_x) = state.pressed_tile_x &&
+                                                let Some(pressed_y) = state.pressed_tile_y
+                                            {
+                                                if mouse_x == pressed_x && mouse_y == pressed_y {
+                                                    shell.publish(
+                                                        Message::Tilemap(
+                                                            TilemapEvent::ResetDragSelection
+                                                        )
+                                                    );
+                                                } else {
+                                                    // create selection
+                                                    let start_x = max(
+                                                        min(pressed_x, mouse_x),
+                                                        0
+                                                    ) as usize;
+                                                    let start_y = max(
+                                                        min(mouse_y, pressed_y),
+                                                        0
+                                                    ) as usize;
+                                                    let width = min(
+                                                        (mouse_x.abs_diff(pressed_x) + 1) as usize,
+                                                        layer.cols - start_x
+                                                    );
+                                                    let height = min(
+                                                        (mouse_y.abs_diff(pressed_y) + 1) as usize,
+                                                        layer.rows - start_y
+                                                    );
+
+                                                    shell.publish(
+                                                        Message::Tilemap(
+                                                            TilemapEvent::SetDragSelection(
+                                                                start_x,
+                                                                start_y,
+                                                                width,
+                                                                height
+                                                            )
+                                                        )
+                                                    );
+                                                }
                                             }
                                         } else if
-                                            // discard selection
-                                            let Some(pressed_x) = state.pressed_tile_x &&
-                                            let Some(pressed_y) = state.pressed_tile_y
+                                            !self.editing_world &&
+                                            !self.tile_selection.selected_tiles.is_empty()
                                         {
-                                            if mouse_x == pressed_x && mouse_y == pressed_y {
-                                                shell.publish(
-                                                    Message::Tilemap(
-                                                        TilemapEvent::ResetDragSelection
-                                                    )
-                                                );
-                                            } else {
-                                                // create selection
-                                                let start_x = max(
-                                                    min(pressed_x, mouse_x),
-                                                    0
-                                                ) as usize;
-                                                let start_y = max(
-                                                    min(mouse_y, pressed_y),
-                                                    0
-                                                ) as usize;
-                                                let width = min(
-                                                    (mouse_x.abs_diff(pressed_x) + 1) as usize,
-                                                    layer.cols - start_x
-                                                );
-                                                let height = min(
-                                                    (mouse_y.abs_diff(pressed_y) + 1) as usize,
-                                                    layer.rows - start_y
-                                                );
+                                            drop(world);
 
-                                                shell.publish(
-                                                    Message::Tilemap(
-                                                        TilemapEvent::SetDragSelection(
-                                                            start_x,
-                                                            start_y,
-                                                            width,
-                                                            height
-                                                        )
-                                                    )
-                                                );
-                                            }
+                                            self.update_brush_state(
+                                                state,
+                                                |brush, layer, mouse_pos, selection| {
+                                                    brush.mouse_up(layer, mouse_pos, selection);
+                                                }
+                                            );
+
+                                            // save the state when the player stops drawing
+                                            shell.publish(Message::State(StateEvent::SaveState));
                                         }
-                                    } else if
-                                        !self.editing_world &&
-                                        !self.tile_selection.selected_tiles.is_empty()
-                                    {
-                                        self.update_brush_state(
-                                            state,
-                                            |brush, layer, mouse_pos, selection| {
-                                                brush.mouse_up(layer, mouse_pos, selection);
-                                            }
+                                    } else if state.dragging_selection {
+                                        shell.publish(
+                                            Message::Tilemap(
+                                                TilemapEvent::SetTile(
+                                                    self.tile_selection.selection_start_x.unwrap(),
+                                                    self.tile_selection.selection_start_y.unwrap()
+                                                )
+                                            )
+                                        );
+                                        shell.publish(
+                                            Message::Tilemap(TilemapEvent::ResetDragSelection)
                                         );
 
-                                        // save the state when the player stops drawing
+                                        state.dragging_selection = false;
+
                                         shell.publish(Message::State(StateEvent::SaveState));
+                                    } else if self.tile_selection.selection_start_x.is_some() {
+                                        shell.publish(
+                                            Message::Tilemap(TilemapEvent::ResetDragSelection)
+                                        );
                                     }
-                                } else if state.dragging_selection {
-                                    shell.publish(
-                                        Message::Tilemap(
-                                            TilemapEvent::SetTile(
-                                                self.tile_selection.selection_start_x.unwrap(),
-                                                self.tile_selection.selection_start_y.unwrap()
-                                            )
-                                        )
-                                    );
-                                    shell.publish(
-                                        Message::Tilemap(TilemapEvent::ResetDragSelection)
-                                    );
 
-                                    state.dragging_selection = false;
-
-                                    shell.publish(Message::State(StateEvent::SaveState));
-                                } else if self.tile_selection.selection_start_x.is_some() {
-                                    shell.publish(
-                                        Message::Tilemap(TilemapEvent::ResetDragSelection)
-                                    );
+                                    state.pressed_tile_x = None;
+                                    state.pressed_tile_y = None;
+                                    state.pressed_x = None;
+                                    state.pressed_y = None;
+                                    shell.request_redraw();
+                                    return;
                                 }
-
-                                state.pressed_tile_x = None;
-                                state.pressed_tile_y = None;
-                                state.pressed_x = None;
-                                state.pressed_y = None;
-                                shell.request_redraw();
-                                return;
                             }
                             iced::mouse::Button::Left if
                                 state.dragging_map == ResizeDrag::None &&
@@ -1757,9 +1778,9 @@ impl<'a> TilemapCanvas {
 }
 
 impl<'a> Into<Element<'a, Message, Theme, Renderer>> for TilemapCanvas {
-	fn into(self) -> Element<'a, Message, Theme, Renderer> {
-		Element::new(self)
-	}
+    fn into(self) -> Element<'a, Message, Theme, Renderer> {
+        Element::new(self)
+    }
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -1863,12 +1884,12 @@ impl Default for TilemapStyle {
         Self {
             background_line_color: Box::new(|theme| theme.dark_background),
 
-            selection_color: Box::new(|theme| theme.primary_color),
+            selection_color: Box::new(|theme| theme.selection_color),
 
-            layer_background_color: Box::new(|theme| theme.dark_background),
+            layer_background_color: Box::new(|theme| theme.background),
             layer_gridline_color: Box::new(|theme| theme.dark_background),
 
-            overlap_color: Box::new(|theme| theme.secondary_color.scale_alpha(0.3)),
+            overlap_color: Box::new(|theme| theme.selection_color.scale_alpha(0.3)),
             overlap_border_color: Box::new(|theme| theme.secondary_color),
 
             placement_border_color: Box::new(|theme| theme.primary_color),

@@ -2,11 +2,27 @@ use std::{ cell::RefCell, cmp::{ max, min }, ops::{ BitAndAssign, BitOr, Not }, 
 
 use bitvec::{ bitvec, order::Lsb0, vec::BitVec };
 use iced::{
-    Element, Event, Length, Point, Rectangle, Size, Vector, advanced::{ Renderer, Widget, graphics::geometry::Renderer as _, layout, widget }, keyboard, mouse, widget::canvas,
+    Element,
+    Event,
+    Length,
+    Point,
+    Rectangle,
+    Size,
+    Vector,
+    advanced::{ Renderer, Widget, graphics::geometry::Renderer as _, layout, widget },
+    keyboard,
+    mouse,
+    widget::canvas,
 };
 
 use crate::{
-    Message, TilesetEvent, primitives::line::Line, theme::Theme, tilemap::tilemap_world::TilemapWorld, utils::id::ID,
+    Message,
+    TilesetEvent,
+    log,
+    primitives::line::Line,
+    theme::Theme,
+    tilemap::tilemap_world::TilemapWorld,
+    utils::id::ID,
 };
 
 pub struct TilesetCanvas {
@@ -92,7 +108,6 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
         viewport: &Rectangle
     ) {
         let state = tree.state.downcast_ref::<TilesetState>();
-        let bounds = layout.bounds();
 
         let world = self.world.borrow();
 
@@ -106,61 +121,57 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
 
         let tile_size = Size::new(tileset.tile_width as f32, tileset.tile_height as f32);
 
-        let viewport = *viewport - Vector::new(bounds.x, bounds.y);
+        renderer.with_layer(*viewport, |renderer| {
+            let mut frame = canvas::Frame::with_bounds(renderer, *viewport);
 
-        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-            renderer.with_layer(viewport, |renderer| {
-                let mut frame = canvas::Frame::new(renderer, bounds.size());
+            for y in 0..tileset.rows {
+                for x in 0..tileset.cols {
+                    let index = y * tileset.cols + x;
 
-                for y in 0..tileset.rows {
-                    for x in 0..tileset.cols {
-                        let index = y * tileset.cols + x;
-
-                        let pos = iced::Vector::new(
-                            (x as f32) * tile_size.width,
-                            (y as f32) * tile_size.height
-                        );
-
-                        tileset.draw_tile(&mut frame, index, pos, &viewport);
-                    }
-                }
-
-                renderer.draw_geometry(frame.into_geometry());
-            });
-
-            renderer.with_layer(viewport, |renderer| {
-                let mut frame = canvas::Frame::new(renderer, bounds.size());
-
-                for line in &self.selection.tile_borders {
-                    let path = canvas::Path::line(
-                        Point::new(
-                            (line.start.x - 1.0) * tile_size.width,
-                            (line.start.y - 1.0) * tile_size.height
-                        ),
-                        Point::new(
-                            (line.end.x - 1.0) * tile_size.width,
-                            (line.end.y - 1.0) * tile_size.height
-                        )
+                    let pos = iced::Vector::new(
+                        (x as f32) * tile_size.width,
+                        (y as f32) * tile_size.height
                     );
 
-                    frame.stroke(
-                        &path,
-                        canvas::Stroke
-                            ::default()
-                            .with_color(theme.primary_color)
-                            .with_width(1.5)
-                    );
+                    tileset.draw_tile(&mut frame, index, pos, &viewport);
                 }
+            }
 
-                if
-                    let Some(pressed_x) = state.pressed_tile_x &&
-                    let Some(pressed_y) = state.pressed_tile_y &&
-                    let Some(mouse_x) = state.mouse_tile_x &&
-                    let Some(mouse_y) = state.mouse_tile_y &&
-                    (mouse_x != pressed_x || mouse_y != pressed_y)
-                {
-                    let start_x = max(min(mouse_x, pressed_x), 0);
-                    let start_y = max(min(mouse_y, pressed_y), 0);
+            renderer.draw_geometry(frame.into_geometry());
+        });
+
+        renderer.with_layer(*viewport, |renderer| {
+            let mut frame = canvas::Frame::with_bounds(renderer, *viewport);
+
+            for line in &self.selection.tile_borders {
+                let path = canvas::Path::line(
+                    Point::new(
+                        (line.start.x - 1.0) * tile_size.width,
+                        (line.start.y - 1.0) * tile_size.height
+                    ),
+                    Point::new(
+                        (line.end.x - 1.0) * tile_size.width,
+                        (line.end.y - 1.0) * tile_size.height
+                    )
+                );
+
+                frame.stroke(
+                    &path,
+                    canvas::Stroke::default().with_color(theme.primary_color).with_width(1.5)
+                );
+            }
+
+            if
+                let Some(pressed_x) = state.pressed_tile_x &&
+                let Some(pressed_y) = state.pressed_tile_y &&
+                let Some(mouse_x) = state.mouse_tile_x &&
+                let Some(mouse_y) = state.mouse_tile_y &&
+                (mouse_x != pressed_x || mouse_y != pressed_y)
+            {
+                let start_x = max(min(mouse_x, pressed_x), 0);
+                let start_y = max(min(mouse_y, pressed_y), 0);
+
+                if start_y <= tileset.rows && start_x <= tileset.cols {
                     let width = min(mouse_x.abs_diff(pressed_x) + 1, tileset.cols - start_x) as f32;
                     let height = min(
                         mouse_y.abs_diff(pressed_y) + 1,
@@ -173,15 +184,12 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
                             (start_y as f32) * tile_size.height
                         ),
                         Size::new(width * tile_size.width, height * tile_size.height),
-                        canvas::Stroke
-                            ::default()
-                            .with_color(theme.primary_color)
-                            .with_width(1.0)
+                        canvas::Stroke::default().with_color(theme.selection_color).with_width(1.0)
                     );
                 }
+            }
 
-                renderer.draw_geometry(frame.into_geometry());
-            });
+            renderer.draw_geometry(frame.into_geometry());
         });
     }
 
@@ -483,7 +491,7 @@ impl<'a> TilesetCanvas {
 }
 
 impl<'a> Into<Element<'a, Message, Theme, iced::Renderer>> for TilesetCanvas {
-	fn into(self) -> Element<'a, Message, Theme, iced::Renderer> {
-		Element::new(self)
-	}
+    fn into(self) -> Element<'a, Message, Theme, iced::Renderer> {
+        Element::new(self)
+    }
 }

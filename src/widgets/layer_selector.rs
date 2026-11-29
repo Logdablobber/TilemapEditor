@@ -71,6 +71,8 @@ pub fn view<'a>(
         items.push(item);
     }
 
+	let padding = globals::PIXEL_SIZE * 3.0;
+
     inset_container(
         column([
             text("Layers").into(),
@@ -83,14 +85,14 @@ pub fn view<'a>(
                 ).y_step_size(item_height),
                 theme
             )
-                .height(item_height * 8.0)
+                .height(Length::Fill)
                 .clip(true)
 				.pad_border(true)
                 .into(),
         ]),
         theme
     )
-        .padding(globals::PIXEL_SIZE * 5.0)
-        .height(Length::Shrink)
+        .padding(padding)
+		.height(Length::Fill)
         .into()
 }

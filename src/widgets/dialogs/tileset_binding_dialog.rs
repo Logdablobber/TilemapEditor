@@ -10,7 +10,7 @@ use iced::{
 };
 
 use crate::{
-    Message, theme::Theme, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent }, utils::clipboard_funcs::MiniTilesetData, widgets::{ dialog_panel::Dialog, primitives::{custom_scrollable::{CustomScrollable, Direction, Scrollbar, custom_scrollable}, default_button::default_button} },
+    Message, theme::Theme, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, updating::{ dialog::{ DialogEvent, DialogsEvent }, tileset::TilesetEvent }, utils::clipboard_funcs::MiniTilesetData, widgets::{ dialog_panel::Dialog, primitives::{custom_pick_list::custom_pick_list, custom_scrollable::{CustomScrollable, Direction, Scrollbar, custom_scrollable}, default_button::default_button} },
 };
 
 #[derive(Debug, Clone)]
@@ -42,18 +42,16 @@ impl Dialog for TilesetBindingDialog {
                         text(format!("{} ({} tiles)", tileset.name, tileset.tile_count))
                     ).align_left(Length::FillPortion(1)),
                     container(
-                        // TODO: Implement pick list
-                        text("To Implement")
-                        // pick_list(
-                        //     self.existing_tilesets.clone(),
-                        //     self.bound_tilesets[i].clone(),
-                        //     move |item|
-                        //         Message::Dialog(
-                        //             DialogsEvent::UpdateDialog(
-                        //                 Arc::new(TilesetBindingDialogEvent::BindTileset(i, item))
-                        //             )
-                        //         )
-                        // )
+                        custom_pick_list(
+                            self.existing_tilesets.clone(),
+                            self.bound_tilesets[i].clone(),
+                            move |item|
+                                Message::Dialog(
+                                    DialogsEvent::UpdateDialog(
+                                        Arc::new(TilesetBindingDialogEvent::BindTileset(i, item))
+                                    )
+                                )
+                        )
                     ).align_right(Length::FillPortion(1))
                 ].into()
             );

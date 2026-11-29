@@ -1,12 +1,12 @@
 use std::{ cell::RefCell, rc::Rc };
 
-use iced::{ Element, Renderer, widget::{text, pick_list} };
+use iced::{ Element, Length, Renderer };
 
 use crate::{
-    Message,
-    theme::Theme,
-    tilemap::tilemap_world::TilemapWorld,
-    widgets::tileset::tileset_canvas::TilesetSelection,
+    Message, theme::Theme, tilemap::tilemap_world::TilemapWorld, updating::tileset::TilesetEvent, widgets::{
+        primitives::custom_pick_list::custom_pick_list,
+        tileset::tileset_canvas::TilesetSelection,
+    },
 };
 
 pub fn view<'a>(
@@ -17,14 +17,10 @@ pub fn view<'a>(
 
     let names = tilesets.get_tileset_names();
 
-    // TODO: Implement pick list
-
-    // pick_list(names, tilesets.get_tileset_name_by_id(selection.selected_tileset), |name|
-    //     Message::Tileset(TilesetEvent::SetActiveTilesetName(name))
-    // )
-    //     .placeholder("Select Tileset")
-    //     .width(Length::Fill)
-    //     .into()
-
-    text("To implement").into()
+    custom_pick_list(names, tilesets.get_tileset_name_by_id(selection.selected_tileset), |name|
+        Message::Tileset(TilesetEvent::SetActiveTilesetName(name))
+    )
+        .placeholder("Select Tileset")
+        .width(Length::Fill)
+        .into()
 }

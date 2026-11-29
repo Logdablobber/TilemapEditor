@@ -36,6 +36,36 @@ pub enum DynamicBorder {
     Layered(Vec<LayeredBorder>),
 }
 
+impl DynamicBorder {
+    pub fn get_size(&self) -> Padding {
+        match self {
+            DynamicBorder::Normal(style) => { Padding::new(style.border.width) }
+            DynamicBorder::Layered(borders) => {
+                let mut top_left = 0.0;
+                let mut bottom_right = 0.0;
+
+                for border in borders {
+                    if border.top_left.is_some() {
+                        top_left += border.width;
+                    }
+
+                    if border.bottom_right.is_some() {
+                        bottom_right += border.width;
+                    }
+                }
+
+                Padding {
+                    top: top_left,
+                    left: top_left,
+                    right: bottom_right,
+                    bottom: bottom_right,
+                }
+            }
+            _ => { Padding::default() }
+        }
+    }
+}
+
 #[derive(Default, Clone, Debug, PartialEq)]
 pub enum DynamicBackground {
     #[default]
@@ -653,6 +683,7 @@ pub fn draw_borders<'b, Renderer>(
     }
 }
 
+// TODO: make DynamicBackground here a borrow
 pub fn draw_background<'b, Renderer>(
     renderer: &mut Renderer,
     background: DynamicBackground,

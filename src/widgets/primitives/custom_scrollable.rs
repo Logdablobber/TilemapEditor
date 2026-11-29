@@ -55,28 +55,35 @@ use crate::{
     },
 };
 
-pub fn custom_scrollable<'a, Message, Renderer>(
+pub fn custom_scrollable<'a, Message, Theme, Renderer>(
     content: impl Into<Element<'a, Message, Theme, Renderer>>,
     theme: &Theme
-) -> CustomScrollable<'a, Message, Renderer>
-    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+)
+    -> CustomScrollable<'a, Message, Theme, Renderer>
+    where
+        Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer,
+        Theme: Catalog + default_button::Catalog
 {
+    let size = theme.get_scrollbar_size();
+
     CustomScrollable::new(content)
         .direction(
             Direction::Vertical(
                 Scrollbar::new()
-                    .width(theme.scrollbar_width)
+                    .width(size.scrollbar_size)
                     .margin(0)
-                    .scroller_width(theme.scroller_width.unwrap_or(theme.scrollbar_width))
+                    .scroller_width(size.scroller_size)
             )
         )
-        .scroll_button_size(theme.scroll_buttons_size)
+        .scroll_button_size(size.button_size)
         .width(Length::Fill)
         .height(Length::Fill)
 }
 
-pub struct CustomScrollable<'a, Message, Renderer>
-    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer {
+pub struct CustomScrollable<'a, Message, Theme, Renderer>
+    where
+        Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer,
+        Theme: Catalog + default_button::Catalog {
     id: Option<widget::Id>,
     width: Length,
     height: Length,
@@ -94,11 +101,12 @@ pub struct CustomScrollable<'a, Message, Renderer>
     bottom_button_status: button::Status,
     scroll_speed: f32,
     button_scroll_amount: f32,
-    class: StyleFn<'a, Theme>,
+    class: <Theme as Catalog>::Class<'a>,
+    button_class: <Theme as default_button::Catalog>::Class<'a>,
 }
 
-impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
-    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+impl<'a, Message, Theme, Renderer> CustomScrollable<'a, Message, Theme, Renderer>
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer, Theme: Catalog
 {
     /// Creates a new vertical [`CustomScrollable`].
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
@@ -129,6 +137,7 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
             scroll_speed: 60.0,
             button_scroll_amount: 0.6,
             class: <Theme as Catalog>::default(),
+            button_class: <Theme as default_button::Catalog>::default(),
         }).enclose()
     }
 
@@ -254,6 +263,14 @@ impl<'a, Message, Renderer> CustomScrollable<'a, Message, Renderer>
 
     pub fn class(mut self, class: impl Into<<Theme as Catalog>::Class<'a>>) -> Self {
         self.class = class.into();
+        self
+    }
+
+    pub fn button_class(
+        mut self,
+        class: impl Into<<Theme as default_button::Catalog>::Class<'a>>
+    ) -> Self {
+        self.button_class = class.into();
         self
     }
 
@@ -428,9 +445,9 @@ pub enum Anchor {
     End,
 }
 
-impl<Message, Renderer> Widget<Message, Theme, Renderer>
-    for CustomScrollable<'_, Message, Renderer>
-    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for CustomScrollable<'_, Message, Theme, Renderer>
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer, Theme: Catalog
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -1492,7 +1509,8 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                 });
             });
 
-            let style = theme.style(
+            let style = Catalog::style(
+                theme,
                 &self.class,
                 self.last_status.unwrap_or(scrollable::Status::Active {
                     is_horizontal_scrollbar_disabled: false,
@@ -1540,17 +1558,17 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                     let Some(buttons) = style.scroll_buttons &&
                     let Some(button_size) = self.scroll_buttons_size
                 {
-                    let (start_bounds, end_bounds, start_rotation, start_border, end_border);
+                    let (start_bounds, end_bounds, start_rotation, start_style, end_style);
 
                     if horizontal {
                         start_bounds = Rectangle::new(
                             Point::new(scrollbar.bounds.x - button_size, scrollbar.bounds.y),
                             Size::new(button_size, scrollbar.bounds.height)
                         );
-                        start_border = default_button::get_border(
-                            Some(self.left_button_status),
+                        start_style = default_button::Catalog::style(
                             theme,
-                            false
+                            &self.button_class,
+                            self.left_button_status
                         );
                         end_bounds = Rectangle::new(
                             Point::new(
@@ -1559,10 +1577,10 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             ),
                             start_bounds.size()
                         );
-                        end_border = default_button::get_border(
-                            Some(self.right_button_status),
+                        end_style = default_button::Catalog::style(
                             theme,
-                            false
+                            &self.button_class,
+                            self.right_button_status
                         );
 
                         start_rotation = Radians::PI * 0.5;
@@ -1571,10 +1589,10 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             Point::new(scrollbar.bounds.x, scrollbar.bounds.y - button_size),
                             Size::new(scrollbar.bounds.width, button_size)
                         );
-                        start_border = default_button::get_border(
-                            Some(self.top_button_status),
+                        start_style = default_button::Catalog::style(
                             theme,
-                            false
+                            &self.button_class,
+                            self.top_button_status
                         );
                         end_bounds = Rectangle::new(
                             Point::new(
@@ -1583,10 +1601,10 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                             ),
                             start_bounds.size()
                         );
-                        end_border = default_button::get_border(
-                            Some(self.bottom_button_status),
+                        end_style = default_button::Catalog::style(
                             theme,
-                            false
+                            &self.button_class,
+                            self.bottom_button_status
                         );
 
                         start_rotation = Radians(0.0);
@@ -1596,15 +1614,15 @@ impl<Message, Renderer> Widget<Message, Theme, Renderer>
                         renderer,
                         viewport,
                         &start_bounds,
-                        buttons.background.clone(),
-                        &start_border
+                        start_style.background,
+                        &start_style.border
                     );
                     let _ = custom_container::draw_borders(
                         renderer,
                         viewport,
                         &end_bounds,
-                        buttons.background.clone(),
-                        &end_border
+                        end_style.background,
+                        &end_style.border
                     );
 
                     // draw button icons
@@ -1882,9 +1900,9 @@ impl<Class> AutoScrollIcon<'_, Class> {
     const PADDING: f32 = Self::SIZE / 10.0;
 }
 
-impl<Message, Renderer> Overlay<Message, Theme, Renderer>
+impl<Message, Theme, Renderer> Overlay<Message, Theme, Renderer>
     for AutoScrollIcon<'_, <Theme as Catalog>::Class<'_>>
-    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer
+    where Renderer: text::Renderer + iced::advanced::graphics::geometry::Renderer, Theme: Catalog
 {
     fn layout(&mut self, _renderer: &Renderer, _bounds: Size) -> layout::Node {
         layout::Node
@@ -1901,7 +1919,7 @@ impl<Message, Renderer> Overlay<Message, Theme, Renderer>
         _cursor: mouse::Cursor
     ) {
         let bounds = layout.bounds();
-        let style = theme.style(self.class, scrollable::Status::Active {
+        let style = Catalog::style(theme, self.class, scrollable::Status::Active {
             is_horizontal_scrollbar_disabled: false,
             is_vertical_scrollbar_disabled: false,
         }).auto_scroll;
@@ -2007,10 +2025,11 @@ impl<Message, Renderer> Overlay<Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message, Renderer> From<CustomScrollable<'a, Message, Renderer>>
+impl<'a, Message, Theme, Renderer> From<CustomScrollable<'a, Message, Theme, Renderer>>
     for Element<'a, Message, Theme, Renderer>
     where
         Message: 'a,
+        Theme: Catalog + default_button::Catalog + 'a,
         Renderer: 'a +
             text::Renderer +
             iced::advanced::graphics::geometry::Renderer +
@@ -2018,7 +2037,7 @@ impl<'a, Message, Renderer> From<CustomScrollable<'a, Message, Renderer>>
             iced::advanced::image::Renderer
 {
     fn from(
-        value: CustomScrollable<'a, Message, Renderer>
+        value: CustomScrollable<'a, Message, Theme, Renderer>
     ) -> Element<'a, Message, Theme, Renderer> {
         Element::new(value)
     }
@@ -2614,7 +2633,7 @@ impl Scrollbars {
 }
 
 pub(super) mod internals {
-    use iced::{ Point, Rectangle, widget::button };
+    use iced::{ Point, Rectangle };
 
     use super::Anchor;
 
@@ -2743,18 +2762,25 @@ pub struct ScrollButtons {
     pub bottom_image: Option<DynamicIcon>,
 }
 
-//* I can't use the default theme bc of the DynamicBorder :(
+/// The size of a [`CustomScrollable`]
+pub struct ScrollbarSize {
+    pub scrollbar_size: f32,
+    pub scroller_size: f32,
+    pub button_size: Option<f32>,
+}
 
 /// The theme catalog of a [`CustomScrollable`].
-pub trait Catalog {
+pub trait Catalog: default_button::Catalog {
     /// The item class of the [`Catalog`].
     type Class<'a>;
 
     /// The default class produced by the [`Catalog`].
-    fn default<'a>() -> Self::Class<'a>;
+    fn default<'a>() -> <Self as Catalog>::Class<'a>;
 
     /// The [`Style`] of a class with the given status.
-    fn style(&self, class: &Self::Class<'_>, status: scrollable::Status) -> Style;
+    fn style(&self, class: &<Self as Catalog>::Class<'_>, status: scrollable::Status) -> Style;
+
+    fn get_scrollbar_size(&self) -> ScrollbarSize;
 }
 
 /// A styling function for a [`CustomScrollable`].
@@ -2763,16 +2789,24 @@ pub type StyleFn<'a, Theme> = Box<dyn (Fn(&Theme, scrollable::Status) -> Style) 
 impl Catalog for Theme {
     type Class<'a> = StyleFn<'a, Self>;
 
-    fn default<'a>() -> Self::Class<'a> {
+    fn default<'a>() -> <Self as Catalog>::Class<'a> {
         Box::new(default)
     }
 
-    fn style(&self, class: &Self::Class<'_>, status: scrollable::Status) -> Style {
+    fn style(&self, class: &<Self as Catalog>::Class<'_>, status: scrollable::Status) -> Style {
         class(self, status)
+    }
+
+    fn get_scrollbar_size(&self) -> ScrollbarSize {
+        ScrollbarSize {
+            scrollbar_size: self.scrollbar_width,
+            scroller_size: self.scroller_width.unwrap_or(self.scrollbar_width),
+            button_size: self.scroll_buttons_size,
+        }
     }
 }
 
-/// The default style of a [`Scrollable`].
+/// The default style of a [`CustomScrollable`].
 pub fn default(theme: &Theme, status: scrollable::Status) -> Style {
     let scrollbar = Rail {
         background: theme.scrollbar_background.clone(),

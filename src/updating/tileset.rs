@@ -77,7 +77,6 @@ impl Editor {
                 }
 
                 self.tileset_selection.selected_tiles[selection.y].set(selection.x, value);
-				log!("{:?}", self.tileset_selection.selected_tiles);
 
                 return task.chain(self.update(Message::Tileset(TilesetEvent::UpdateSelection)));
             }

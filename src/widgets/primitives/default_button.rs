@@ -18,7 +18,6 @@ use iced::{
         widget::{ Operation, Tree, tree },
     },
     mouse,
-    theme::Base as _,
     touch,
     widget::button::{ self, Status },
     window,
@@ -27,12 +26,13 @@ use iced::{
 use crate::{
     theme::Theme,
     utils::globals,
-    widgets::primitives::custom_container::{ self, DynamicBorder },
+    widgets::primitives::custom_container::{ self, DynamicBackground, DynamicBorder },
 };
 
-pub struct DefaultButton<'a, Message, Renderer>
+pub struct DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,
+        Theme: Catalog,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a {
     content: Element<'a, Message, Theme, Renderer>,
     on_press: Option<OnPress<'a, Message>>,
@@ -40,9 +40,9 @@ pub struct DefaultButton<'a, Message, Renderer>
     height: Length,
     padding: Padding,
     clip: bool,
-    text_color: Option<Color>,
     override_pressed: bool,
     status: Option<button::Status>,
+    class: Theme::Class<'a>,
 }
 
 enum OnPress<'a, Message> {
@@ -59,9 +59,10 @@ impl<Message: Clone> OnPress<'_, Message> {
     }
 }
 
-impl<'a, Message, Renderer> DefaultButton<'a, Message, Renderer>
+impl<'a, Message, Theme, Renderer> DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,
+        Theme: Catalog,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
@@ -75,9 +76,9 @@ impl<'a, Message, Renderer> DefaultButton<'a, Message, Renderer>
             height: size.height.fluid(),
             padding: Padding::new(globals::PIXEL_SIZE * 4.0),
             clip: false,
-            text_color: None,
             override_pressed: false,
             status: None,
+            class: Theme::default(),
         }
     }
 
@@ -136,13 +137,13 @@ impl<'a, Message, Renderer> DefaultButton<'a, Message, Renderer>
         self
     }
 
-    pub fn text_color(mut self, color: Color) -> Self {
-        self.text_color = Some(color);
+    pub fn override_pressed(mut self, value: bool) -> Self {
+        self.override_pressed = value;
         self
     }
 
-    pub fn override_pressed(mut self, value: bool) -> Self {
-        self.override_pressed = value;
+    pub fn class(mut self, class: impl Into<Theme::Class<'a>>) -> Self {
+        self.class = class.into();
         self
     }
 }
@@ -152,10 +153,11 @@ struct State {
     is_pressed: bool,
 }
 
-impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
-    for DefaultButton<'a, Message, Renderer>
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: 'a + Clone,
+        Theme: Catalog,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn tag(&self) -> tree::Tag {
@@ -309,7 +311,7 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         tree: &Tree,
         renderer: &mut Renderer,
         theme: &Theme,
-        style: &renderer::Style,
+        _style: &renderer::Style,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         viewport: &Rectangle
@@ -317,14 +319,19 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         let bounds = layout.bounds();
         let content_layout = layout.children().next().unwrap();
 
-        let borders = get_border(self.status, theme, self.override_pressed);
+        let status = if self.override_pressed {
+            Status::Pressed
+        } else {
+            self.status.unwrap_or(Status::Active)
+        };
+        let style = theme.style(&self.class, status);
 
         let clipped_bounds = custom_container::draw_borders(
             renderer,
             viewport,
             &bounds,
-            theme.palette().unwrap().background.into(),
-            borders
+            style.background,
+            &style.border
         );
 
         if let Some(clipped_viewport) = clipped_bounds.intersection(viewport) {
@@ -334,7 +341,7 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
                     renderer,
                     theme,
                     &(renderer::Style {
-                        text_color: self.text_color.unwrap_or(style.text_color),
+                        text_color: style.text_color,
                     }),
                     content_layout,
                     cursor,
@@ -385,10 +392,11 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
     }
 }
 
-impl<'a, Message, Renderer> Into<Element<'a, Message, Theme, Renderer>>
-    for DefaultButton<'a, Message, Renderer>
+impl<'a, Message, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
+    for DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,
+        Theme: Catalog + 'a,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     fn into(self) -> Element<'a, Message, Theme, Renderer> {
@@ -396,39 +404,75 @@ impl<'a, Message, Renderer> Into<Element<'a, Message, Theme, Renderer>>
     }
 }
 
-pub fn default_button<'a, Message, Renderer>(
+pub fn default_button<'a, Message, Theme, Renderer>(
     content: impl Into<Element<'a, Message, Theme, Renderer>>
 )
-    -> DefaultButton<'a, Message, Renderer>
+    -> DefaultButton<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,
+        Theme: Catalog,
         Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     DefaultButton::new(content)
 }
 
-pub fn get_border(status: Option<button::Status>, theme: &Theme, override_pressed: bool) -> &DynamicBorder {
-    if override_pressed {
-        theme.button_pressed_border
-            .as_ref()
-            .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border))
-    } else {
-        match status {
-            Some(button::Status::Active) =>
-                theme.button_border.as_ref().unwrap_or(&theme.default_border),
-            Some(button::Status::Disabled) =>
+pub struct Style {
+    pub background: DynamicBackground,
+    pub text_color: Color,
+    pub border: DynamicBorder,
+}
+
+pub trait Catalog {
+    /// The item class of the [`Catalog`].
+    type Class<'a>;
+
+    /// The default class produced by the [`Catalog`].
+    fn default<'a>() -> Self::Class<'a>;
+
+    /// The [`Style`] of a class with the given status.
+    fn style(&self, class: &Self::Class<'_>, status: Status) -> Style;
+}
+
+/// A styling function for a [`DefaultButton`].
+pub type StyleFn<'a, Theme> = Box<dyn (Fn(&Theme, Status) -> Style) + 'a>;
+
+impl Catalog for Theme {
+    type Class<'a> = StyleFn<'a, Self>;
+
+    fn default<'a>() -> Self::Class<'a> {
+        Box::new(default)
+    }
+
+    fn style(&self, class: &Self::Class<'_>, status: Status) -> Style {
+        class(self, status)
+    }
+}
+
+pub fn default(theme: &Theme, status: Status) -> Style {
+    Style {
+        background: theme.background.into(),
+        text_color: theme.text_color,
+        border: match status {
+            button::Status::Active =>
+                theme.button_border.clone().unwrap_or_else(|| theme.default_border.clone()),
+            button::Status::Disabled =>
                 theme.button_disabled_border
-                    .as_ref()
-                    .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
-            Some(button::Status::Hovered) =>
+                    .clone()
+                    .unwrap_or_else(||
+                        theme.button_border.clone().unwrap_or_else(|| theme.default_border.clone())
+                    ),
+            button::Status::Hovered =>
                 theme.button_hovered_border
-                    .as_ref()
-                    .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
-            Some(button::Status::Pressed) =>
+                    .clone()
+                    .unwrap_or_else(||
+                        theme.button_border.clone().unwrap_or_else(|| theme.default_border.clone())
+                    ),
+            button::Status::Pressed =>
                 theme.button_pressed_border
-                    .as_ref()
-                    .unwrap_or(theme.button_border.as_ref().unwrap_or(&theme.default_border)),
-            None => theme.button_border.as_ref().unwrap_or(&theme.default_border),
-        }
+                    .clone()
+                    .unwrap_or_else(||
+                        theme.button_border.clone().unwrap_or_else(|| theme.default_border.clone())
+                    ),
+        },
     }
 }

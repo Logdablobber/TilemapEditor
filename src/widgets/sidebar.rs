@@ -1,11 +1,7 @@
 use std::{ cell::RefCell, rc::Rc };
 
 use iced::{
-    Element,
-    Length,
-    Padding,
-    Renderer,
-    widget::{ PaneGrid, Space, column, container, pane_grid, row, svg },
+    Element, Length, Padding, Renderer, widget::{ PaneGrid, Space, column, container, pane_grid::{self, Content}, row, svg },
 };
 
 use crate::{
@@ -25,10 +21,15 @@ use crate::{
         pane::PaneEvent,
         world::WorldEvent,
     },
+    utils::globals,
     widgets::{
         layer_selector,
         objects::template_selector,
-        primitives::{ default_button::default_button, nav_area::nav_area },
+        primitives::{
+            custom_container::inset_content_container,
+            default_button::default_button,
+            nav_area::nav_area,
+        },
         property_editor::{ property::HasProperties, property_editor },
         tilemap_canvas::MapSelectionState,
         tileset::{ tileset_canvas::{ TilesetCanvas, TilesetSelection }, tileset_selector },
@@ -49,7 +50,7 @@ pub fn view<'a>(
     sidebar_state: &'a pane_grid::State<SidebarPane>,
     width: f32,
     padding: f32,
-	theme: &Theme
+    theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     container(
         column![
@@ -88,7 +89,7 @@ pub fn view<'a>(
                 tileset_selection,
                 obj_selection,
                 sidebar_state,
-				theme
+                theme
             )
         ]
     )
@@ -105,7 +106,7 @@ fn get_sidebar_content<'a>(
     tileset_selection: &TilesetSelection,
     obj_selection: &ObjectSelection,
     sidebar_state: &'a pane_grid::State<SidebarPane>,
-	theme: &Theme
+    theme: &Theme
 ) -> Element<'a, Message, Theme, Renderer> {
     if editing_world {
         if let Some(selected_map) = map_selection.selected_map {
@@ -139,18 +140,18 @@ fn get_sidebar_content<'a>(
             SidebarPane::Secondary if
                 matches!(selected_layer_type, Some(LayerType::TileLayer(_)))
             => {
-                column![
-                    tileset_selector::view(world.clone(), tileset_selection),
+                column([
+                    tileset_selector::view(world.clone(), tileset_selection).into(),
 
-                    Space::new().height(10.0),
-
-                    container(
-                        nav_area(TilesetCanvas::view(world.clone(), tileset_selection.clone()))
+                    inset_content_container(
+                        nav_area(TilesetCanvas::view(world.clone(), tileset_selection.clone())),
+                        theme
                     )
                         .width(Length::Fill)
                         .height(Length::Fill)
                         .clip(true)
-                ].into()
+                        .into(),
+                ]).into()
             }
             SidebarPane::Secondary if
                 matches!(selected_layer_type, Some(LayerType::ObjectLayer(_)))
@@ -160,6 +161,8 @@ fn get_sidebar_content<'a>(
             SidebarPane::Secondary => { Space::new().into() }
         }
     })
+		.min_size(globals::PIXEL_SIZE * 128.0)
+		.spacing(globals::PIXEL_SIZE * 4.0)
         .on_resize(5.0, |event| Message::Pane(PaneEvent::ResizeSidebar(event)))
         .into()
 }

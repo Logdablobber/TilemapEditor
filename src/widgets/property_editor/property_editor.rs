@@ -116,8 +116,7 @@ fn get_property_input(
 
             inset_container2(
                 text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function)
-                    .font(globals::FONT),
+                    .on_input_maybe(function),
                 theme
             ).into()
         }
@@ -140,8 +139,7 @@ fn get_property_input(
 
             inset_container2(
                 text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function)
-                    .font(globals::FONT),
+                    .on_input_maybe(function),
                 theme
             ).into()
         }
@@ -157,8 +155,7 @@ fn get_property_input(
 
             inset_container2(
                 text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function)
-                    .font(globals::FONT),
+                    .on_input_maybe(function),
                 theme
             ).into()
         }
@@ -174,8 +171,7 @@ fn get_property_input(
 
             inset_container2(
                 text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function)
-                    .font(globals::FONT),
+                    .on_input_maybe(function),
                 theme
             ).into()
         }
@@ -199,7 +195,6 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .font(globals::FONT)
                         .width(Length::FillPortion(1)),
                     theme
                 ).into(),
@@ -213,7 +208,6 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .font(globals::FONT)
                         .width(Length::FillPortion(1)),
                     theme
                 ).into(),
@@ -239,7 +233,6 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .font(globals::FONT)
                         .width(Length::FillPortion(1)),
                     theme
                 ).into(),
@@ -253,7 +246,6 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .font(globals::FONT)
                         .width(Length::FillPortion(1)),
                     theme
                 ).into(),
@@ -271,10 +263,9 @@ fn get_property_input(
                             .map(|file| file.to_str().unwrap().to_owned())
                             .unwrap_or_default()
                     )
-                        .font(globals::FONT)
                         .width(Length::FillPortion(3)),
                     theme
-                ).into(),
+                ).width(Length::Fill).into(),
                 default_button(svg(ASSETS.svgs["folder"].clone()))
                     .on_press_with(move || {
                         if let Some(on_modified) = &property.on_modified {
@@ -285,9 +276,9 @@ fn get_property_input(
                             }
                         }
                         Message::None
-                    })
+                    }).width(Length::Fixed(globals::PIXEL_SIZE * 32.0)).height(Length::Shrink)
                     .into(),
-            ]).into()
+            ]).height(Length::Shrink).into()
         }
         PropertyType::Image(ref value) => { image(value.as_ref()).width(Length::Fill).into() }
         PropertyType::None => { text("No value").into() }

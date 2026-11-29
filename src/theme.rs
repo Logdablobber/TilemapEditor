@@ -42,12 +42,16 @@ pub struct Theme {
     pub primary_color: Color,
     pub secondary_color: Color,
 
+	pub selection_color: Color,
+
     pub default_border: DynamicBorder,
 
     pub inset_border: Option<DynamicBorder>,
     pub extruded_border: Option<DynamicBorder>,
     pub extruded_border2: Option<DynamicBorder>,
     pub inset_content_border: Option<DynamicBorder>,
+
+    pub menu_border: Option<DynamicBorder>,
 
     pub button_border: Option<DynamicBorder>,
     pub button_disabled_border: Option<DynamicBorder>,
@@ -367,6 +371,8 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
         primary_color: Color::from_rgb8(0, 128, 128), // Teal
         secondary_color: Color::from_rgb8(0, 0, 128), // Blue
 
+		selection_color: Color::from_rgb8(0, 0, 128), // Blue
+
         default_border: default_border,
 
         inset_border: Some(inset_border),
@@ -388,6 +394,16 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
                         width: globals::PIXEL_SIZE,
                     }
                 ]
+            )
+        ),
+
+        menu_border: Some(
+            DynamicBorder::Layered(
+                vec![LayeredBorder {
+                    top_left: Some(globals::BLACK),
+                    bottom_right: Some(globals::BLACK),
+                    width: globals::PIXEL_SIZE,
+                }]
             )
         ),
 
@@ -445,7 +461,7 @@ pub static WIN95THEME: LazyLock<Theme> = LazyLock::new(|| {
             shadow: Shadow::default(),
             icon: globals::BLACK,
             scroll_image: DynamicIcon::Svg(ASSETS.svgs["win95-scroll"].clone()),
-			bottom_image: Some(DynamicIcon::Svg(ASSETS.svgs["win95-scroll-down"].clone()))
+            bottom_image: Some(DynamicIcon::Svg(ASSETS.svgs["win95-scroll-down"].clone())),
         }),
         scroll_buttons_size: Some(globals::PIXEL_SIZE * 16.0),
     }
