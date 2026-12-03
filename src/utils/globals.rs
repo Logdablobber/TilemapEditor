@@ -1,4 +1,4 @@
-use iced::{Color, Font, theme::Palette};
+use iced::{ Color, Font };
 
 pub static SCROLL_SPEED: f32 = 0.03;
 pub const MIN_ZOOM: f32 = 0.3;

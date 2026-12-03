@@ -8,7 +8,6 @@ use iced::{
     Point,
     Rectangle,
     Size,
-    Vector,
     advanced::{ Renderer, Widget, graphics::geometry::Renderer as _, layout, widget },
     keyboard,
     mouse,
@@ -18,7 +17,6 @@ use iced::{
 use crate::{
     Message,
     TilesetEvent,
-    log,
     primitives::line::Line,
     theme::Theme,
     tilemap::tilemap_world::TilemapWorld,

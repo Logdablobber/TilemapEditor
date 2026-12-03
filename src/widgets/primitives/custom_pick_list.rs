@@ -17,7 +17,7 @@ use iced::{
         Shell,
         Text,
         Widget,
-        graphics::geometry,
+        graphics::geometry::{ self, frame::Backend as _ },
         layout,
         renderer,
         text::{ self, paragraph },
@@ -28,19 +28,22 @@ use iced::{
     mouse,
     overlay,
     touch,
+    widget::button,
     window,
 };
 
 use crate::{
+    ASSETS,
+    brush::tile_brush::DynamicIcon,
+    log,
     theme::Theme,
     utils::globals,
     widgets::primitives::{
         custom_container::{ self, DynamicBackground, DynamicBorder },
         custom_menu::{ self, CustomMenu },
+        default_button,
     },
 };
-
-// TODO: Add button
 
 pub fn custom_pick_list<'a, T, L, V, Message, Theme, Renderer>(
     options: L,
@@ -56,7 +59,10 @@ pub fn custom_pick_list<'a, T, L, V, Message, Theme, Renderer>(
         Theme: Catalog,
         Renderer: text::Renderer + geometry::Renderer
 {
-    CustomPickList::new(options, selected, on_select).padding(Padding::default().horizontal(globals::PIXEL_SIZE * 3.0))
+    CustomPickList::new(options, selected, on_select)
+        .padding(Padding::default().left(globals::PIXEL_SIZE * 3.0))
+        .button_icon(DynamicIcon::Svg(ASSETS.svgs["win95-scroll-down"].clone())) // TODO: Make this by theme
+        .button_width(Some(globals::PIXEL_SIZE * 16.0))
 }
 
 pub struct CustomPickList<'a, T, L, V, Message, Theme, Renderer = iced::Renderer>
@@ -78,11 +84,14 @@ pub struct CustomPickList<'a, T, L, V, Message, Theme, Renderer = iced::Renderer
     text_line_height: text::LineHeight,
     text_shaping: text::Shaping,
     font: Option<Renderer::Font>,
-    handle: Handle<Renderer::Font>,
     class: <Theme as Catalog>::Class<'a>,
     menu_class: <Theme as custom_menu::Catalog>::Class<'a>,
+    button_class: <Theme as default_button::Catalog>::Class<'a>,
     last_status: Option<Status>,
     menu_height: Length,
+    button_icon: Option<DynamicIcon>,
+    button_status: button::Status,
+    button_width: Option<f32>,
 }
 
 impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message, Theme, Renderer>
@@ -110,11 +119,14 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
             text_line_height: text::LineHeight::default(),
             text_shaping: text::Shaping::default(),
             font: None,
-            handle: Handle::default(),
             class: <Theme as Catalog>::default(),
             menu_class: <Theme as Catalog>::default_menu(),
+            button_class: <Theme as Catalog>::default_button(),
             last_status: None,
             menu_height: Length::Shrink,
+            button_status: button::Status::Active,
+            button_width: None,
+            button_icon: None,
         }
     }
 
@@ -130,7 +142,7 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
         self
     }
 
-    /// Sets the height of the [`Menu`].
+    /// Sets the height of the [`CustomMenu`].
     pub fn menu_height(mut self, menu_height: impl Into<Length>) -> Self {
         self.menu_height = menu_height.into();
         self
@@ -166,9 +178,9 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
         self
     }
 
-    /// Sets the [`Handle`] of the [`CustomPickList`].
-    pub fn handle(mut self, handle: Handle<Renderer::Font>) -> Self {
-        self.handle = handle;
+    /// Sets the [`DynamicIcon`] of the [`CustomPickList`]'s button.
+    pub fn button_icon(mut self, icon: DynamicIcon) -> Self {
+        self.button_icon = Some(icon);
         self
     }
 
@@ -181,6 +193,13 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
     /// Sets the message that will be produced when the [`CustomPickList`] is closed.
     pub fn on_close(mut self, on_close: Message) -> Self {
         self.on_close = Some(on_close);
+        self
+    }
+
+    /// Sets the width of the button for the [`CustomPickList`].
+    /// if this is [`None`], there will not be a button
+    pub fn button_width(mut self, width: Option<f32>) -> Self {
+        self.button_width = width;
         self
     }
 
@@ -202,6 +221,19 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
         self
     }
 
+    /// Sets the style of the [`DefaultButton`].
+    #[must_use]
+    pub fn button_style(
+        mut self,
+        style: impl (Fn(&Theme, button::Status) -> default_button::Style) + 'a
+    ) -> Self
+        where
+            <Theme as default_button::Catalog>::Class<'a>: From<default_button::StyleFn<'a, Theme>>
+    {
+        self.button_class = (Box::new(style) as default_button::StyleFn<'a, Theme>).into();
+        self
+    }
+
     /// Sets the style class of the [`CustomPickList`].
     #[must_use]
     pub fn class(mut self, class: impl Into<<Theme as Catalog>::Class<'a>>) -> Self {
@@ -217,6 +249,43 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
     ) -> Self {
         self.menu_class = class.into();
         self
+    }
+
+    fn get_button_rect<'b>(&self, bounds: &Rectangle, theme: &Theme) -> Option<Rectangle> {
+        if let Some(width) = self.button_width {
+            let style = Catalog::style(
+                theme,
+                &self.class,
+                self.last_status.unwrap_or(Status::Active)
+            );
+
+            let border_padding = style.border.get_size();
+
+            let size = Size::new(
+                width,
+                bounds.height -
+                    self.padding.top -
+                    self.padding.bottom -
+                    border_padding.top -
+                    border_padding.bottom
+            );
+
+            return Some(
+                Rectangle::new(
+                    Point::new(
+                        bounds.x +
+                            bounds.width -
+                            self.padding.right -
+                            border_padding.right -
+                            size.width,
+                        bounds.y + self.padding.top + border_padding.top
+                    ),
+                    size
+                )
+            );
+        }
+
+        None
     }
 }
 
@@ -335,6 +404,22 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
         match event {
             | Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
             | Event::Touch(touch::Event::FingerPressed { .. }) => {
+                if cursor.is_over(layout.bounds()) {
+                    self.button_status = button::Status::Pressed;
+                    shell.request_redraw();
+                    shell.capture_event();
+                }
+            }
+            | Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                if self.button_status == button::Status::Pressed {
+                    if cursor.is_over(layout.bounds()) {
+                        self.button_status = button::Status::Hovered;
+                    } else {
+                        self.button_status = button::Status::Active;
+                    }
+                }
+
                 if state.is_open {
                     // Event wasn't processed by overlay, so cursor was clicked either outside its
                     // bounds or on the drop-down, either way we close the overlay.
@@ -359,6 +444,16 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                     }
 
                     shell.capture_event();
+                }
+            }
+            | Event::Mouse(mouse::Event::CursorMoved { .. })
+            | Event::Touch(touch::Event::FingerMoved { .. }) => {
+                if cursor.is_over(layout.bounds()) {
+                    if self.button_status == button::Status::Active {
+                        self.button_status = button::Status::Hovered;
+                    }
+                } else if self.button_status == button::Status::Hovered {
+                    self.button_status = button::Status::Active;
                 }
             }
             Event::Mouse(
@@ -473,55 +568,37 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
             &style.border
         );
 
-        let handle = match &self.handle {
-            Handle::Arrow { size } =>
-                Some((
-                    Renderer::ICON_FONT,
-                    Renderer::ARROW_DOWN_ICON,
-                    *size,
-                    text::LineHeight::default(),
-                    text::Shaping::Basic,
-                )),
-            Handle::Static(Icon { font, code_point, size, line_height, shaping }) =>
-                Some((*font, *code_point, *size, *line_height, *shaping)),
-            Handle::Dynamic { open, closed } => {
-                if state.is_open {
-                    Some((open.font, open.code_point, open.size, open.line_height, open.shaping))
-                } else {
-                    Some((
-                        closed.font,
-                        closed.code_point,
-                        closed.size,
-                        closed.line_height,
-                        closed.shaping,
-                    ))
+        if let Some(icon) = &self.button_icon &&
+			let Some(button_bounds) = self.get_button_rect(&bounds, theme) {
+            let style = default_button::Catalog::style(
+                theme,
+                &self.button_class,
+                self.button_status
+            );
+
+            let clipped_bounds = custom_container::draw_borders(
+                renderer,
+                viewport,
+                &button_bounds,
+                style.background,
+                &style.border
+            );
+
+            let mut frame = renderer.new_frame(clipped_bounds);
+
+            match icon {
+                DynamicIcon::Image(handle) => {
+                    frame.draw_image(button_bounds, handle);
+                }
+                DynamicIcon::Svg(handle) => {
+                    frame.draw_svg(button_bounds, handle);
                 }
             }
-            Handle::None => None,
-        };
+
+            renderer.draw_geometry(frame.into_geometry());
+        }
 
         renderer.with_layer(*viewport, |renderer| {
-            if let Some((font, code_point, size, line_height, shaping)) = handle {
-                let size = size.unwrap_or_else(|| renderer.default_size());
-
-                renderer.fill_text(
-                    Text {
-                        content: code_point.to_string(),
-                        size,
-                        line_height,
-                        font,
-                        bounds: Size::new(bounds.width, f32::from(line_height.to_absolute(size))),
-                        align_x: text::Alignment::Right,
-                        align_y: alignment::Vertical::Center,
-                        shaping,
-                        wrapping: text::Wrapping::default(),
-                    },
-                    Point::new(bounds.x + bounds.width - self.padding.right, bounds.center_y()),
-                    style.handle_color,
-                    *viewport
-                );
-            }
-
             let label = selected.map(ToString::to_string);
 
             if let Some(label) = label.or_else(|| self.placeholder.clone()) {
@@ -728,7 +805,7 @@ pub struct Style {
 }
 
 /// The theme catalog of a [`CustomPickList`].
-pub trait Catalog: custom_menu::Catalog {
+pub trait Catalog: custom_menu::Catalog + default_button::Catalog {
     /// The item class of the [`Catalog`].
     type Class<'a>;
 
@@ -738,6 +815,11 @@ pub trait Catalog: custom_menu::Catalog {
     /// The default class for the menu of the [`CustomPickList`].
     fn default_menu<'a>() -> <Self as custom_menu::Catalog>::Class<'a> {
         <Self as custom_menu::Catalog>::default()
+    }
+
+    /// The default class for the button of the [`CustomPickList`]
+    fn default_button<'a>() -> <Self as default_button::Catalog>::Class<'a> {
+        <Self as default_button::Catalog>::default()
     }
 
     /// The [`Style`] of a class with the given status.
