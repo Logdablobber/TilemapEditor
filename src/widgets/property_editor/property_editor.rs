@@ -15,7 +15,7 @@ use crate::{
     utils::{ file::pick_file, funcs::{ is_float, is_int, is_uint }, globals },
     widgets::{
         primitives::{
-            custom_container::{ extruded_container, inset_container2 },
+            custom_container::{ custom_container, extruded_container, inset_container2 },
             custom_scrollable::custom_scrollable,
             default_button::{ DefaultButton, default_button },
         },
@@ -47,7 +47,7 @@ fn view_group(
     theme: &Theme
 ) -> iced::Element<'static, Message, Theme, iced::Renderer> {
     column([
-        extruded_container(
+        custom_container(
             row![
                 container(text(group.name))
                     .padding([3.0, 5.0])
@@ -71,9 +71,9 @@ fn view_group(
                     .style(container::transparent)
                     .align_x(Horizontal::Right)
                     .align_y(Vertical::Center)
-            ],
-            theme
+            ]
         )
+            .style(extruded_container)
             .align_x(Horizontal::Center)
             .width(Length::Fill)
             .into(),
@@ -114,11 +114,9 @@ fn get_property_input(
                 move |new_value: String| { function(PropertyType::String(new_value)) }
             });
 
-            inset_container2(
-                text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function),
-                theme
-            ).into()
+            custom_container(text_input("Enter value...", value.as_str()))
+                .style(inset_container2)
+                .into()
         }
         PropertyType::Bool(ref value) => {
             let function = property.on_modified.take().map(|function| {
@@ -137,11 +135,9 @@ fn get_property_input(
                 }
             });
 
-            inset_container2(
-                text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function),
-                theme
-            ).into()
+            custom_container(text_input("Enter value...", value.as_str()).on_input_maybe(function))
+                .style(inset_container2)
+                .into()
         }
         PropertyType::Int(ref value) => {
             let function = property.on_modified.take().map(|function| {
@@ -153,11 +149,9 @@ fn get_property_input(
                 }
             });
 
-            inset_container2(
-                text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function),
-                theme
-            ).into()
+            custom_container(text_input("Enter value...", value.as_str()).on_input_maybe(function))
+                .style(inset_container2)
+                .into()
         }
         PropertyType::Uint(ref value) => {
             let function = property.on_modified.take().map(|function| {
@@ -169,11 +163,9 @@ fn get_property_input(
                 }
             });
 
-            inset_container2(
-                text_input("Enter value...", value.as_str())
-                    .on_input_maybe(function),
-                theme
-            ).into()
+            custom_container(text_input("Enter value...", value.as_str()).on_input_maybe(function))
+                .style(inset_container2)
+                .into()
         }
         PropertyType::Point(ref value1, ref value2) => {
             let function = property.on_modified.map(|function| {
@@ -186,7 +178,7 @@ fn get_property_input(
             });
 
             row([
-                inset_container2(
+                custom_container(
                     text_input("...", value1.as_str())
                         .on_input_maybe(
                             function.clone().map(|func| {
@@ -195,11 +187,12 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .width(Length::FillPortion(1)),
-                    theme
-                ).into(),
+                        .width(Length::FillPortion(1))
+                )
+                    .style(inset_container2)
+                    .into(),
                 text(" , ").width(Length::Shrink).into(),
-                inset_container2(
+                custom_container(
                     text_input("...", value2.as_str())
                         .on_input_maybe(
                             function.clone().map(|func| {
@@ -208,9 +201,10 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .width(Length::FillPortion(1)),
-                    theme
-                ).into(),
+                        .width(Length::FillPortion(1))
+                )
+                    .style(inset_container2)
+                    .into(),
             ]).into()
         }
         PropertyType::Size(ref value1, ref value2) => {
@@ -224,7 +218,7 @@ fn get_property_input(
             });
 
             row([
-                inset_container2(
+                custom_container(
                     text_input("...", value1.as_str())
                         .on_input_maybe(
                             function.clone().map(|func| {
@@ -233,11 +227,12 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .width(Length::FillPortion(1)),
-                    theme
-                ).into(),
+                        .width(Length::FillPortion(1))
+                )
+                    .style(inset_container2)
+                    .into(),
                 text(" x ").width(Length::Shrink).into(),
-                inset_container2(
+                custom_container(
                     text_input("...", value2.as_str())
                         .on_input_maybe(
                             function.clone().map(|func| {
@@ -246,26 +241,28 @@ fn get_property_input(
                                 move |new_value| { func(new_value, old_value.clone()) }
                             })
                         )
-                        .width(Length::FillPortion(1)),
-                    theme
-                ).into(),
+                        .width(Length::FillPortion(1))
+                )
+                    .style(inset_container2)
+                    .into(),
             ]).into()
         }
         PropertyType::File(ref path, ref constraints) => {
             let constraints_clone = constraints.clone();
 
             row([
-                inset_container2(
+                custom_container(
                     text_input(
                         "Select File",
                         &path
                             .clone()
                             .map(|file| file.to_str().unwrap().to_owned())
                             .unwrap_or_default()
-                    )
-                        .width(Length::FillPortion(3)),
-                    theme
-                ).width(Length::Fill).into(),
+                    ).width(Length::FillPortion(3))
+                )
+                    .style(inset_container2)
+                    .width(Length::Fill)
+                    .into(),
                 default_button(svg(ASSETS.svgs["folder"].clone()))
                     .on_press_with(move || {
                         if let Some(on_modified) = &property.on_modified {
@@ -276,9 +273,13 @@ fn get_property_input(
                             }
                         }
                         Message::None
-                    }).width(Length::Fixed(globals::PIXEL_SIZE * 32.0)).height(Length::Shrink)
+                    })
+                    .width(Length::Fixed(globals::PIXEL_SIZE * 32.0))
+                    .height(Length::Shrink)
                     .into(),
-            ]).height(Length::Shrink).into()
+            ])
+                .height(Length::Shrink)
+                .into()
         }
         PropertyType::Image(ref value) => { image(value.as_ref()).width(Length::Fill).into() }
         PropertyType::None => { text("No value").into() }

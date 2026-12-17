@@ -5,12 +5,7 @@ use iced::{
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    theme::Theme,
-    updating::dialog::DialogsEvent,
-    utils::globals,
-    widgets::primitives::{ custom_container::extruded_container, default_button::default_button },
+    ASSETS, Message, theme::Theme, updating::dialog::DialogsEvent, utils::globals, widgets::primitives::{ custom_container::{custom_container, extruded_container}, default_button::default_button },
 };
 
 pub trait Dialog {
@@ -40,7 +35,7 @@ pub fn view<'a>(
     mouse_area(
         container(
             float(
-                extruded_container(
+                custom_container(
                     column![
                         row([
                             Space::new().width(CLOSE_BUTTON_SIZE).into(),
@@ -56,8 +51,8 @@ pub fn view<'a>(
                         ]),
                         dialog.view(theme)
                     ],
-					theme
                 )
+					.style(extruded_container)
                     .width(Length::Shrink)
                     .height(Length::Shrink)
                     .padding(globals::PIXEL_SIZE * 5.0)

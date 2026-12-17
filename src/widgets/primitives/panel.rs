@@ -4,7 +4,8 @@ use crate::{
     InputEvent,
     Message,
     theme::Theme,
-    widgets::primitives::custom_container::extruded_container,
+    utils::extensions::padding::add as _,
+    widgets::primitives::custom_container::{ custom_container, extruded_container },
 };
 
 pub fn panel<'a, Renderer>(
@@ -24,12 +25,12 @@ pub fn panel<'a, Renderer>(
             Space::new().height(vertical_padding),
 
             mouse_area(
-                extruded_container(child, theme)
+                custom_container(child)
+                    .style(extruded_container)
                     .width(Length::Fixed(width))
                     .height(height)
-                    .padding(padding)
+                    .padding(padding.add(&theme.extruded_border.as_ref().unwrap().get_size())) // TODO: make this default to something else if EB doesn't exist
                     .clip(true)
-					.pad_border(true)
             )
                 .on_scroll(|delta| Message::Input(InputEvent::ScrollEvent(delta)))
                 .on_press(

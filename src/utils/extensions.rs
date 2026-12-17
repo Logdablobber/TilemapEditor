@@ -44,29 +44,29 @@ pub mod linked_hash_map {
 
     #[extfn]
     pub fn reorder<T, Q>(mut self: &mut LinkedHashMap<T, Q>, order: &Vec<usize>)
-		where T: Hash + Default + Clone + Eq,
-		Q: Default + Clone {
-		if self.len() != order.len() {
-			panic!("HashMap and order array had differing lengths");
-		}
+        where T: Hash + Default + Clone + Eq, Q: Default + Clone
+    {
+        if self.len() != order.len() {
+            panic!("HashMap and order array had differing lengths");
+        }
 
-		let entry_vec = self.iter().collect::<Vec<_>>();
+        let entry_vec = self.iter().collect::<Vec<_>>();
 
         let mut new_items = vec![(T::default(), Q::default()); self.len()];
 
         for i in 0..self.len() {
             let new_index = order[i];
 
-			let entry = &entry_vec[i];
+            let entry = &entry_vec[i];
             new_items[new_index] = (entry.0.clone(), entry.1.clone());
         }
 
-		self.clear();
+        self.clear();
 
         for (key, value) in new_items {
-			self.insert(key, value);
-		}
-	}
+            self.insert(key, value);
+        }
+    }
 }
 
 pub mod point {
@@ -84,10 +84,10 @@ pub mod point {
         Vector::new(self.x, self.y)
     }
 
-	#[extfn]
-	pub fn _as<T: NumCast + Num, Q: ToPrimitive + Copy>(self: &Point<Q>) -> Point<T> {
-		Point::new(T::from(self.x).unwrap(), T::from(self.y).unwrap())
-	}
+    #[extfn]
+    pub fn _as<T: NumCast + Num, Q: ToPrimitive + Copy>(self: &Point<Q>) -> Point<T> {
+        Point::new(T::from(self.x).unwrap(), T::from(self.y).unwrap())
+    }
 }
 
 pub mod size {
@@ -137,7 +137,7 @@ pub mod rectangle {
     pub fn contains_pt<T>(self: &Rectangle<T>, pt: Point<T>) -> bool
         where T: Num + std::cmp::PartialOrd + Copy
     {
-		#[allow(unused_parens)]
+        #[allow(unused_parens)]
         return (
             pt.x >= self.x &&
             pt.y >= self.y &&
@@ -166,6 +166,21 @@ pub mod color {
         match self {
             Background::Color(color) => { Fill::from(*color) }
             Background::Gradient(_gradient) => { todo!() }
+        }
+    }
+}
+
+pub mod padding {
+    use extfn::extfn;
+    use iced::Padding;
+
+    #[extfn]
+    pub fn add(self: &Padding, other: &Padding) -> Padding {
+        Padding {
+            top: self.top + other.top,
+            right: self.right + other.right,
+            bottom: self.bottom + other.bottom,
+            left: self.left + other.left,
         }
     }
 }

@@ -1,13 +1,5 @@
 use iced::{
-    Color,
-    Element,
-    Event,
-    Length,
-    Padding,
-    Rectangle,
-    Size,
-    Vector,
-    advanced::{
+    Color, Element, Event, Length, Padding, Rectangle, Shadow, Size, Vector, advanced::{
         Clipboard,
         Layout,
         Shell,
@@ -16,11 +8,7 @@ use iced::{
         overlay,
         renderer,
         widget::{ Operation, Tree, tree },
-    },
-    mouse,
-    touch,
-    widget::button::{ self, Status },
-    window,
+    }, mouse, touch, widget::button::{ self, Status }, window,
 };
 
 use crate::{
@@ -330,8 +318,13 @@ impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
             renderer,
             viewport,
             &bounds,
-            style.background,
-            &style.border
+            &custom_container::Style {
+				text_color: Some(style.text_color),
+				background: Some(style.background.clone()),
+				border: style.border.clone(),
+				shadow: style.shadow,
+				snap: style.snap
+			}
         );
 
         if let Some(clipped_viewport) = clipped_bounds.intersection(viewport) {
@@ -420,6 +413,9 @@ pub struct Style {
     pub background: DynamicBackground,
     pub text_color: Color,
     pub border: DynamicBorder,
+	pub shadow: Shadow,
+	/// Whether or not the object should snap to the pixel grid
+	pub snap: bool
 }
 
 pub trait Catalog {
@@ -474,5 +470,7 @@ pub fn default(theme: &Theme, status: Status) -> Style {
                         theme.button_border.clone().unwrap_or_else(|| theme.default_border.clone())
                     ),
         },
+		shadow: theme.container_shadow,
+		snap: theme.snap
     }
 }

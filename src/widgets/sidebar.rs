@@ -1,7 +1,11 @@
 use std::{ cell::RefCell, rc::Rc };
 
 use iced::{
-    Element, Length, Padding, Renderer, widget::{ PaneGrid, Space, column, container, pane_grid::{self, Content}, row, svg },
+    Element,
+    Length,
+    Padding,
+    Renderer,
+    widget::{ PaneGrid, Space, column, container, pane_grid::{ self }, row, svg },
 };
 
 use crate::{
@@ -26,7 +30,7 @@ use crate::{
         layer_selector,
         objects::template_selector,
         primitives::{
-            custom_container::inset_content_container,
+            custom_container::{ custom_container, inset_content_container },
             default_button::default_button,
             nav_area::nav_area,
         },
@@ -143,10 +147,10 @@ fn get_sidebar_content<'a>(
                 column([
                     tileset_selector::view(world.clone(), tileset_selection).into(),
 
-                    inset_content_container(
+                    custom_container(
                         nav_area(TilesetCanvas::view(world.clone(), tileset_selection.clone())),
-                        theme
                     )
+                        .style(inset_content_container)
                         .width(Length::Fill)
                         .height(Length::Fill)
                         .clip(true)
@@ -161,8 +165,8 @@ fn get_sidebar_content<'a>(
             SidebarPane::Secondary => { Space::new().into() }
         }
     })
-		.min_size(globals::PIXEL_SIZE * 128.0)
-		.spacing(globals::PIXEL_SIZE * 4.0)
+        .min_size(globals::PIXEL_SIZE * 128.0)
+        .spacing(globals::PIXEL_SIZE * 4.0)
         .on_resize(5.0, |event| Message::Pane(PaneEvent::ResizeSidebar(event)))
         .into()
 }

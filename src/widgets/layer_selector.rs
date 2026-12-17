@@ -10,7 +10,7 @@ use crate::{
     utils::globals,
     widgets::{
         primitives::{
-            custom_container::{ inset_container, inset_content_container },
+            custom_container::{ custom_container, inset_container, inset_content_container },
             custom_scrollable::custom_scrollable,
             list_select,
         },
@@ -71,28 +71,28 @@ pub fn view<'a>(
         items.push(item);
     }
 
-	let padding = globals::PIXEL_SIZE * 3.0;
+    let padding = globals::PIXEL_SIZE * 3.0;
 
-    inset_container(
+    custom_container(
         column([
             text("Layers").into(),
-            inset_content_container(
+            custom_container(
                 custom_scrollable(
                     list_select::view(items, |index|
                         Message::Tilemap(TilemapEvent::SetActiveLayerIndex(index))
                     ),
-                    theme
+					theme
                 ).y_step_size(item_height),
-                theme
             )
+				.style(inset_content_container)
                 .height(Length::Fill)
                 .clip(true)
-				.pad_border(true)
+				.padding(theme.inset_content_border.as_ref().unwrap().get_size()) // TODO: make this default to other things when ICB doesn't exist
                 .into(),
         ]),
-        theme
     )
+        .style(inset_container)
         .padding(padding)
-		.height(Length::Fill)
+        .height(Length::Fill)
         .into()
 }

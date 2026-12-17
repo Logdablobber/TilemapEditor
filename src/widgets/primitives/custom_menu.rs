@@ -7,6 +7,7 @@ use iced::{
     Pixels,
     Point,
     Rectangle,
+    Shadow,
     Size,
     Vector,
     advanced::{
@@ -289,8 +290,13 @@ impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
             renderer,
             &self.viewport,
             &bounds,
-            style.background,
-            &style.border
+            &(custom_container::Style {
+                text_color: Some(style.text_color),
+                background: Some(style.background.clone()),
+                border: style.border.clone(),
+                shadow: style.shadow.clone(),
+                snap: style.snap,
+            })
         );
 
         renderer.with_layer(bounds, |renderer| {
@@ -495,7 +501,9 @@ impl<T, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
 
                 custom_container::draw_background(
                     renderer,
-                    style.selected_background.clone(),
+                    &style.selected_background,
+					style.shadow,
+					style.snap,
                     &(Rectangle {
                         x: bounds.x + border_size.left,
                         width: bounds.width - border_size.left - border_size.right,
@@ -558,6 +566,10 @@ pub struct Style {
     pub selected_text_color: Color,
     /// The background [`Color`] of a selected option in the menu.
     pub selected_background: DynamicBackground,
+    /// The [`Shadow`] of the menu.
+    pub shadow: Shadow,
+    /// Whether or not the menu should snap to the pixel grid
+    pub snap: bool,
 }
 
 /// The theme catalog of a [`CustomMenu`].
@@ -600,5 +612,7 @@ pub fn default(theme: &Theme) -> Style {
         text_color: theme.text_color,
         selected_text_color: theme.content_background,
         selected_background: theme.selection_color.into(),
+        shadow: Shadow::default(),
+        snap: theme.snap,
     }
 }

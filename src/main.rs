@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use std::fmt::Debug;
 
 use iced::window::Settings;
-use iced::{ Element, Length, Renderer, Size, Subscription, Task, keyboard };
+use iced::{ Element, Length, Padding, Renderer, Size, Subscription, Task, keyboard };
 use iced::widget::{ Id, Space, Stack, column, pane_grid, row, themer };
 use pathdiff::diff_paths;
 
@@ -30,9 +30,10 @@ use crate::updating::tilemap::TilemapEvent;
 use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
+use crate::utils::extensions::padding::add;
 use crate::utils::{ globals, id };
 use crate::widgets::dialog_panel::{ self, Dialog };
-use crate::widgets::primitives::custom_container::{ extruded_container, inset_content_container };
+use crate::widgets::primitives::custom_container::{ custom_container, extruded_container, inset_content_container };
 use crate::widgets::primitives::nav_area::nav_area;
 use crate::widgets::sidebar::SidebarPane;
 use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
@@ -208,7 +209,7 @@ impl Editor {
 
     fn view(&self) -> Element<'_, Message, Theme, Renderer> {
         let mut content: Vec<Element<'_, Message, Theme, Renderer>> = vec![
-            extruded_container(
+            custom_container(
                 column![
                     Space::new().height(globals::PIXEL_SIZE * 16.0),
                     row![
@@ -232,7 +233,7 @@ impl Editor {
                                 &self.brushes,
                                 self.selected_brush
                             ),
-                            inset_content_container(
+                            custom_container(
                                 nav_area(
                                     TilemapCanvas::view(
                                         Id::new("tilemap canvas"),
@@ -248,12 +249,12 @@ impl Editor {
                                     .on_threshold(|direction|
                                         Message::World(WorldEvent::OverThreshold(direction))
                                     ),
-								&self.theme
                             )
+								.style(inset_content_container)
                                 .width(Length::Fill)
                                 .height(Length::Fill)
                                 .clip(true)
-								.pad_border(true)
+								.padding(self.theme.inset_content_border.as_ref().unwrap().get_size()) // TODO: Make this default to other borders if ICB doesn't exist
                                 .into(),
                         ])
                     ]
@@ -262,13 +263,12 @@ impl Editor {
                 ]
                     .width(Length::Fill)
                     .height(Length::Fill),
-				&self.theme
             )
-                .padding(globals::PIXEL_SIZE * 2.0)
+				.style(extruded_container)
+                .padding(Padding::from(globals::PIXEL_SIZE * 2.0).add(&self.theme.extruded_border.as_ref().unwrap().get_size())) // TODO: Make this default to other borders if EB doesn't exist
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .clip(true)
-				.pad_border(true)
                 .into()
         ];
 

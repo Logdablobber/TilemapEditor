@@ -1,125 +1,33 @@
 use iced::{
-    Background,
-    Color,
-    Element,
-    Event,
-    Length,
-    Padding,
-    Pixels,
-    Point,
-    Rectangle,
-    Size,
-    Vector,
+    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow,
+    Size, Vector,
     advanced::{
-        Clipboard,
-        Layout,
-        Shell,
-        Widget,
-        layout,
-        overlay,
-        renderer,
-        widget::{ Operation, Tree, tree },
+        Clipboard, Layout, Shell, Widget, layout, overlay,
+        renderer::{self, Quad},
+        widget::{Operation, Tree, tree},
     },
-    alignment,
-    mouse,
-    theme::Base as _,
-    widget::{ self, Id, canvas::{ self, LineDash, Stroke, path }, container },
+    alignment, mouse,
+    widget::{self, Id},
 };
 
-use crate::{ theme::Theme, utils::{ extensions::{ color::to_fill, point::as_vector }, globals } };
+use crate::{theme::Theme, utils::extensions::point::as_vector};
 
-#[derive(Default, Clone, Debug, PartialEq)]
-pub enum DynamicBorder {
-    #[default]
-    None,
-    Normal(container::Style),
-    Layered(Vec<LayeredBorder>),
+pub fn custom_container<'a, Message, Theme, Renderer>(
+    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
+) -> CustomContainer<'a, Message, Theme, Renderer>
+where
+    Message: Clone + 'a,
+    Theme: Catalog + 'a,
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
+{
+    CustomContainer::new(contents)
 }
 
-impl DynamicBorder {
-    pub fn get_size(&self) -> Padding {
-        match self {
-            DynamicBorder::Normal(style) => { Padding::new(style.border.width) }
-            DynamicBorder::Layered(borders) => {
-                let mut top_left = 0.0;
-                let mut bottom_right = 0.0;
-
-                for border in borders {
-                    if border.top_left.is_some() {
-                        top_left += border.width;
-                    }
-
-                    if border.bottom_right.is_some() {
-                        bottom_right += border.width;
-                    }
-                }
-
-                Padding {
-                    top: top_left,
-                    left: top_left,
-                    right: bottom_right,
-                    bottom: bottom_right,
-                }
-            }
-            _ => { Padding::default() }
-        }
-    }
-}
-
-#[derive(Default, Clone, Debug, PartialEq)]
-pub enum DynamicBackground {
-    #[default]
-    None,
-    Normal(Background),
-    Dithered(DitheredBackground),
-}
-
-impl From<Background> for DynamicBackground {
-    fn from(value: Background) -> Self {
-        DynamicBackground::Normal(value)
-    }
-}
-
-impl From<Color> for DynamicBackground {
-    fn from(value: Color) -> Self {
-        DynamicBackground::Normal(value.into())
-    }
-}
-
-impl PartialEq<Color> for DynamicBackground {
-    fn eq(&self, other: &Color) -> bool {
-        if let DynamicBackground::Normal(Background::Color(color)) = self {
-            return color == other;
-        }
-        return false;
-    }
-}
-
-impl PartialEq<Background> for DynamicBackground {
-    fn eq(&self, other: &Background) -> bool {
-        if let DynamicBackground::Normal(background) = self {
-            return background == other;
-        }
-        return false;
-    }
-}
-
-#[derive(Default, Clone, Debug, Copy, PartialEq)]
-pub struct DitheredBackground {
-    pub background: Color,
-    pub dither_color: Color,
-    pub dither_size: f32,
-}
-
-#[derive(Default, Clone, Debug, Copy, PartialEq)]
-pub struct LayeredBorder {
-    pub top_left: Option<Color>,
-    pub bottom_right: Option<Color>,
-    pub width: f32,
-}
-
-pub struct CustomContainer<'a, Message, Renderer = iced::Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer {
+pub struct CustomContainer<'a, Message, Theme, Renderer = iced::Renderer>
+where
+    Theme: Catalog,
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
+{
     id: Option<Id>,
     padding: Padding,
     width: Length,
@@ -129,20 +37,19 @@ pub struct CustomContainer<'a, Message, Renderer = iced::Renderer>
     horizontal_alignment: alignment::Horizontal,
     vertical_alignment: alignment::Vertical,
     clip: bool,
-    pad_border: bool,
     content: Element<'a, Message, Theme, Renderer>,
-    /// these are drawn from the outside-in where the first item is the outer border
-    border: DynamicBorder,
-    background: Option<DynamicBackground>,
     text_color: Option<Color>,
+    class: <Theme as Catalog>::Class<'a>,
 }
 
-impl<'a, Message, Renderer> CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
+impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
+where
+    Theme: Catalog,
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
 {
     pub fn new(
-        content: impl Into<Element<'a, Message, Theme, Renderer>>
-    ) -> CustomContainer<'a, Message, Renderer> {
+        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    ) -> CustomContainer<'a, Message, Theme, Renderer> {
         let content = content.into();
         let size = content.as_widget().size_hint();
 
@@ -156,11 +63,9 @@ impl<'a, Message, Renderer> CustomContainer<'a, Message, Renderer>
             horizontal_alignment: alignment::Horizontal::Left,
             vertical_alignment: alignment::Vertical::Top,
             clip: false,
-            pad_border: false,
             content: content,
-            border: DynamicBorder::None,
-            background: None,
             text_color: None,
+            class: <Theme as Catalog>::default(),
         }
     }
 
@@ -279,42 +184,29 @@ impl<'a, Message, Renderer> CustomContainer<'a, Message, Renderer>
         self
     }
 
-    /// Sets whether the contents of the [`CustomContainer`] should be should be
-    /// padded based on the size of the [`DynamicBorder`].
-    pub fn pad_border(mut self, pad: bool) -> Self {
-        self.pad_border = pad;
+    /// Sets the style of the [`CustomContainer`].
+    #[must_use]
+    pub fn style(mut self, style: impl (Fn(&Theme) -> Style) + 'a) -> Self
+    where
+        Theme::Class<'a>: From<StyleFn<'a, Theme>>,
+    {
+        self.class = (Box::new(style) as StyleFn<'a, Theme>).into();
         self
     }
 
-    pub fn style(mut self, style: container::Style) -> Self {
-        self.border = DynamicBorder::Normal(style);
-        self
-    }
-
-    pub fn layered_border(mut self, borders: impl IntoIterator<Item = LayeredBorder>) -> Self {
-        self.border = DynamicBorder::Layered(borders.into_iter().collect());
-        self
-    }
-
-    pub fn background(mut self, background: Color) -> Self {
-        self.background = Some(DynamicBackground::Normal(background.into()));
-        self
-    }
-
-    pub fn dithered(mut self, dither: DitheredBackground) -> Self {
-        self.background = Some(DynamicBackground::Dithered(dither));
-        self
-    }
-
-    pub fn text_color(mut self, text: Color) -> Self {
-        self.text_color = Some(text);
+    /// Sets the style class of the [`CustomContainer`].
+    #[must_use]
+    pub fn class(mut self, class: impl Into<Theme::Class<'a>>) -> Self {
+        self.class = class.into();
         self
     }
 }
 
-impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
-    for CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for CustomContainer<'a, Message, Theme, Renderer>
+where
+    Theme: Catalog,
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
 {
     fn tag(&self) -> tree::Tag {
         self.content.as_widget().tag()
@@ -343,55 +235,18 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         &mut self,
         tree: &mut Tree,
         renderer: &Renderer,
-        limits: &layout::Limits
+        limits: &layout::Limits,
     ) -> layout::Node {
-        let padding = if !self.pad_border {
-            self.padding
-        } else {
-            match &self.border {
-                DynamicBorder::Layered(borders) => {
-                    let mut top_left = 0.0;
-                    let mut bottom_right = 0.0;
-
-                    for border in borders {
-                        if border.top_left.is_some() {
-                            top_left += border.width;
-                        }
-
-                        if border.bottom_right.is_some() {
-                            bottom_right += border.width;
-                        }
-                    }
-
-                    Padding::default()
-                        .top(self.padding.top + top_left)
-                        .left(self.padding.left + top_left)
-                        .bottom(self.padding.bottom + bottom_right)
-                        .right(self.padding.right + bottom_right)
-                }
-                DynamicBorder::Normal(style) if style.border.width != 0.0 => {
-                    let border_width = style.border.width;
-
-                    Padding::default()
-                        .top(self.padding.top + border_width)
-                        .left(self.padding.left + border_width)
-                        .bottom(self.padding.bottom + border_width)
-                        .right(self.padding.right + border_width)
-                }
-                _ => self.padding,
-            }
-        };
-
         widget::container::layout(
             limits,
             self.width,
             self.height,
             self.max_width,
             self.max_height,
-            padding,
+            self.padding,
             self.horizontal_alignment,
             self.vertical_alignment,
-            |limits| { self.content.as_widget_mut().layout(tree, renderer, limits) }
+            |limits| self.content.as_widget_mut().layout(tree, renderer, limits),
         )
     }
 
@@ -400,15 +255,18 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         tree: &mut Tree,
         layout: Layout<'_>,
         renderer: &Renderer,
-        operation: &mut dyn Operation
+        operation: &mut dyn Operation,
     ) {
         operation.container(self.id.as_ref(), layout.bounds());
         operation.traverse(
             &mut (|operation| {
-                self.content
-                    .as_widget_mut()
-                    .operate(tree, layout.children().next().unwrap(), renderer, operation);
-            })
+                self.content.as_widget_mut().operate(
+                    tree,
+                    layout.children().next().unwrap(),
+                    renderer,
+                    operation,
+                );
+            }),
         );
     }
 
@@ -421,20 +279,18 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         renderer: &Renderer,
         clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        viewport: &Rectangle
+        viewport: &Rectangle,
     ) {
-        self.content
-            .as_widget_mut()
-            .update(
-                tree,
-                event,
-                layout.children().next().unwrap(),
-                cursor,
-                renderer,
-                clipboard,
-                shell,
-                viewport
-            );
+        self.content.as_widget_mut().update(
+            tree,
+            event,
+            layout.children().next().unwrap(),
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
     }
 
     fn mouse_interaction(
@@ -443,11 +299,15 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
-        renderer: &Renderer
+        renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content
-            .as_widget()
-            .mouse_interaction(tree, layout.children().next().unwrap(), cursor, viewport, renderer)
+        self.content.as_widget().mouse_interaction(
+            tree,
+            layout.children().next().unwrap(),
+            cursor,
+            viewport,
+            renderer,
+        )
     }
 
     fn draw(
@@ -455,43 +315,41 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         tree: &Tree,
         renderer: &mut Renderer,
         theme: &Theme,
-        _renderer_style: &renderer::Style,
+        renderer_style: &renderer::Style,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
-        viewport: &Rectangle
+        viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
+        let style = Catalog::style(theme, &self.class);
 
-        let clipped_bounds = draw_borders(
-            renderer,
-            viewport,
-            &bounds,
-            self.background
-                .clone()
-                .unwrap_or_else(|| DynamicBackground::Normal(theme.background.clone().into())),
-            &self.border
-        );
+        let clipped_bounds = draw_borders(renderer, viewport, &bounds, &style);
 
         if let Some(clipped_viewport) = clipped_bounds.intersection(viewport) {
-            renderer.with_layer(if self.clip { clipped_viewport } else { *viewport }, |renderer| {
-                self.content.as_widget().draw(
-                    tree,
-                    renderer,
-                    theme,
-                    &(renderer::Style {
-                        text_color: self.text_color.unwrap_or_else(
-                            || theme.palette().unwrap().text
-                        ),
-                    }),
-                    layout.children().next().unwrap(),
-                    cursor,
-                    if self.clip {
-                        &clipped_viewport
-                    } else {
-                        viewport
-                    }
-                );
-            });
+            renderer.with_layer(
+                if self.clip {
+                    clipped_viewport
+                } else {
+                    *viewport
+                },
+                |renderer| {
+                    self.content.as_widget().draw(
+                        tree,
+                        renderer,
+                        theme,
+                        &(renderer::Style {
+                            text_color: self.text_color.unwrap_or(renderer_style.text_color),
+                        }),
+                        layout.children().next().unwrap(),
+                        cursor,
+                        if self.clip {
+                            &clipped_viewport
+                        } else {
+                            viewport
+                        },
+                    );
+                },
+            );
         }
     }
 
@@ -501,218 +359,193 @@ impl<'a, Message, Renderer> Widget<Message, Theme, Renderer>
         layout: Layout<'b>,
         renderer: &Renderer,
         viewport: &Rectangle,
-        translation: Vector
+        translation: Vector,
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content
-            .as_widget_mut()
-            .overlay(tree, layout.children().next().unwrap(), renderer, viewport, translation)
+        self.content.as_widget_mut().overlay(
+            tree,
+            layout.children().next().unwrap(),
+            renderer,
+            viewport,
+            translation,
+        )
     }
 }
 
-impl<'a, Message: Clone + 'a, Renderer> Into<Element<'a, Message, Theme, Renderer>>
-    for CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
+impl<'a, Message, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
+    for CustomContainer<'a, Message, Theme, Renderer>
+where
+    Message: Clone + 'a,
+    Theme: Catalog + 'a,
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
 {
     fn into(self) -> Element<'a, Message, Theme, Renderer> {
         Element::new(self)
     }
 }
 
-pub fn inset_container<'a, Message, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-    theme: &Theme
-) -> CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
-{
-    let dyn_border = theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone());
-
-    match dyn_border {
-        DynamicBorder::Layered(borders) =>
-            CustomContainer::new(contents).layered_border(borders).background(theme.background),
-        DynamicBorder::Normal(style) =>
-            CustomContainer::new(contents).style(style).background(theme.background),
-        _ => unimplemented!(),
-    }
-}
-
-pub fn extruded_container<'a, Message, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-    theme: &Theme
-) -> CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
-{
-    let dyn_border = theme.extruded_border.clone().unwrap_or_else(|| theme.default_border.clone());
-
-    match dyn_border {
-        DynamicBorder::Layered(borders) =>
-            CustomContainer::new(contents).layered_border(borders).background(theme.background),
-        DynamicBorder::Normal(style) =>
-            CustomContainer::new(contents).style(style).background(theme.background),
-        _ => unimplemented!(),
-    }
-}
-
-/// For dropdowns and increment/decrement buttons
-pub fn inset_container2<'a, Message, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-    theme: &Theme
-) -> CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
-{
-    let dyn_border = theme.extruded_border2
-        .clone()
-        .unwrap_or_else(||
-            theme.extruded_border.clone().unwrap_or_else(|| theme.default_border.clone())
-        );
-
-    match dyn_border {
-        DynamicBorder::Layered(borders) =>
-            CustomContainer::new(contents).layered_border(borders).background(globals::GRAY),
-        DynamicBorder::Normal(style) =>
-            CustomContainer::new(contents).style(style).background(globals::GRAY),
-        _ => unimplemented!(),
-    }
-}
-
-pub fn inset_content_container<'a, Message, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-    theme: &Theme
-) -> CustomContainer<'a, Message, Renderer>
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
-{
-    let dyn_border = theme.inset_content_border
-        .clone()
-        .unwrap_or_else(||
-            theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
-        );
-
-    match dyn_border {
-        DynamicBorder::Layered(borders) =>
-            CustomContainer::new(contents).layered_border(borders).background(globals::WHITE),
-        DynamicBorder::Normal(style) =>
-            CustomContainer::new(contents).style(style).background(globals::WHITE),
-        _ => unimplemented!(),
-    }
-}
-
-// TODO: Implement Shadow
 pub fn draw_borders<'b, Renderer>(
     renderer: &mut Renderer,
     viewport: &Rectangle,
     bounds: &Rectangle,
-    background: DynamicBackground,
-    borders: &DynamicBorder
+    style: &Style,
 ) -> Rectangle
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b
+where
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b,
 {
+    if style.background.is_none() {
+        return *bounds;
+    }
+
     let offset = bounds.position().as_vector();
 
-    match borders {
+    match &style.border {
         DynamicBorder::Layered(borders) => {
             let (mut pos, mut size) = Default::default();
 
             renderer.with_layer(*viewport, |renderer| {
-                let mut frame = canvas::Frame::with_bounds(renderer, *viewport);
-                frame.translate(offset);
-
-                // if the top left or top right border is None,
-                // then we do not add inset
-                let mut top_left_inset = 0.0;
-                let mut bottom_right_inset = 0.0;
-
-                for border in borders {
-                    let pos = iced::Point::new(top_left_inset, top_left_inset);
-
-                    if let Some(bottom_right) = border.bottom_right {
-                        frame.fill_rectangle(
-                            pos,
-                            Size::new(
-                                bounds.width - top_left_inset - bottom_right_inset,
-                                bounds.height - top_left_inset - bottom_right_inset
-                            ),
-                            bottom_right
+                renderer.with_translation(offset, |renderer| {
+                    // draw shadow
+                    if style.shadow.color != Color::TRANSPARENT {
+                        renderer.fill_quad(
+                            Quad {
+                                bounds: Rectangle::new(Point::ORIGIN, bounds.size()),
+                                shadow: style.shadow,
+                                snap: style.snap,
+                                ..Default::default()
+                            },
+                            Color::WHITE,
                         );
-                        bottom_right_inset += border.width;
                     }
 
-                    if let Some(top_left) = border.top_left {
-                        // if the borders are both the same color, we do not need to draw both
-                        if border.top_left != border.bottom_right {
-                            frame.fill_rectangle(
-                                pos,
-                                Size::new(
-                                    bounds.width - top_left_inset - bottom_right_inset,
-                                    bounds.height - top_left_inset - bottom_right_inset
-                                ),
-                                top_left
+                    // if the top left or top right border is None,
+                    // then we do not add inset
+                    let mut top_left_inset = 0.0;
+                    let mut bottom_right_inset = 0.0;
+
+                    for border in borders {
+                        let pos = iced::Point::new(top_left_inset, top_left_inset);
+
+                        if let Some(bottom_right) = border.bottom_right {
+                            renderer.fill_quad(
+                                Quad {
+                                    bounds: Rectangle::new(
+                                        pos,
+                                        Size::new(
+                                            bounds.width - top_left_inset - bottom_right_inset,
+                                            bounds.height - top_left_inset - bottom_right_inset,
+                                        ),
+                                    ),
+                                    snap: style.snap,
+                                    ..Default::default()
+                                },
+                                bottom_right,
                             );
+
+                            bottom_right_inset += border.width;
                         }
-                        top_left_inset += border.width;
+
+                        if let Some(top_left) = border.top_left {
+                            // if the borders are both the same color, we do not need to draw both
+                            if border.top_left != border.bottom_right {
+                                renderer.fill_quad(
+                                    Quad {
+                                        bounds: Rectangle::new(
+                                            pos,
+                                            Size::new(
+                                                bounds.width - top_left_inset - bottom_right_inset,
+                                                bounds.height - top_left_inset - bottom_right_inset,
+                                            ),
+                                        ),
+                                        snap: style.snap,
+                                        ..Default::default()
+                                    },
+                                    top_left,
+                                );
+                            }
+
+                            top_left_inset += border.width;
+                        }
                     }
-                }
-                renderer.draw_geometry(frame.into_geometry());
 
-                // draw background
-                pos = iced::Point::new(top_left_inset, top_left_inset) + offset;
-                size = Size::new(
-                    bounds.width - top_left_inset - bottom_right_inset,
-                    bounds.height - top_left_inset - bottom_right_inset
-                );
+                    // draw background
+                    pos = iced::Point::new(top_left_inset, top_left_inset) + offset;
+                    size = Size::new(
+                        bounds.width - top_left_inset - bottom_right_inset,
+                        bounds.height - top_left_inset - bottom_right_inset,
+                    );
 
-                draw_background(renderer, background, &Rectangle::new(pos, size), viewport);
+                    draw_background(
+                        renderer,
+                        style.background.as_ref().unwrap(),
+                        Shadow::default(),
+                        style.snap,
+                        &Rectangle::new(pos - offset, size),
+                        &(*viewport - offset),
+                    );
+                });
             });
 
             return Rectangle::new(pos, size);
         }
-        DynamicBorder::Normal(style) => {
-            container::draw_background(renderer, style, *bounds);
+        DynamicBorder::Normal(border) => {
+            draw_background(
+                renderer,
+                style.background.as_ref().unwrap(),
+                style.shadow,
+                style.snap,
+                bounds,
+                viewport,
+            );
 
-            let pos = Point::new(style.border.width, style.border.width);
+            let pos = Point::new(border.width, border.width);
             let size = Size::new(
-                bounds.width - style.border.width * 2.0,
-                bounds.height - style.border.width * 2.0
+                bounds.width - border.width * 2.0,
+                bounds.height - border.width * 2.0,
             );
 
             return Rectangle::new(pos, size);
         }
         _ => {
-            draw_background(renderer, background, bounds, viewport);
+            draw_background(
+                renderer,
+                &style.background.as_ref().unwrap(),
+                style.shadow,
+                style.snap,
+                bounds,
+                viewport,
+            );
 
             return *bounds;
         }
     }
 }
 
-// TODO: make DynamicBackground here a borrow
 pub fn draw_background<'b, Renderer>(
     renderer: &mut Renderer,
-    background: DynamicBackground,
+    background: &DynamicBackground,
+    shadow: Shadow,
+    snap: bool,
     bounds: &Rectangle,
-    viewport: &Rectangle
-)
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b
+    viewport: &Rectangle,
+) where
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b,
 {
     match background {
         DynamicBackground::Normal(background) => {
             renderer.with_layer(*viewport, |renderer| {
-                renderer.with_translation(bounds.position().as_vector(), |renderer| {
-                    let mut frame = canvas::Frame::new(renderer, bounds.size());
-
-                    frame.fill_rectangle(Point::ORIGIN, bounds.size(), background.to_fill());
-
-                    renderer.draw_geometry(frame.into_geometry());
-                });
+                renderer.fill_quad(
+                    Quad {
+                        bounds: *bounds,
+                        shadow: shadow,
+                        snap: snap,
+                        ..Default::default()
+                    },
+                    *background,
+                );
             });
         }
         DynamicBackground::Dithered(dither) => {
-            dither_rect(
-                renderer,
-                bounds,
-                dither.background,
-                dither.dither_color,
-                dither.dither_size,
-                viewport
-            );
+            dither_rect(renderer, dither, snap, shadow, bounds, viewport);
         }
         DynamicBackground::None => {}
     }
@@ -720,41 +553,258 @@ pub fn draw_background<'b, Renderer>(
 
 pub fn dither_rect<'b, Renderer>(
     renderer: &mut Renderer,
+    dither: &DitheredBackground,
+    snap: bool,
+    shadow: Shadow,
     bounds: &Rectangle,
-    background: Color,
-    dither: Color,
-    dither_size: f32,
-    viewport: &Rectangle
-)
-    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
+    viewport: &Rectangle,
+) where
+    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
 {
+    let dither_size = Size::new(dither.dither_size, dither.dither_size);
+
     renderer.with_layer(*viewport, |renderer| {
         renderer.with_translation(bounds.position().as_vector(), |renderer| {
-            let mut frame = canvas::Frame::new(renderer, bounds.size());
+            renderer.fill_quad(
+                Quad {
+                    bounds: *bounds,
+                    shadow: shadow,
+                    snap: snap,
+                    ..Default::default()
+                },
+                dither.background,
+            );
 
-            frame.fill_rectangle(Point::ORIGIN, bounds.size(), background);
+            for y in 0..(bounds.height / dither_size.height).ceil() as i32 {
+                let y_f32 = y as f32;
 
-            let segments = [dither_size, dither_size];
+                for x in 0..(bounds.width / dither_size.width).ceil() as i32 {
+                    let x_f32 = x as f32;
 
-            let mut stroke = Stroke::default().with_color(dither).with_width(dither_size);
-            stroke.line_dash = LineDash {
-                segments: &segments,
-                offset: 0,
-            };
-
-            let line_count = (bounds.width / dither_size).ceil() as usize;
-            for i in 0..line_count {
-                let i_f32 = i as f32;
-
-                let x = i_f32 * dither_size + dither_size * 0.5;
-                let y = if i % 2 == 0 { dither_size } else { 0.0 };
-
-                let path = path::Path::line(Point::new(x, y), Point::new(x, y + bounds.height));
-
-                frame.stroke(&path, stroke);
+                    renderer.fill_quad(
+                        Quad {
+                            bounds: Rectangle::new(
+                                Point::new(x_f32 * dither_size.width, y_f32 * dither_size.height),
+                                dither_size,
+                            ),
+                            snap: snap,
+                            ..Default::default()
+                        },
+                        dither.dither_color,
+                    );
+                }
             }
-
-            renderer.draw_geometry(frame.into_geometry());
         });
     });
+}
+
+#[derive(Default, Clone, Debug, PartialEq)]
+pub enum DynamicBorder {
+    #[default]
+    None,
+    Normal(Border),
+    Layered(Vec<LayeredBorder>),
+}
+
+impl DynamicBorder {
+    pub fn get_size(&self) -> Padding {
+        match self {
+            DynamicBorder::Normal(border) => Padding::new(border.width),
+            DynamicBorder::Layered(borders) => {
+                let mut top_left = 0.0;
+                let mut bottom_right = 0.0;
+
+                for border in borders {
+                    if border.top_left.is_some() {
+                        top_left += border.width;
+                    }
+
+                    if border.bottom_right.is_some() {
+                        bottom_right += border.width;
+                    }
+                }
+
+                Padding {
+                    top: top_left,
+                    left: top_left,
+                    right: bottom_right,
+                    bottom: bottom_right,
+                }
+            }
+            _ => Padding::default(),
+        }
+    }
+}
+
+#[derive(Default, Clone, Debug, PartialEq)]
+pub enum DynamicBackground {
+    #[default]
+    None,
+    Normal(Background),
+    Dithered(DitheredBackground),
+}
+
+impl From<Background> for DynamicBackground {
+    fn from(value: Background) -> Self {
+        DynamicBackground::Normal(value)
+    }
+}
+
+impl From<Color> for DynamicBackground {
+    fn from(value: Color) -> Self {
+        DynamicBackground::Normal(value.into())
+    }
+}
+
+impl PartialEq<Color> for DynamicBackground {
+    fn eq(&self, other: &Color) -> bool {
+        if let DynamicBackground::Normal(Background::Color(color)) = self {
+            return color == other;
+        }
+        return false;
+    }
+}
+
+impl PartialEq<Background> for DynamicBackground {
+    fn eq(&self, other: &Background) -> bool {
+        if let DynamicBackground::Normal(background) = self {
+            return background == other;
+        }
+        return false;
+    }
+}
+
+#[derive(Default, Clone, Debug, Copy, PartialEq)]
+pub struct DitheredBackground {
+    pub background: Color,
+    pub dither_color: Color,
+    pub dither_size: f32,
+}
+
+#[derive(Default, Clone, Debug, Copy, PartialEq)]
+pub struct LayeredBorder {
+    pub top_left: Option<Color>,
+    pub bottom_right: Option<Color>,
+    pub width: f32,
+}
+
+/// The appearance of a container.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Style {
+    /// The text [`Color`] of the container.
+    pub text_color: Option<Color>,
+    /// The [`DynamicBackground`] of the container.
+    pub background: Option<DynamicBackground>,
+    /// The [`DynamicBorder`] of the container.
+    pub border: DynamicBorder,
+    /// The [`Shadow`] of the container.
+    pub shadow: Shadow,
+    /// Whether the container should be snapped to the pixel grid.
+    pub snap: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            text_color: None,
+            background: None,
+            border: DynamicBorder::default(),
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    }
+}
+/// The theme catalog of a [`CustomContainer`].
+pub trait Catalog {
+    /// The item class of the [`Catalog`].
+    type Class<'a>;
+
+    /// The default class produced by the [`Catalog`].
+    fn default<'a>() -> Self::Class<'a>;
+
+    /// The [`Style`] of a class with the given status.
+    fn style(&self, class: &Self::Class<'_>) -> Style;
+}
+
+/// A styling function for a [`CustomContainer`].
+pub type StyleFn<'a, Theme> = Box<dyn (Fn(&Theme) -> Style) + 'a>;
+
+impl<Theme> From<Style> for StyleFn<'_, Theme> {
+    fn from(style: Style) -> Self {
+        Box::new(move |_theme| style.clone())
+    }
+}
+
+impl Catalog for Theme {
+    type Class<'a> = StyleFn<'a, Self>;
+
+    fn default<'a>() -> Self::Class<'a> {
+        Box::new(transparent)
+    }
+
+    fn style(&self, class: &Self::Class<'_>) -> Style {
+        class(self)
+    }
+}
+
+/// A transparent [`CustomContainer`].
+pub fn transparent<Theme>(_theme: &Theme) -> Style {
+    Style::default()
+}
+
+pub fn inset_container(theme: &Theme) -> Style {
+    Style {
+        text_color: Some(theme.text_color),
+        background: Some(theme.background.into()),
+        border: theme
+            .inset_border
+            .clone()
+            .unwrap_or_else(|| theme.default_border.clone()),
+        shadow: theme.container_shadow,
+        snap: theme.snap,
+    }
+}
+
+pub fn extruded_container(theme: &Theme) -> Style {
+    Style {
+        text_color: Some(theme.text_color),
+        background: Some(theme.background.into()),
+        border: theme
+            .extruded_border
+            .clone()
+            .unwrap_or_else(|| theme.default_border.clone()),
+        shadow: theme.container_shadow,
+        snap: theme.snap,
+    }
+}
+
+/// for dropdowns and increment/decrement buttons
+pub fn inset_container2(theme: &Theme) -> Style {
+    Style {
+        text_color: Some(theme.text_color),
+        background: Some(theme.background.into()),
+        border: theme.extruded_border2.clone().unwrap_or_else(|| {
+            theme
+                .extruded_border
+                .clone()
+                .unwrap_or_else(|| theme.default_border.clone())
+        }),
+        shadow: theme.container_shadow,
+        snap: theme.snap,
+    }
+}
+
+pub fn inset_content_container(theme: &Theme) -> Style {
+    Style {
+        text_color: Some(theme.text_color),
+        background: Some(theme.content_background.into()),
+        border: theme.inset_content_border.clone().unwrap_or_else(|| {
+            theme
+                .inset_border
+                .clone()
+                .unwrap_or_else(|| theme.default_border.clone())
+        }),
+        shadow: theme.container_shadow,
+        snap: theme.snap,
+    }
 }

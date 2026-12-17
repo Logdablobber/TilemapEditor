@@ -10,7 +10,11 @@ use iced::{
 };
 
 use crate::{
-    ASSETS, Message, log, theme::Theme, tilemap::{
+    ASSETS,
+    Message,
+    log,
+    theme::Theme,
+    tilemap::{
         layer_definition::{
             LayerDefinition,
             LayerType,
@@ -18,10 +22,20 @@ use crate::{
             TileLayerDefinition,
         },
         tilemap_world::TilemapWorld,
-    }, updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent }, utils::{ globals, id::{ self, ID } }, widgets::{
-        dialog_panel::Dialog, operations::list_operations, primitives::{
-            custom_container::inset_content_container, custom_scrollable::custom_scrollable, default_button::default_button, dropdown::Dropdown, reorderable_list::ReorderableList,
-        }, property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
+    },
+    updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
+    utils::{ globals, id::{ self, ID } },
+    widgets::{
+        dialog_panel::Dialog,
+        operations::list_operations,
+        primitives::{
+            custom_container::{ custom_container, inset_content_container },
+            custom_scrollable::custom_scrollable,
+            default_button::default_button,
+            dropdown::Dropdown,
+            reorderable_list::ReorderableList,
+        },
+        property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
     },
 };
 
@@ -56,12 +70,12 @@ impl Dialog for LayerDialog {
     fn view<'a>(&'a self, theme: &Theme) -> iced::Element<'a, Message, Theme, Renderer> {
         let selected_layer = self.layers.get(self.selected_index);
 
-		let item_height = globals::PIXEL_SIZE * 24.0;
+        let item_height = globals::PIXEL_SIZE * 24.0;
 
         container(
             column![
                 row([
-                    inset_content_container(
+                    custom_container(
                         custom_scrollable(
                             ReorderableList::new(&self.layers, 30.0, item_height, Id::new("layers"))
                                 .selected_index(self.selected_index)
@@ -72,14 +86,14 @@ impl Dialog for LayerDialog {
                                         )
                                     )
                                 ),
-							theme
-                        ).y_step_size(item_height),
-                        theme
+                            theme
+                        ).y_step_size(item_height)
                     )
+                        .style(inset_content_container)
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
                         .clip(true)
-						.pad_border(true)
+						.padding(globals::PIXEL_SIZE * 2.0)
                         .into(),
 
                     Space::new().width(5.0).into(),

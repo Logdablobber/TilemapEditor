@@ -15,15 +15,9 @@ use crate::{
         state::StateEvent,
         tileset::TilesetEvent,
     }, utils::globals, widgets::{
-        dialog_panel::Dialog,
-        operations::list_operations,
-        primitives::{
-            custom_container::inset_content_container,
-            custom_scrollable::custom_scrollable,
-            default_button::default_button,
-            reorderable_list::ReorderableList,
-        },
-        property_editor::{ property::HasProperties as _, property_editor },
+        dialog_panel::Dialog, operations::list_operations, primitives::{
+            custom_container::{custom_container, inset_content_container}, custom_scrollable::custom_scrollable, default_button::default_button, reorderable_list::ReorderableList,
+        }, property_editor::{ property::HasProperties as _, property_editor },
     },
 };
 
@@ -46,7 +40,7 @@ impl Dialog for TilesetDialog {
         container(
             column![
                 row([
-                    inset_content_container(
+                    custom_container(
                         custom_scrollable(
                             ReorderableList::new(&self.tilesets, 30.0, item_height, Id::new("tilesets"))
                                 .selected_index(self.selected_index)
@@ -59,12 +53,12 @@ impl Dialog for TilesetDialog {
                                 ),
                             theme
                         ).y_step_size(item_height),
-                        theme
                     )
+						.style(inset_content_container)
                         .width(Length::FillPortion(1))
                         .height(Length::Fill)
                         .clip(true)
-						.pad_border(true)
+						.padding(globals::PIXEL_SIZE * 2.0)
                         .into(),
 
                     Space::new().width(5.0).into(),

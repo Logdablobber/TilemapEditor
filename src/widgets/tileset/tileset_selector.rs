@@ -3,7 +3,7 @@ use std::{ cell::RefCell, rc::Rc };
 use iced::{ Element, Length, Renderer };
 
 use crate::{
-    Message, theme::Theme, tilemap::tilemap_world::TilemapWorld, updating::tileset::TilesetEvent, widgets::{
+    Message, theme::Theme, tilemap::tilemap_world::TilemapWorld, updating::tileset::TilesetEvent, utils::globals, widgets::{
         primitives::custom_pick_list::custom_pick_list,
         tileset::tileset_canvas::TilesetSelection,
     },

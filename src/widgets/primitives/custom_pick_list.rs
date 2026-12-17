@@ -9,6 +9,7 @@ use iced::{
     Pixels,
     Point,
     Rectangle,
+    Shadow,
     Size,
     Vector,
     advanced::{
@@ -60,7 +61,11 @@ pub fn custom_pick_list<'a, T, L, V, Message, Theme, Renderer>(
         Renderer: text::Renderer + geometry::Renderer
 {
     CustomPickList::new(options, selected, on_select)
-        .padding(Padding::default().left(globals::PIXEL_SIZE * 3.0))
+        .padding(
+            Padding::default()
+                .horizontal(globals::PIXEL_SIZE * 5.0)
+                .vertical(globals::PIXEL_SIZE * 2.0)
+        )
         .button_icon(DynamicIcon::Svg(ASSETS.svgs["win95-scroll-down"].clone())) // TODO: Make this by theme
         .button_width(Some(globals::PIXEL_SIZE * 16.0))
 }
@@ -261,24 +266,13 @@ impl<'a, T, L, V, Message, Theme, Renderer> CustomPickList<'a, T, L, V, Message,
 
             let border_padding = style.border.get_size();
 
-            let size = Size::new(
-                width,
-                bounds.height -
-                    self.padding.top -
-                    self.padding.bottom -
-                    border_padding.top -
-                    border_padding.bottom
-            );
+            let size = Size::new(width, bounds.height - border_padding.top - border_padding.bottom);
 
             return Some(
                 Rectangle::new(
                     Point::new(
-                        bounds.x +
-                            bounds.width -
-                            self.padding.right -
-                            border_padding.right -
-                            size.width,
-                        bounds.y + self.padding.top + border_padding.top
+                        bounds.x + bounds.width - border_padding.right - size.width,
+                        bounds.y + border_padding.top
                     ),
                     size
                 )
@@ -554,7 +548,6 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     ) {
         let font = self.font.unwrap_or_else(|| renderer.default_font());
         let selected = self.selected.as_ref().map(Borrow::borrow);
-        let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
 
         let bounds = layout.bounds();
 
@@ -564,13 +557,20 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
             renderer,
             viewport,
             &bounds,
-            style.background.clone(),
-            &style.border
+            &(custom_container::Style {
+                text_color: Some(style.text_color),
+                background: Some(style.background.clone()),
+                border: style.border.clone(),
+                shadow: style.shadow,
+                snap: style.snap,
+            })
         );
 
-        if let Some(icon) = &self.button_icon &&
-			let Some(button_bounds) = self.get_button_rect(&bounds, theme) {
-            let style = default_button::Catalog::style(
+        if
+            let Some(icon) = &self.button_icon &&
+            let Some(button_bounds) = self.get_button_rect(&bounds, theme)
+        {
+            let button_style = default_button::Catalog::style(
                 theme,
                 &self.button_class,
                 self.button_status
@@ -580,9 +580,16 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                 renderer,
                 viewport,
                 &button_bounds,
-                style.background,
-                &style.border
+                &(custom_container::Style {
+                    text_color: Some(button_style.text_color),
+                    background: Some(button_style.background.clone()),
+                    border: button_style.border.clone(),
+                    shadow: button_style.shadow,
+					snap: button_style.snap
+                })
             );
+
+            log!("{:?}", button_bounds);
 
             let mut frame = renderer.new_frame(clipped_bounds);
 
@@ -802,6 +809,10 @@ pub struct Style {
     pub background: DynamicBackground,
     /// The [`DynamicBorder`] of the pick list.
     pub border: DynamicBorder,
+    /// The [`Shadow`] of the pick list.
+    pub shadow: Shadow,
+    /// Whether or not the pick list should snap to the pixel grid
+    pub snap: bool,
 }
 
 /// The theme catalog of a [`CustomPickList`].
@@ -855,6 +866,8 @@ pub fn default(theme: &Theme, status: Status) -> Style {
             .unwrap_or_else(||
                 theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
             ),
+		shadow: theme.container_shadow,
+		snap: theme.snap
     };
 
     match status {
