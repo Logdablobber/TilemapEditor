@@ -33,7 +33,7 @@ impl TilemapWorld {
     pub fn new(width: usize, height: usize) -> Self {
         let tilemap = Tilemap::new(
             "0".to_string(),
-            id::unique(),
+            ID::unique(),
             0,
             0,
             width,
@@ -46,7 +46,7 @@ impl TilemapWorld {
         Self {
             name: "World".into(),
             tilemaps: vec![tilemap],
-            id: id::unique(),
+            id: ID::unique(),
             layer_definitions: Rc::new(RefCell::new(LayerDefinitionCollection::new())),
             tilesets: TilesetCollection::new(),
             save_path: None,

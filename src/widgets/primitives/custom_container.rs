@@ -10,7 +10,7 @@ use iced::{
     widget::{self, Id},
 };
 
-use crate::{theme::Theme, utils::extensions::point::as_vector};
+use crate::{log, theme::Theme, utils::extensions::point::as_vector};
 
 pub fn custom_container<'a, Message, Theme, Renderer>(
     contents: impl Into<Element<'a, Message, Theme, Renderer>>,
@@ -779,7 +779,7 @@ pub fn extruded_container(theme: &Theme) -> Style {
 }
 
 /// for dropdowns and increment/decrement buttons
-pub fn inset_container2(theme: &Theme) -> Style {
+pub fn extruded_container2(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(theme.background.into()),
@@ -798,6 +798,21 @@ pub fn inset_content_container(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(theme.content_background.into()),
+        border: theme.inset_content_border.clone().unwrap_or_else(|| {
+            theme
+                .inset_border
+                .clone()
+                .unwrap_or_else(|| theme.default_border.clone())
+        }),
+        shadow: theme.container_shadow,
+        snap: theme.snap,
+    }
+}
+
+pub fn transparent_content_container(theme: &Theme) -> Style {
+    Style {
+        text_color: Some(theme.text_color),
+        background: Some(Color::TRANSPARENT.into()),
         border: theme.inset_content_border.clone().unwrap_or_else(|| {
             theme
                 .inset_border

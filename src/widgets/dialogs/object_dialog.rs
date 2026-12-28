@@ -145,7 +145,7 @@ impl Dialog for ObjectDialog {
                     self.objects.push(
                         ObjectDefinition::new(
                             "new_object",
-                            id::unique(),
+                            ID::unique(),
                             globals::DEFAULT_TILE_WIDTH,
                             globals::DEFAULT_TILE_HEIGHT
                         )

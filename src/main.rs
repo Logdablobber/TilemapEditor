@@ -31,6 +31,7 @@ use crate::updating::tileset::TilesetEvent;
 use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
 use crate::utils::extensions::padding::add;
+use crate::utils::id::ID;
 use crate::utils::{ globals, id };
 use crate::widgets::dialog_panel::{ self, Dialog };
 use crate::widgets::primitives::custom_container::{ custom_container, extruded_container, inset_content_container };
@@ -358,7 +359,7 @@ fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
 
         let data = TilesetData::new(
             load_file.file_stem().unwrap().to_str().unwrap().to_string(),
-            id::unique(),
+            ID::unique(),
             Some(path),
             globals::DEFAULT_TILE_WIDTH as u32,
             globals::DEFAULT_TILE_HEIGHT as u32,

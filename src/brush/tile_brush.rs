@@ -7,12 +7,12 @@ use crate::{
     log,
     tile_selection::{ TileSelection, TileSelectionPoint },
     tilemap::layers::tile_layer::TileLayer,
-    utils::extensions::rectangle::contains_pt,
+    utils::{ assets::ImageAsset, extensions::rectangle::contains_pt },
 };
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DynamicIcon {
-    Image(image::Handle),
+    Image(ImageAsset),
     Svg(svg::Handle),
 }
 
@@ -81,6 +81,10 @@ impl TileBrush for DefaultBrush {
             let tile_pos = Point::new(mouse_pos.x + tile.x, mouse_pos.y + tile.y);
 
             if let Some(bounds) = bounds_maybe && !bounds.contains_pt(tile_pos) {
+                continue;
+            }
+
+            if tile_pos.x >= layer.cols || tile_pos.y >= layer.rows {
                 continue;
             }
 
@@ -185,14 +189,12 @@ impl TileBrush for FillBrush {
 
         let mouse_pos_i32 = Point::new(mouse_pos.x as i32, mouse_pos.y as i32);
 
-        let bounds_maybe = state
-            .get_selection_rect()
-            .map(|rect| Rectangle {
-                x: rect.x as i32,
-                y: rect.y as i32,
-                width: rect.width as i32,
-                height: rect.height as i32,
-            });
+        let bounds_maybe = state.get_selection_rect().map(|rect| Rectangle {
+            x: rect.x as i32,
+            y: rect.y as i32,
+            width: rect.width as i32,
+            height: rect.height as i32,
+        });
 
         if let Some(bounds) = bounds_maybe && !bounds.contains_pt(mouse_pos_i32) {
             return;

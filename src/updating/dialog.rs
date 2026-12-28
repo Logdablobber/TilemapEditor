@@ -3,10 +3,19 @@ use std::sync::Arc;
 use iced::Task;
 
 use crate::{
-    Editor, Message, log, tilesets::tileset::TilesetData, updating::dialog::DialogsEvent::{
-        CloseDialogs, OpenLayerDialog, OpenObjectDialog, OpenSaveDialog, OpenSettingsDialog, OpenTilesetDialog, UpdateDialog,
-    }, utils::id::ID, widgets::{
-        dialogs::{ layer_dialog::LayerDialog, object_dialog::ObjectDialog, save_dialog::SaveDialog, settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog }, property_editor::property::PropertyData,
+    Editor, Message, log,
+    tilesets::tileset::TilesetData,
+    updating::dialog::DialogsEvent::{
+        CloseDialogs, OpenLayerDialog, OpenObjectDialog, OpenSaveDialog, OpenSettingsDialog,
+        OpenTilesetDialog, UpdateDialog,
+    },
+    utils::id::ID,
+    widgets::{
+        dialogs::{
+            layer_dialog::LayerDialog, object_dialog::ObjectDialog, save_dialog::SaveDialog,
+            settings_dialog::SettingsDialog, tileset_dialog::TilesetDialog,
+        },
+        property_editor::property::PropertyData,
     },
 };
 
@@ -14,9 +23,9 @@ use crate::{
 pub enum DialogsEvent {
     OpenTilesetDialog,
     OpenLayerDialog,
-	OpenSettingsDialog,
-	OpenObjectDialog,
-	OpenSaveDialog,
+    OpenSettingsDialog,
+    OpenObjectDialog,
+    OpenSaveDialog,
     CloseDialogs,
 
     UpdateDialog(Arc<dyn DialogEvent>),
@@ -26,7 +35,10 @@ pub trait DialogEvent: std::any::Any + std::fmt::Debug + Send + Sync {}
 
 // TODO: Make this TilesetDialog specific
 #[derive(Debug, Clone)]
-pub enum TypedDialogEvent<T> where T: std::any::Any + std::fmt::Debug + Send + Sync {
+pub enum TypedDialogEvent<T>
+where
+    T: std::any::Any + std::fmt::Debug + Send + Sync,
+{
     NewItem,
     AddItem(T),
 
@@ -36,7 +48,7 @@ pub enum TypedDialogEvent<T> where T: std::any::Any + std::fmt::Debug + Send + S
     Saved(Vec<usize>),
 
     UpdateProperty(ID, PropertyData),
-	ToggleOpened(ID, String)
+    ToggleOpened(ID, String),
 }
 
 impl<T: std::any::Any + std::fmt::Debug + Send + Sync> DialogEvent for TypedDialogEvent<T> {}
@@ -54,13 +66,11 @@ impl Editor {
 
                 drop(world);
 
-                self.current_dialog = Some(
-                    Box::new(TilesetDialog {
-                        selected_index: 0,
-                        tilesets: tilesets,
-                        world: self.world.clone(),
-                    })
-                );
+                self.current_dialog = Some(Box::new(TilesetDialog {
+                    selected_index: 0,
+                    tilesets: tilesets,
+                    world: self.world.clone(),
+                }));
             }
             OpenLayerDialog => {
                 log!("Openning Layer Dialog!");
@@ -71,45 +81,38 @@ impl Editor {
                 drop(layer_defs);
                 drop(world);
 
-                self.current_dialog = Some(
-                    Box::new(LayerDialog {
-                        selected_index: 0,
-                        layers: layers,
-                        world: self.world.clone(),
-                    })
-                );
+                self.current_dialog = Some(Box::new(LayerDialog {
+                    selected_index: 0,
+                    layers: layers,
+                    world: self.world.clone(),
+                    selected_layer_def: None,
+                }));
             }
-			OpenSettingsDialog => {
-				log!("Opening Settings Dialog!");
-				self.current_dialog = Some(
-					Box::new(SettingsDialog {
-						world: self.world.clone()
-					})
-				)
-			}
-			OpenObjectDialog => {
-				log!("Opening Object Dialog!");
-				let world = self.world.borrow();
-				let object_defs = world.obj_templates.borrow();
+            OpenSettingsDialog => {
+                log!("Opening Settings Dialog!");
+                self.current_dialog = Some(Box::new(SettingsDialog {
+                    world: self.world.clone(),
+                }))
+            }
+            OpenObjectDialog => {
+                log!("Opening Object Dialog!");
+                let world = self.world.borrow();
+                let object_defs = world.obj_templates.borrow();
 
-				let objects = object_defs.get_objs().into_iter().cloned().collect();
-				drop(object_defs);
-				drop(world);
+                let objects = object_defs.get_objs().into_iter().cloned().collect();
+                drop(object_defs);
+                drop(world);
 
-				self.current_dialog = Some(
-					Box::new(ObjectDialog {
-						selected_index: 0,
-						objects: objects,
-						world: self.world.clone()
-					})
-				)
-			}
-			OpenSaveDialog => {
-				log!("Opening Save Dialog!");
-				self.current_dialog = Some(
-					Box::new(SaveDialog {})
-				)
-			}
+                self.current_dialog = Some(Box::new(ObjectDialog {
+                    selected_index: 0,
+                    objects: objects,
+                    world: self.world.clone(),
+                }))
+            }
+            OpenSaveDialog => {
+                log!("Opening Save Dialog!");
+                self.current_dialog = Some(Box::new(SaveDialog {}))
+            }
             CloseDialogs => {
                 self.current_dialog = None;
             }

@@ -89,7 +89,7 @@ impl Editor {
 
                     let mut new_map = Tilemap::new(
                         "New Map".to_string(),
-                        id::unique(),
+                        ID::unique(),
                         x,
                         y,
                         globals::DEFAULT_MAP_WIDTH,

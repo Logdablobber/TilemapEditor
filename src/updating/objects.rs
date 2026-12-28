@@ -44,7 +44,7 @@ impl Editor {
                 if obj_defs.contains(&id) {
                     let obj = TilemapObject::Templated(TemplatedObject {
                         template_id: id,
-                        id: id::unique(),
+                        id: ID::unique(),
                         x: position.x,
                         y: position.y,
                     });

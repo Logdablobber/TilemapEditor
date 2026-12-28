@@ -1617,14 +1617,14 @@ where
 
                             frame.draw_image(
                                 start_bounds,
-                                image::Image::new(handle).rotation(start_rotation),
+                                image::Image::new(&handle.handle).rotation(start_rotation),
                             );
 
                             match &buttons.bottom_image {
                                 Some(DynamicIcon::Image(image)) => {
                                     frame.draw_image(
                                         end_bounds,
-                                        image::Image::new(image)
+                                        image::Image::new(&image.handle)
                                             .rotation(start_rotation + Radians::PI),
                                     );
                                 }
@@ -1642,7 +1642,7 @@ where
                                 None => {
                                     frame.draw_image(
                                         end_bounds,
-                                        image::Image::new(handle)
+                                        image::Image::new(&handle.handle)
                                             .rotation(start_rotation + Radians::PI),
                                     );
                                 }
@@ -1667,7 +1667,7 @@ where
                                 Some(DynamicIcon::Image(image)) => {
                                     frame.draw_image(
                                         end_bounds,
-                                        image::Image::new(image)
+                                        image::Image::new(&image.handle)
                                             .rotation(start_rotation + Radians::PI),
                                     );
                                 }

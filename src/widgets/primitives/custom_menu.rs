@@ -30,8 +30,7 @@ use iced::{
 };
 
 use crate::{
-    theme::Theme,
-    widgets::primitives::{
+    log, theme::Theme, widgets::primitives::{
         custom_container::{ self, DynamicBackground, DynamicBorder },
         custom_scrollable::{ self, CustomScrollable },
     },
@@ -239,14 +238,13 @@ impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
 {
     fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
         let space_below = bounds.height - (self.position.y + self.target_height);
-        let space_above = self.position.y;
+		// TODO: Potentially add back having the list above?
 
         let limits = layout::Limits
             ::new(Size::ZERO, Size::new(bounds.width - self.position.x, space_below))
             .width(self.width);
 
         let node = self.list.layout(self.tree, renderer, &limits);
-        let size = node.size();
 
         node.move_to(self.position + Vector::new(0.0, self.target_height))
     }

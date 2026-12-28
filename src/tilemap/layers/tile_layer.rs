@@ -4,15 +4,11 @@ use iced::{ Point, Rectangle, Size, advanced::graphics::geometry::Renderer as _,
 use serde::{ Deserialize, Serialize };
 
 use crate::{
-    tile_selection::{ TileSelection, TileSelectionPoint },
-    tilemap::{
+    log_err, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{
         layer_definition::{ LayerDefinitionCollection, LayerType },
         object_definition::ObjectDefinitionCollection,
         tilemap_layer::Layer,
-    },
-    tilesets::tileset_collection::TilesetCollection,
-    utils::{ extensions::point::as_vector as _, id::ID },
-    widgets::tilemap_canvas::{ ResizeDrag, TilemapCanvas, TilemapState },
+    }, tilesets::tileset_collection::TilesetCollection, utils::{ extensions::point::as_vector as _, id::ID }, widgets::tilemap_canvas::{ ResizeDrag, TilemapCanvas, TilemapState },
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -45,7 +41,8 @@ impl TileLayer {
 
     pub fn set_tile(&mut self, x: usize, y: usize, tile_id: u32) {
         if x >= self.cols || y >= self.rows {
-            panic!("Index out of range!");
+            log_err!("Index out of range when setting tile at ({}, {})!", x, y);
+			return;
         }
 
         self.data[y * self.cols + x] = tile_id;
@@ -53,7 +50,7 @@ impl TileLayer {
 
     pub fn get_tile(&self, x: usize, y: usize) -> u32 {
         if x >= self.cols || y >= self.rows {
-            panic!("Index out of range!");
+            panic!("Index out of range when getting tile at ({}, {})!", x, y);
         }
 
         self.data[y * self.cols + x]

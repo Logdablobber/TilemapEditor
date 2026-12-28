@@ -39,7 +39,7 @@ pub fn view<'a, Renderer>(
 
         let button_content: Element<'a, Message, Theme, Renderer> = match icon {
             DynamicIcon::Image(handle) =>
-                image(handle)
+                image(handle.handle)
                     .width(Length::Fixed((icon_size * 3.0) / 4.0))
                     .height(Length::Fixed((icon_size * 3.0) / 4.0))
                     .into(),

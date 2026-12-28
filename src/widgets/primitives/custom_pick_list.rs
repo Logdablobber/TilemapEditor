@@ -29,7 +29,7 @@ use iced::{
     mouse,
     overlay,
     touch,
-    widget::button,
+    widget::{ button, canvas, svg },
     window,
 };
 
@@ -291,7 +291,7 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
         V: Borrow<T>,
         Message: Clone + 'a,
         Theme: Catalog + 'a,
-        Renderer: text::Renderer + geometry::Renderer + 'a
+        Renderer: text::Renderer + geometry::Renderer + iced::advanced::svg::Renderer + 'a
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State<Renderer::Paragraph>>()
@@ -538,7 +538,7 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
 
     fn draw(
         &self,
-        tree: &Tree,
+        _tree: &Tree,
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &renderer::Style,
@@ -585,24 +585,47 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                     background: Some(button_style.background.clone()),
                     border: button_style.border.clone(),
                     shadow: button_style.shadow,
-					snap: button_style.snap
+                    snap: button_style.snap,
                 })
             );
 
-            log!("{:?}", button_bounds);
+            renderer.with_layer(clipped_bounds, |renderer| {
+                let mut frame = canvas::Frame::with_bounds(renderer, clipped_bounds);
 
-            let mut frame = renderer.new_frame(clipped_bounds);
+                match icon {
+                    DynamicIcon::Image(image) => {
+                        let x_offset = (button_bounds.width - (image.width as f32)) * 0.5;
+                        let y_offset = (button_bounds.height - (image.height as f32)) * 0.5;
 
-            match icon {
-                DynamicIcon::Image(handle) => {
-                    frame.draw_image(button_bounds, handle);
+                        frame.draw_image(
+                            Rectangle {
+                                x: button_bounds.x + x_offset,
+                                y: button_bounds.y + y_offset,
+                                ..button_bounds
+                            },
+                            &image.handle
+                        );
+                    }
+                    DynamicIcon::Svg(handle) => {
+                        let svg_size = renderer.measure_svg(handle);
+
+                        let x_offset = (button_bounds.width - (svg_size.width as f32)) * 0.5;
+                        let y_offset = (button_bounds.height - (svg_size.height as f32)) * 0.5;
+
+                        frame.draw_svg(
+                            Rectangle {
+                                x: button_bounds.x + x_offset,
+                                y: button_bounds.y + y_offset,
+                                width: svg_size.width as f32,
+                                height: svg_size.height as f32,
+                            },
+                            handle
+                        );
+                    }
                 }
-                DynamicIcon::Svg(handle) => {
-                    frame.draw_svg(button_bounds, handle);
-                }
-            }
 
-            renderer.draw_geometry(frame.into_geometry());
+                renderer.draw_geometry(frame.into_geometry());
+            });
         }
 
         renderer.with_layer(*viewport, |renderer| {
@@ -669,7 +692,8 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                 .width(bounds.width)
                 .padding(self.padding)
                 .font(font)
-                .text_shaping(self.text_shaping);
+                .text_shaping(self.text_shaping)
+                .text_line_height(self.text_line_height);
 
             if let Some(text_size) = self.text_size {
                 menu = menu.text_size(text_size);
@@ -678,7 +702,7 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
             Some(
                 menu.overlay(
                     layout.position() + translation,
-                    *viewport,
+                    Rectangle::INFINITE,
                     bounds.height,
                     self.menu_height
                 )
@@ -699,7 +723,7 @@ impl<'a, T, L, V, Message, Theme, Renderer> From<
         V: Borrow<T> + 'a,
         Message: Clone + 'a,
         Theme: Catalog + 'a,
-        Renderer: text::Renderer + geometry::Renderer + 'a
+        Renderer: text::Renderer + geometry::Renderer + iced::advanced::svg::Renderer + 'a
 {
     fn from(pick_list: CustomPickList<'a, T, L, V, Message, Theme, Renderer>) -> Self {
         Self::new(pick_list)
@@ -734,50 +758,6 @@ impl<P: text::Paragraph> Default for State<P> {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// The handle to the right side of the [`CustomPickList`].
-#[derive(Debug, Clone, PartialEq)]
-pub enum Handle<Font> {
-    /// Displays an arrow icon (▼).
-    ///
-    /// This is the default.
-    Arrow {
-        /// Font size of the content.
-        size: Option<Pixels>,
-    },
-    /// A custom static handle.
-    Static(Icon<Font>),
-    /// A custom dynamic handle.
-    Dynamic {
-        /// The [`Icon`] used when [`CustomPickList`] is closed.
-        closed: Icon<Font>,
-        /// The [`Icon`] used when [`CustomPickList`] is open.
-        open: Icon<Font>,
-    },
-    /// No handle will be shown.
-    None,
-}
-
-impl<Font> Default for Handle<Font> {
-    fn default() -> Self {
-        Self::Arrow { size: None }
-    }
-}
-
-/// The icon of a [`Handle`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct Icon<Font> {
-    /// Font that will be used to display the `code_point`,
-    pub font: Font,
-    /// The unicode code point that will be used as the icon.
-    pub code_point: char,
-    /// Font size of the content.
-    pub size: Option<Pixels>,
-    /// Line height of the content.
-    pub line_height: text::LineHeight,
-    /// The shaping strategy of the icon.
-    pub shaping: text::Shaping,
 }
 
 /// The possible status of a [`CustomPickList`].
@@ -863,11 +843,11 @@ pub fn default(theme: &Theme, status: Status) -> Style {
         handle_color: theme.text_color,
         border: theme.inset_content_border
             .clone()
-            .unwrap_or_else(||
+            .unwrap_or_else(|| {
                 theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
-            ),
-		shadow: theme.container_shadow,
-		snap: theme.snap
+            }),
+        shadow: theme.container_shadow,
+        snap: theme.snap,
     };
 
     match status {

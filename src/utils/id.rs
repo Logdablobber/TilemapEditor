@@ -3,6 +3,8 @@ use std::{ marker::PhantomData, str::FromStr };
 use serde::{ Deserialize, Serialize, de::{ Unexpected, Visitor } };
 use uuid::Uuid;
 
+use crate::log_err;
+
 struct IDVisiter {
     marker: PhantomData<fn() -> ID>,
 }
@@ -25,16 +27,52 @@ impl<'de> Visitor<'de> for IDVisiter {
     fn visit_str<E>(self, v: &str) -> Result<Self::Value, E> where E: serde::de::Error {
         let uuid = Uuid::from_str(v);
 
-        uuid.map(|id| ID(id)).map_err(|_| E::invalid_value(Unexpected::Str(v), &self))
+        uuid.map(|id| ID::Uuid(id)).map_err(|_| E::invalid_value(Unexpected::Str(v), &self))
     }
 }
 
 #[derive(PartialEq, Eq, Clone, Copy, Hash, Debug, Default)]
-pub struct ID(Uuid);
+pub enum ID {
+    Uuid(Uuid),
+    #[default]
+    Uninitialized,
+}
+
+impl ID {
+    /// Gets the value of the [`ID`], panics if it is uninitialized
+    pub fn value(&self) -> &Uuid {
+        if let ID::Uuid(uuid) = self {
+            return uuid;
+        }
+
+        panic!("Uuid is not initialized");
+    }
+
+    /// Set the [`ID`] to a new unique [`ID`] if it is [`ID::Uninitialized`]
+    pub fn init(&mut self) {
+        if matches!(self, ID::Uninitialized) {
+            *self = Self::unique();
+        }
+    }
+
+    pub fn unique() -> Self {
+        Uuid::new_v4().into()
+    }
+
+    /// Creates a new uninitialized ID
+    pub fn new() -> Self {
+        Self::Uninitialized
+    }
+}
 
 impl Serialize for ID {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
-        serializer.serialize_str(&self.0.to_string())
+        if let ID::Uuid(uuid) = self {
+            return serializer.serialize_str(&self.to_string());
+        }
+
+        log_err!("Tried to serialize and uninitialized ID");
+        serializer.serialize_str("")
     }
 }
 
@@ -46,16 +84,12 @@ impl<'de> Deserialize<'de> for ID {
 
 impl From<Uuid> for ID {
     fn from(value: Uuid) -> Self {
-        Self(value)
+        Self::Uuid(value)
     }
 }
 
 impl std::fmt::Display for ID {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
+        if let ID::Uuid(uuid) = self { uuid.fmt(f) } else { f.write_str("Uninitialized") }
     }
-}
-
-pub fn unique() -> ID {
-    Uuid::new_v4().into()
 }
