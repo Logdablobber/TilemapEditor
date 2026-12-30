@@ -10,23 +10,13 @@ use iced::{
 };
 
 use crate::{
-    ASSETS,
-    Message,
-    log,
-    theme::Theme,
-    tilemap::{ object_definition::ObjectDefinition, tilemap_world::TilemapWorld },
-    updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
-    utils::{ globals, id::{ self, ID } },
-    widgets::{
-        dialog_panel::Dialog,
-        operations::list_operations,
-        primitives::{
+    ASSETS, Message, log, theme::Theme, tilemap::{ object_definition::ObjectDefinition, tilemap_world::TilemapWorld }, updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent }, utils::{ globals, id:: ID  }, widgets::{
+        dialog_panel::Dialog, operations::list_operations, primitives::{
             custom_container::{ custom_container, inset_content_container },
             custom_scrollable::custom_scrollable,
             default_button::default_button,
             reorderable_list::ReorderableList,
-        },
-        property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
+        }, property_editor::{ property::{ HasProperties as _, PropertyEvent }, property_editor },
     },
 };
 
@@ -39,8 +29,7 @@ pub enum ObjectDialogEvent {
     Save,
     Saved(Vec<usize>),
 
-    UpdateProperty(ID, PropertyData),
-    ToggleOpened(ID, String),
+    Property(PropertyEvent)
 }
 
 impl DialogEvent for ObjectDialogEvent {}
@@ -136,6 +125,16 @@ impl Dialog for ObjectDialog {
             .into()
     }
 
+	fn deinit(&mut self) -> Task<Message> {
+        Task::done(
+            Message::Dialog(
+                DialogsEvent::UpdateDialog(
+                    Arc::new(ObjectDialogEvent::Property(PropertyEvent::ResetEditing))
+                )
+            )
+        )
+    }
+
     fn update(&mut self, event: &dyn std::any::Any) -> Task<Message> {
         let dialog_event_maybe = event.downcast_ref::<ObjectDialogEvent>();
 
@@ -187,22 +186,9 @@ impl Dialog for ObjectDialog {
                         .chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs)))
                         .chain(Task::done(Message::State(StateEvent::SaveState)));
                 }
-                ObjectDialogEvent::UpdateProperty(id, property) => {
-                    for object in &mut self.objects {
-                        if object.id == *id {
-                            object.update_property(property);
-                            break;
-                        }
-                    }
-                }
-                ObjectDialogEvent::ToggleOpened(id, group) => {
-                    for object in &mut self.objects {
-                        if object.id == *id {
-                            object.toggle_group_open(group.clone());
-                            break;
-                        }
-                    }
-                }
+                ObjectDialogEvent::Property(property_event) => {
+					property_event.apply(&mut self.objects);
+				}
             }
         }
 

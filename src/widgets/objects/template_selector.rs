@@ -29,7 +29,7 @@ pub fn view<'a>(
 
         let selected = selected_obj.is_some_and(|id| *id == template_id);
 
-        let item = container(row![text(name.clone())])
+        let item = container(row![text(name.to_string())])
             .style(move |theme: &Theme| {
                 let background: iced::Color = if selected {
                     theme.dark_background

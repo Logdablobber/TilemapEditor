@@ -13,6 +13,14 @@ pub trait Dialog {
 
     fn view<'a>(&'a self, _theme: &Theme) -> Element<'a, Message, Theme, Renderer>;
 
+	fn init(&mut self) -> Task<Message> {
+		Task::none()
+	}
+
+	fn deinit(&mut self) -> Task<Message> {
+		Task::none()
+	}
+
     fn update(&mut self, _event: &dyn any::Any) -> Task<Message> {
         Task::none()
     }

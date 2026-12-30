@@ -1,7 +1,9 @@
 use std::{ marker::PhantomData, str::FromStr };
 
+use rand::{ Rng, rngs::StdRng };
+use rand_seeder::Seeder;
 use serde::{ Deserialize, Serialize, de::{ Unexpected, Visitor } };
-use uuid::Uuid;
+use uuid::{ Builder, Uuid };
 
 use crate::log_err;
 
@@ -59,6 +61,16 @@ impl ID {
         Uuid::new_v4().into()
     }
 
+    /// Creates a new [`ID`] using a string as the seed
+    pub fn from_string(string: &str) -> Self {
+        let mut r: StdRng = Seeder::from(string).into_rng();
+
+        let mut bytes: [u8; 16] = [0; 16];
+        r.fill_bytes(&mut bytes);
+
+        Builder::from_bytes(bytes).into_uuid().into()
+    }
+
     /// Creates a new uninitialized ID
     pub fn new() -> Self {
         Self::Uninitialized
@@ -68,7 +80,7 @@ impl ID {
 impl Serialize for ID {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         if let ID::Uuid(uuid) = self {
-            return serializer.serialize_str(&self.to_string());
+            return serializer.serialize_str(&uuid.to_string());
         }
 
         log_err!("Tried to serialize and uninitialized ID");

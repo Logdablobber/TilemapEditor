@@ -87,10 +87,8 @@ impl TilesetCollection {
             .map(|x| x.name.clone().into_string())
     }
 
-    pub fn get_tileset_by_name(&self, name: String) -> Option<&Tileset> {
-        let name = name.into_boxed_str();
-
-        self.tilesets.iter().find(|x| x.name == name)
+    pub fn get_tileset_by_name(&self, name: &str) -> Option<&Tileset> {
+        self.tilesets.iter().find(|x| x.name.as_ref() == name)
     }
 
     // TODO: add support for flags

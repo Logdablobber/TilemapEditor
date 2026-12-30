@@ -1,4 +1,4 @@
-use std::{ cell::{LazyCell, RefCell}, rc::Rc, sync::{ Arc, LazyLock } };
+use std::{ cell::RefCell, rc::Rc, sync::{ Arc, LazyLock } };
 
 use iced::{
     Length,
@@ -24,7 +24,7 @@ use crate::{
         tilemap_world::TilemapWorld,
     },
     updating::{ dialog::{ DialogEvent, DialogsEvent }, state::StateEvent },
-    utils::{ globals, id::{ self, ID } },
+    utils::{ globals, id::ID },
     widgets::{
         dialog_panel::Dialog,
         operations::list_operations,
@@ -35,7 +35,7 @@ use crate::{
             default_button::default_button,
             reorderable_list::ReorderableList,
         },
-        property_editor::{ property::{ HasProperties as _, PropertyData }, property_editor },
+        property_editor::{ property::{ HasProperties, PropertyEvent }, property_editor },
     },
 };
 
@@ -69,8 +69,7 @@ pub enum LayerDialogEvent {
     Save,
     Saved(Vec<usize>),
 
-    UpdateProperty(ID, PropertyData),
-    ToggleOpened(ID, String),
+    Property(PropertyEvent),
 }
 
 impl DialogEvent for LayerDialogEvent {}
@@ -129,13 +128,17 @@ impl Dialog for LayerDialog {
                 row![
                     container(
                         row([
-                            custom_pick_list(LazyLock::force(&LAYER_DEFS).as_slice(), self.selected_layer_def.clone(), |layer| {
-                                Message::Dialog(
-                                    DialogsEvent::UpdateDialog(
-                                        Arc::new(LayerDialogEvent::SelectLayerDef(layer))
+                            custom_pick_list(
+                                LazyLock::force(&LAYER_DEFS).as_slice(),
+                                self.selected_layer_def.clone(),
+                                |layer| {
+                                    Message::Dialog(
+                                        DialogsEvent::UpdateDialog(
+                                            Arc::new(LayerDialogEvent::SelectLayerDef(layer))
+                                        )
                                     )
-                                )
-                            })
+                                }
+                            )
                                 .width(Length::Fixed(globals::PIXEL_SIZE * 128.0))
                                 .into(),
                             default_button(
@@ -178,6 +181,16 @@ impl Dialog for LayerDialog {
             .width(Length::Fixed(600.0))
             .height(Length::Fixed(400.0))
             .into()
+    }
+
+    fn deinit(&mut self) -> Task<Message> {
+        Task::done(
+            Message::Dialog(
+                DialogsEvent::UpdateDialog(
+                    Arc::new(LayerDialogEvent::Property(PropertyEvent::ResetEditing))
+                )
+            )
+        )
     }
 
     fn update(&mut self, event: &dyn std::any::Any) -> Task<Message> {
@@ -229,21 +242,8 @@ impl Dialog for LayerDialog {
                         .chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs)))
                         .chain(Task::done(Message::State(StateEvent::SaveState)));
                 }
-                LayerDialogEvent::UpdateProperty(id, property) => {
-                    for layer in &mut self.layers {
-                        if layer.id == *id {
-                            layer.update_property(property);
-                            break;
-                        }
-                    }
-                }
-                LayerDialogEvent::ToggleOpened(id, group) => {
-                    for layer in &mut self.layers {
-                        if layer.id == *id {
-                            layer.toggle_group_open(group.clone());
-                            break;
-                        }
-                    }
+                LayerDialogEvent::Property(property_event) => {
+                    property_event.apply(&mut self.layers);
                 }
             }
         }

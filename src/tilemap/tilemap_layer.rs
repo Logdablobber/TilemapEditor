@@ -65,10 +65,10 @@ impl TilemapLayer {
         self.layer_data.init(self.id, &layer_defs, &obj_defs);
     }
 
-    pub fn get_name(&self) -> Option<String> {
+    pub fn get_name(&self) -> Option<Box<str>> {
         let layer_defs = self.layer_defs.borrow();
 
-        return layer_defs.get_layer_name(self.id).cloned();
+        return layer_defs.get_layer_name(self.id).map(|item| item.into());
     }
 
     pub fn is_tile_layer(&self) -> bool {

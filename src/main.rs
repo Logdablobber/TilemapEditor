@@ -32,9 +32,13 @@ use crate::updating::world::WorldEvent;
 use crate::utils::assets::Assets;
 use crate::utils::extensions::padding::add;
 use crate::utils::id::ID;
-use crate::utils::{ globals, id };
+use crate::utils::globals;
 use crate::widgets::dialog_panel::{ self, Dialog };
-use crate::widgets::primitives::custom_container::{ custom_container, extruded_container, inset_content_container };
+use crate::widgets::primitives::custom_container::{
+    custom_container,
+    extruded_container,
+    inset_content_container,
+};
 use crate::widgets::primitives::nav_area::nav_area;
 use crate::widgets::sidebar::SidebarPane;
 use crate::widgets::tilemap_canvas::{ MapSelectionState, TilemapCanvas };
@@ -137,7 +141,7 @@ impl Default for Editor {
             current_depth: 0,
 
             brushes: vec![Box::new(DefaultBrush {}), Box::new(FillBrush {})],
-            selected_brush: 0,
+            selected_brush: 0, // TODO: fix brush not initializing properly
 
             copy_buffer: vec![],
         }
@@ -158,7 +162,7 @@ pub enum Message {
     Dialog(DialogsEvent),
     Pane(PaneEvent),
     Object(ObjectEvent),
-	System(SystemEvent),
+    System(SystemEvent),
     None,
 }
 
@@ -199,9 +203,9 @@ impl Editor {
                 return self.update_objects(event);
             }
 
-			Message::System(event) => {
-				return self.update_system(event);
-			}
+            Message::System(event) => {
+                return self.update_system(event);
+            }
             _ => {}
         }
 
@@ -223,7 +227,7 @@ impl Editor {
                             &self.sidebar_state,
                             self.sidebar_width,
                             self.sidebar_padding,
-							&self.theme
+                            &self.theme
                         ),
 
                         column([
@@ -249,13 +253,15 @@ impl Editor {
                                     .zoom_threshold(globals::ZOOM_THRESHOLD)
                                     .on_threshold(|direction|
                                         Message::World(WorldEvent::OverThreshold(direction))
-                                    ),
+                                    )
                             )
-								.style(inset_content_container)
+                                .style(inset_content_container)
                                 .width(Length::Fill)
                                 .height(Length::Fill)
                                 .clip(true)
-								.padding(self.theme.inset_content_border.as_ref().unwrap().get_size()) // TODO: Make this default to other borders if ICB doesn't exist
+                                .padding(
+                                    self.theme.inset_content_border.as_ref().unwrap().get_size()
+                                ) // TODO: Make this default to other borders if ICB doesn't exist
                                 .into(),
                         ])
                     ]
@@ -263,10 +269,14 @@ impl Editor {
                         .height(Length::Fill)
                 ]
                     .width(Length::Fill)
-                    .height(Length::Fill),
+                    .height(Length::Fill)
             )
-				.style(extruded_container)
-                .padding(Padding::from(globals::PIXEL_SIZE * 2.0).add(&self.theme.extruded_border.as_ref().unwrap().get_size())) // TODO: Make this default to other borders if EB doesn't exist
+                .style(extruded_container)
+                .padding(
+                    Padding::from(globals::PIXEL_SIZE * 2.0).add(
+                        &self.theme.extruded_border.as_ref().unwrap().get_size()
+                    )
+                ) // TODO: Make this default to other borders if EB doesn't exist
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .clip(true)
@@ -274,7 +284,9 @@ impl Editor {
         ];
 
         if let Some(current_dialog) = &self.current_dialog {
-            content.push(dialog_panel::view(current_dialog.title(), current_dialog.as_ref(), &self.theme));
+            content.push(
+                dialog_panel::view(current_dialog.title(), current_dialog.as_ref(), &self.theme)
+            );
         }
 
         themer(
@@ -358,7 +370,7 @@ fn load_tileset(local_path: Option<&PathBuf>) -> Option<TilesetData> {
         };
 
         let data = TilesetData::new(
-            load_file.file_stem().unwrap().to_str().unwrap().to_string(),
+            load_file.file_stem().unwrap().to_str().unwrap().into(),
             ID::unique(),
             Some(path),
             globals::DEFAULT_TILE_WIDTH as u32,

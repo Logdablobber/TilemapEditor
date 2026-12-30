@@ -3,7 +3,13 @@ use bitvec::{ bitvec, order::Lsb0 };
 use iced::{ Point, Task, advanced::widget::operate, widget::Id };
 
 use crate::{
-    Editor, Message, log, log_err, tile_selection::TileSelectionPoint, tilesets::tileset::TilesetData, utils::{ clipboard_funcs::MiniTilesetData, id::ID }, widgets::{
+    Editor,
+    Message,
+    log_err,
+    tile_selection::TileSelectionPoint,
+    tilesets::tileset::TilesetData,
+    utils::{ clipboard_funcs::MiniTilesetData, id::ID },
+    widgets::{
         dialogs::tileset_binding_dialog::TilesetBindingDialog,
         operations::tilemap_operations,
         tileset::tileset_canvas::TilesetCanvas,
@@ -19,7 +25,7 @@ pub enum TilesetEvent {
     SetTilesetRect(Point<usize>, Point<usize>, bool),
 
     SetActiveTileset(ID),
-    SetActiveTilesetName(String),
+    SetActiveTilesetName(Box<str>),
 
     UpdateSelection,
     RandomizeSelection,
@@ -185,7 +191,7 @@ impl Editor {
                 let world = self.world.clone();
                 let world = world.borrow();
 
-                let tileset = world.tilesets.get_tileset_by_name(name);
+                let tileset = world.tilesets.get_tileset_by_name(&name);
 
                 if let Some(tileset) = tileset {
                     return self.update(
@@ -306,9 +312,7 @@ impl Editor {
                 let mut tilesets_to_bind = HashMap::new();
 
                 for (tileset_data, tiles) in tile_selection {
-                    let tileset_maybe = world.tilesets.get_tileset_by_name(
-                        tileset_data.name.to_owned().into_string()
-                    );
+                    let tileset_maybe = world.tilesets.get_tileset_by_name(&tileset_data.name);
                     let mut tileset = None;
 
                     if let Some(existing_tileset) = tileset_maybe {
@@ -403,7 +407,7 @@ impl Editor {
                 }
 
                 for (tileset_data, tiles) in tile_bindings {
-                    let tileset = &world.tilesets.get_tileset_by_name(tileset_data.name).unwrap();
+                    let tileset = &world.tilesets.get_tileset_by_name(&tileset_data.name).unwrap();
 
                     for tile in tiles {
                         let tile_id = tile.tile_id + (tileset.first_guid as u32);

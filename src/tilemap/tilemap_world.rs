@@ -5,8 +5,28 @@ use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
 
 use crate::{
-    Message, tile_selection::{ TileSelection, TileSelectionPoint }, tilemap::{ layer_definition::LayerDefinitionCollection, layers::tile_layer::TileLayer, object_definition::ObjectDefinitionCollection, tilemap::Tilemap }, tilesets::tileset_collection::TilesetCollection, updating::world::WorldEvent, utils::id::{ self, ID }, widgets::{
-        property_editor::property::{ HasProperties, PropertyData, PropertyGroup, PropertyType }, tilemap_canvas::TilemapCanvas,
+    Message,
+    log_err,
+    tile_selection::{ TileSelection, TileSelectionPoint },
+    tilemap::{
+        layer_definition::LayerDefinitionCollection,
+        layers::tile_layer::TileLayer,
+        object_definition::ObjectDefinitionCollection,
+        tilemap::Tilemap,
+    },
+    tilesets::tileset_collection::TilesetCollection,
+    updating::world::WorldEvent,
+    utils::{ extensions::vec::find_pop as _, id::{ self, ID } },
+    widgets::{
+        property_editor::property::{
+            HasProperties,
+            Property,
+            PropertyData,
+            PropertyEvent,
+            PropertyGroup,
+            PropertyValue,
+        },
+        tilemap_canvas::TilemapCanvas,
     },
 };
 
@@ -17,9 +37,11 @@ pub struct TilemapWorld {
 
     pub tilesets: TilesetCollection,
     pub layer_definitions: Rc<RefCell<LayerDefinitionCollection>>,
-	#[serde(alias = "objectTemplates")]
-	pub obj_templates: Rc<RefCell<ObjectDefinitionCollection>>,
+    #[serde(alias = "objectTemplates")]
+    pub obj_templates: Rc<RefCell<ObjectDefinitionCollection>>,
     pub tilemaps: Vec<Tilemap>,
+
+    pub properties: Vec<PropertyData>,
 
     #[serde(skip)]
     pub save_path: Option<PathBuf>,
@@ -27,20 +49,27 @@ pub struct TilemapWorld {
     #[serde(skip)]
     #[default(true)]
     pub properties_open: bool,
+
+    #[serde(skip)]
+    #[default(true)]
+    pub custom_properties_open: bool,
+    #[serde(skip)]
+    #[default(false)]
+    pub editing_properties: bool,
 }
 
 impl TilemapWorld {
     pub fn new(width: usize, height: usize) -> Self {
         let tilemap = Tilemap::new(
-            "0".to_string(),
+            "0".into(),
             ID::unique(),
             0,
             0,
             width,
             height,
-			0,
+            0,
             vec![],
-			vec![]
+            vec![]
         );
 
         Self {
@@ -260,53 +289,122 @@ impl TilemapWorld {
         None
     }
 
-    fn on_modified(_id: ID, value: PropertyData) -> Message {
-        Message::World(WorldEvent::UpdateProperty(value))
+    fn property_event(event: PropertyEvent) -> Message {
+        Message::World(WorldEvent::Property(event))
     }
-
-	fn on_open_toggled(_id: ID, group: String) -> Message {
-		Message::World(WorldEvent::ToggleGroupOpen(group))
-	}	
 }
 
 impl HasProperties for TilemapWorld {
+    fn get_id(&self) -> ID {
+        unimplemented!("This shouldn't be iterated over...");
+    }
+
     fn get_properties(&self, _id: Option<ID>) -> Vec<PropertyGroup> {
-        vec![PropertyGroup::new(
-			"World",
-			self.id.clone(),
-            self.properties_open,
-            vec![
-                PropertyData::new(
-                    "Name",
-                    PropertyType::String(self.name.to_string()),
-                    true
-                ),
-                PropertyData::new(
-					"ID", 
-					PropertyType::String(self.id.to_string()), 
-					false
-				)
-            ],
-			Self::on_open_toggled,
-			Self::on_modified
-        )]
+        vec![
+            PropertyGroup::new(
+                "World",
+                self.id.clone(),
+                self.properties_open,
+                false,
+                false,
+                vec![
+                    PropertyData::new("Name", PropertyValue::String(self.name.clone()), true),
+                    PropertyData::new("ID", PropertyValue::String(self.id.to_string().into_boxed_str()), false)
+                ],
+                Self::property_event
+            ),
+            PropertyGroup::new(
+                "Properties",
+                self.id.clone(),
+                self.custom_properties_open,
+                true,
+                self.editing_properties,
+                self.properties.clone(),
+                Self::property_event
+            )
+        ]
     }
 
     fn update_property(&mut self, value: &PropertyData) -> bool {
-        match value.name.as_str() {
-            "Name" if let PropertyType::String(name) = &value.value => {
-                self.name = name.clone().into_boxed_str();
+        match value.name.as_ref() {
+            "Name" if let PropertyValue::String(name) = &value.value => {
+                self.name = name.clone();
                 return true;
             }
-            _ => {}
+            _ => {
+                let property_maybe = self.properties
+                    .iter_mut()
+                    .find(|property| property.id == value.id);
+
+                if let Some(property) = property_maybe {
+                    property.value = value.value.clone();
+                    return true;
+                }
+
+                log_err!("Unknown world property '{}'", value.name);
+            }
         }
 
         return false;
     }
 
-    fn toggle_group_open(&mut self, group: String) {
-        if group == "World" {
-            self.properties_open = !self.properties_open;
+    fn toggle_group_open(&mut self, group: Box<str>) {
+        match group.as_ref() {
+            "World" => {
+                self.properties_open = !self.properties_open;
+            }
+            "Properties" => {
+                self.custom_properties_open = !self.custom_properties_open;
+            }
+			_ => {}
         }
+    }
+
+	fn enable_editing(&mut self, group: Box<str>) {
+		if group.as_ref() != "Properties" {
+			return;
+		}
+
+		self.editing_properties = true;
+	}
+
+	fn disable_editing(&mut self, group: Box<str>) {
+		if group.as_ref() != "Properties" {
+			return;
+		}
+
+		self.editing_properties = false;
+	}
+
+	fn reset_editing(&mut self) {
+		self.editing_properties = false;
+	}
+
+    fn add_property(&mut self, group: Box<str>, value: &PropertyData) {
+        if group.as_ref() != "Properties" {
+            return;
+        }
+
+        self.properties.push(value.clone());
+    }
+
+    fn rename_property(&mut self, group: Box<str>, prop_id: &ID, new_name: Box<str>) {
+        if group.as_ref() != "Properties" {
+            return;
+        }
+
+        let property_maybe = self.properties.iter_mut().find(|prop| prop.id == *prop_id);
+
+        if let Some(property) = property_maybe {
+            property.name = new_name;
+        }
+    }
+
+    fn remove_property(&mut self, group: Box<str>, prop_id: &ID) {
+        if group.as_ref() != "Properties" {
+            return;
+        }
+
+        let _ = self.properties.find_pop(|prop| prop.id == *prop_id);
     }
 }

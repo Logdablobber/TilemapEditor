@@ -101,7 +101,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for TilesetCanvas {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         _style: &iced::advanced::renderer::Style,
-        layout: iced::advanced::Layout<'_>,
+        _layout: iced::advanced::Layout<'_>,
         _cursor: iced::advanced::mouse::Cursor,
         viewport: &Rectangle
     ) {

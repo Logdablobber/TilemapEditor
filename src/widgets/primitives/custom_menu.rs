@@ -19,7 +19,7 @@ use iced::{
         graphics::geometry,
         layout,
         overlay,
-        renderer::{ self, Quad },
+        renderer::{ self },
         text,
         widget::{ Tree, tree },
     },
@@ -30,7 +30,8 @@ use iced::{
 };
 
 use crate::{
-    log, theme::Theme, widgets::primitives::{
+    theme::Theme,
+    widgets::primitives::{
         custom_container::{ self, DynamicBackground, DynamicBorder },
         custom_scrollable::{ self, CustomScrollable },
     },
@@ -238,7 +239,7 @@ impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
 {
     fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
         let space_below = bounds.height - (self.position.y + self.target_height);
-		// TODO: Potentially add back having the list above?
+        // TODO: Potentially add back having the list above?
 
         let limits = layout::Limits
             ::new(Size::ZERO, Size::new(bounds.width - self.position.x, space_below))
@@ -500,8 +501,8 @@ impl<T, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
                 custom_container::draw_background(
                     renderer,
                     &style.selected_background,
-					style.shadow,
-					style.snap,
+                    style.shadow,
+                    style.snap,
                     &(Rectangle {
                         x: bounds.x + border_size.left,
                         width: bounds.width - border_size.left - border_size.right,

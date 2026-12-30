@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 bitvec = "1.1.1"
 chrono = "0.4.45"
+derivative = "2.2.0"
 dyn-clone = "1.0.20"
 extfn = "0.1.3"
 iced = { version = "0.14.0", features = ["advanced", "image", "debug", "svg", "canvas"] }
@@ -15,6 +16,7 @@ linked-hash-map = "0.5.6"
 num-traits = "0.2.19"
 pathdiff = "0.2.3"
 rand = "0.10.3"
+rand_seeder = "0.5.0"
 regex = "1.13.1"
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive", "rc"] }

@@ -11,7 +11,7 @@ use crate::{
     utils::id::ID,
     widgets::{
         operations::tilemap_operations,
-        property_editor::property::{ HasProperties, PropertyData },
+        property_editor::property::{ HasProperties, PropertyEvent },
         tilemap_canvas::TilemapCanvas,
     },
 };
@@ -35,8 +35,7 @@ pub enum TilemapEvent {
     SetBrushIndex(usize),
     SetBrush(Rc<RefCell<Box<dyn TileBrush>>>),
 
-    UpdateProperty(ID, PropertyData),
-    ToggleGroupOpen(ID, String),
+    Property(PropertyEvent),
 }
 
 unsafe impl Send for TilemapEvent {}
@@ -118,16 +117,16 @@ impl Editor {
             }
             TilemapEvent::SetActiveLayerIndex(index) => {
                 let world = self.world.borrow();
-				let layers = world.layer_definitions.borrow();
+                let layers = world.layer_definitions.borrow();
 
                 let layer = layers.get_layer(index);
 
-				self.map_selection.selected_layer = Some(layer.id);
+                self.map_selection.selected_layer = Some(layer.id);
 
-				drop(layers);
-				drop(world);
+                drop(layers);
+                drop(world);
 
-				return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
+                return self.update(Message::Tilemap(TilemapEvent::ResetDragSelection));
             }
             TilemapEvent::SetLayerEnabled(id, enabled) => {
                 if self.map_selection.selected_map.is_none() {
@@ -231,22 +230,84 @@ impl Editor {
                 );
             }
 
-            TilemapEvent::UpdateProperty(id, property) => {
-                let mut world = self.world.borrow_mut();
+            TilemapEvent::Property(property_event) => {
+                match property_event {
+                    PropertyEvent::UpdateProperty(id, property) => {
+                        let mut world = self.world.borrow_mut();
 
-                if let Some(map) = world.get_map_mut(id) {
-                    map.update_property(&property);
-                } else {
-                    log_err!("Tried to update map '{id}' but it doesn't exist");
-                }
-            }
-            TilemapEvent::ToggleGroupOpen(id, group) => {
-                let mut world = self.world.borrow_mut();
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.update_property(&property);
+                        } else {
+                            log_err!("Tried to update map '{id}' but the map doesn't exist");
+                        }
+                    }
+                    PropertyEvent::ToggleOpened(id, group) => {
+                        let mut world = self.world.borrow_mut();
 
-                if let Some(map) = world.get_map_mut(id) {
-                    map.toggle_group_open(group);
-                } else {
-                    log_err!("Tried to update map '{id}' but it doesn't exist");
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.toggle_group_open(group);
+                        } else {
+                            log_err!("Tried to update map '{id}' but the map doesn't exist");
+                        }
+                    }
+                    PropertyEvent::EnableEditing(id, group) => {
+                        let mut world = self.world.borrow_mut();
+
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.enable_editing(group);
+                        } else {
+                            log_err!("Tried to enable editing for map '{id}' but the map doesn't exist");
+                        }
+                    }
+                    PropertyEvent::DisableEditing(id, group) => {
+                        let mut world = self.world.borrow_mut();
+
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.disable_editing(group);
+                        } else {
+                            log_err!("Tried to disable editing for map '{id}' but the map doesn't exist");
+                        }
+                    }
+					PropertyEvent::ResetEditing => {
+						let mut world = self.world.borrow_mut();
+
+						for map in &mut world.tilemaps {
+							map.reset_editing();
+						}
+					}
+                    PropertyEvent::AddProperty(id, group, value) => {
+                        let mut world = self.world.borrow_mut();
+
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.add_property(group, &value);
+                        } else {
+                            log_err!(
+                                "Tried to add property to map '{id}' but the map doesn't exist"
+                            );
+                        }
+                    }
+                    PropertyEvent::RenameProperty(id, group, prop_id, new_name) => {
+                        let mut world = self.world.borrow_mut();
+
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.rename_property(group, &prop_id, new_name);
+                        } else {
+                            log_err!(
+                                "Tried to rename property in map '{id}' but the map doesn't exist"
+                            );
+                        }
+                    }
+                    PropertyEvent::RemoveProperty(id, group, prop_id) => {
+                        let mut world = self.world.borrow_mut();
+
+                        if let Some(map) = world.get_map_mut(id) {
+                            map.remove_property(group, &prop_id);
+                        } else {
+                            log_err!(
+                                "Tried to remove property from map '{id}' but the map doesn't exist"
+                            );
+                        }
+                    }
                 }
             }
         }

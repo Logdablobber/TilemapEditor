@@ -52,7 +52,7 @@ pub fn view<'a>(
                 checkbox::<Message, Theme, Renderer>(enabled).on_toggle(move |value|
                     Message::Tilemap(TilemapEvent::SetLayerEnabled(layer_id.clone(), value))
                 ),
-                text(name)
+                text(name.to_string())
             ]
         )
             .style(move |theme: &Theme| {

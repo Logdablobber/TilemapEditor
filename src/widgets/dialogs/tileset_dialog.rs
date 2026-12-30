@@ -11,15 +11,30 @@ use iced::{
 
 use crate::{
     ASSETS, Message, load_tileset, log, theme::Theme, tilemap::tilemap_world::TilemapWorld, tilesets::tileset::TilesetData, updating::{
-        dialog::{ DialogsEvent, TilesetDialogEvent },
-        state::StateEvent,
-        tileset::TilesetEvent,
+        dialog::{ DialogEvent, DialogsEvent }, state::StateEvent, tileset::TilesetEvent,
     }, utils::globals, widgets::{
         dialog_panel::Dialog, operations::list_operations, primitives::{
             custom_container::{custom_container, inset_content_container}, custom_scrollable::custom_scrollable, default_button::default_button, reorderable_list::ReorderableList,
-        }, property_editor::{ property::HasProperties as _, property_editor },
+        }, property_editor::{ property::{HasProperties as _, PropertyEvent}, property_editor },
     },
 };
+
+
+#[derive(Debug, Clone)]
+pub enum TilesetDialogEvent
+{
+    NewItem,
+    AddItem(TilesetData),
+
+    SelectItem(usize),
+
+    Save,
+    Saved(Vec<usize>),
+
+    Property(PropertyEvent)
+}
+
+impl DialogEvent for TilesetDialogEvent {}
 
 pub struct TilesetDialog {
     pub selected_index: usize,
@@ -105,6 +120,16 @@ impl Dialog for TilesetDialog {
             .into()
     }
 
+	fn deinit(&mut self) -> Task<Message> {
+        Task::done(
+            Message::Dialog(
+                DialogsEvent::UpdateDialog(
+                    Arc::new(TilesetDialogEvent::Property(PropertyEvent::ResetEditing))
+                )
+            )
+        )
+    }
+
     fn update(&mut self, event: &dyn std::any::Any) -> Task<Message> {
         let tileset_event_maybe = event.downcast_ref::<TilesetDialogEvent>();
 
@@ -160,21 +185,9 @@ impl Dialog for TilesetDialog {
                         .chain(Task::done(Message::Dialog(DialogsEvent::CloseDialogs)))
                         .chain(Task::done(Message::State(StateEvent::SaveState)));
                 }
-                TilesetDialogEvent::UpdateProperty(id, property) => {
-                    for tileset in &mut self.tilesets {
-                        if tileset.id == *id {
-                            tileset.update_property(property);
-                            break;
-                        }
-                    }
-                }
-                TilesetDialogEvent::ToggleOpened(id, group) => {
-                    for tileset in &mut self.tilesets {
-                        if tileset.id == *id {
-                            tileset.toggle_group_open(group.clone());
-                        }
-                    }
-                }
+                TilesetDialogEvent::Property(property_event) => {
+					property_event.apply(&mut self.tilesets);
+				}
             }
         }
 

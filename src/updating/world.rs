@@ -1,7 +1,22 @@
 use iced::{ Point, Rectangle, Size, Task, advanced::widget::operate, widget::Id };
 
 use crate::{
-    Editor, Message, log, log_err, tilemap::tilemap::Tilemap, updating::{ state::StateEvent::{ self }, tilemap::TilemapEvent, tileset::TilesetEvent }, utils::{ extensions::rectangle::overlaps, globals, id::{ self, ID } }, widgets::{ operations::tilemap_operations, property_editor::property::{HasProperties, PropertyData}, tilemap_canvas::ResizeDrag },
+    Editor,
+    Message,
+    log,
+    log_err,
+    tilemap::tilemap::Tilemap,
+    updating::{
+        state::StateEvent::{ self },
+        tilemap::TilemapEvent::{ self },
+        tileset::TilesetEvent,
+    },
+    utils::{ extensions::rectangle::overlaps, globals, id::ID },
+    widgets::{
+        operations::tilemap_operations,
+        property_editor::property::{ HasProperties, PropertyEvent },
+        tilemap_canvas::ResizeDrag,
+    },
 };
 
 #[derive(Debug, Clone)]
@@ -25,8 +40,7 @@ pub enum WorldEvent {
     SaveToFile(bool),
     LoadFromFile,
 
-	UpdateProperty(PropertyData),
-	ToggleGroupOpen(String)
+    Property(PropertyEvent),
 }
 
 impl Editor {
@@ -88,16 +102,16 @@ impl Editor {
                     }
 
                     let mut new_map = Tilemap::new(
-                        "New Map".to_string(),
+                        "New Map".into(),
                         ID::unique(),
                         x,
                         y,
                         globals::DEFAULT_MAP_WIDTH,
                         globals::DEFAULT_MAP_HEIGHT,
-						self.current_depth,
-						vec![],
+                        self.current_depth,
                         vec![],
-					);
+                        vec![]
+                    );
 
                     map_id = new_map.id;
 
@@ -117,6 +131,16 @@ impl Editor {
             WorldEvent::OverThreshold(direction) => {
                 self.editing_world = !direction;
                 log!("Editing world: {}", self.editing_world);
+
+                if !self.editing_world {
+                    return Task::done(
+                        Message::World(WorldEvent::Property(PropertyEvent::ResetEditing))
+                    ).chain(
+                        Task::done(
+                            Message::Tilemap(TilemapEvent::Property(PropertyEvent::ResetEditing))
+                        )
+                    );
+                }
             }
             WorldEvent::SelectMap(id) => {
                 let world = self.world.borrow();
@@ -160,16 +184,36 @@ impl Editor {
                 }
             }
 
-			WorldEvent::UpdateProperty(ref property) => {
-				let mut world = self.world.borrow_mut();
+            WorldEvent::Property(property_event) => {
+                let mut world = self.world.borrow_mut();
 
-				world.update_property(property);
-			}
-			WorldEvent::ToggleGroupOpen(group) => {
-				let mut world = self.world.borrow_mut();
-
-				world.toggle_group_open(group);
-			}
+                match property_event {
+                    PropertyEvent::UpdateProperty(_id, value) => {
+                        world.update_property(&value);
+                    }
+                    PropertyEvent::ToggleOpened(_id, group) => {
+                        world.toggle_group_open(group);
+                    }
+                    PropertyEvent::EnableEditing(_id, group) => {
+                        world.enable_editing(group);
+                    }
+                    PropertyEvent::DisableEditing(_id, group) => {
+                        world.disable_editing(group);
+                    }
+                    PropertyEvent::ResetEditing => {
+                        world.reset_editing();
+                    }
+                    PropertyEvent::AddProperty(_id, group, value) => {
+                        world.add_property(group, &value);
+                    }
+                    PropertyEvent::RenameProperty(_id, group, prop_id, new_name) => {
+                        world.rename_property(group, &prop_id, new_name);
+                    }
+                    PropertyEvent::RemoveProperty(_id, group, prop_id) => {
+                        world.remove_property(group, &prop_id);
+                    }
+                }
+            }
         }
 
         Task::none()

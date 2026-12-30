@@ -18,7 +18,7 @@ use iced::{
         Shell,
         Text,
         Widget,
-        graphics::geometry::{ self, frame::Backend as _ },
+        graphics::geometry::{ self },
         layout,
         renderer,
         text::{ self, paragraph },
@@ -29,14 +29,13 @@ use iced::{
     mouse,
     overlay,
     touch,
-    widget::{ button, canvas, svg },
+    widget::{ button, canvas },
     window,
 };
 
 use crate::{
     ASSETS,
     brush::tile_brush::DynamicIcon,
-    log,
     theme::Theme,
     utils::globals,
     widgets::primitives::{
@@ -666,7 +665,7 @@ impl<'a, T, L, V, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
         tree: &'b mut Tree,
         layout: Layout<'_>,
         renderer: &Renderer,
-        viewport: &Rectangle,
+        _viewport: &Rectangle,
         translation: Vector
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
         let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();

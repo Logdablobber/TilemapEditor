@@ -14,30 +14,36 @@ use image::Pixel;
 use num_traits::Zero;
 use serde::{ Deserialize, Serialize };
 use smart_default::SmartDefault;
+use derivative::Derivative;
 
 use crate::{
     Message,
     log_err,
     tilesets::tile_animation::TileAnimation,
-    updating::dialog::{ DialogsEvent, TilesetDialogEvent },
+    updating::dialog::DialogsEvent,
     utils::{
-        extensions::vector::as_point as _,
+        extensions::{ vec::find_pop as _, vector::as_point as _ },
         file::FileConstraint,
         globals,
         id::ID,
         image_loader::{ ImageLoader, ImgBuffer },
     },
-    widgets::property_editor::property::{
-        HasProperties,
-        PropertyData,
-        PropertyGroup,
-        PropertyType,
+    widgets::{
+        dialogs::tileset_dialog::TilesetDialogEvent,
+        property_editor::property::{
+            HasProperties,
+            PropertyData,
+            PropertyEvent,
+            PropertyGroup,
+            PropertyValue,
+        },
     },
 };
 
-#[derive(Debug, SmartDefault, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Derivative, SmartDefault, Serialize, Deserialize)]
+#[derivative(Debug, Clone, PartialEq, Hash, Eq)]
 pub struct TilesetData {
-    pub name: String,
+    pub name: Box<str>,
     pub id: ID,
     /// If a initialization of a [`Tileset`] is attempted when this is [`None`], the [`Tileset::new`] method will return [`None`]
     pub source_file: Option<PathBuf>,
@@ -50,11 +56,20 @@ pub struct TilesetData {
     #[serde(skip)]
     #[default(true)]
     properties_open: bool,
+    #[serde(skip)]
+    #[default(true)]
+    custom_properties_open: bool,
+    #[serde(skip)]
+    #[default(false)]
+    editing_properties: bool,
+    #[derivative(Hash = "ignore")]
+    #[derivative(PartialEq = "ignore")]
+    pub properties: Vec<PropertyData>,
 }
 
 impl TilesetData {
     pub fn new(
-        name: String,
+        name: Box<str>,
         id: ID,
         source_file: Option<PathBuf>,
         tile_width: u32,
@@ -74,32 +89,30 @@ impl TilesetData {
         }
     }
 
-    fn on_modified(id: ID, value: PropertyData) -> Message {
-        Message::Dialog(
-            DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::UpdateProperty(id, value)))
-        )
-    }
-
-    fn on_open_toggled(id: ID, group: String) -> Message {
-        Message::Dialog(
-            DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::ToggleOpened(id, group)))
-        )
+    fn property_event(event: PropertyEvent) -> Message {
+        Message::Dialog(DialogsEvent::UpdateDialog(Arc::new(TilesetDialogEvent::Property(event))))
     }
 }
 
 impl HasProperties for TilesetData {
+    fn get_id(&self) -> ID {
+        self.id.clone()
+    }
+
     fn get_properties(&self, _override_id: Option<ID>) -> Vec<PropertyGroup> {
         vec![
             PropertyGroup::new(
                 "Tileset",
                 self.id.clone(),
                 self.properties_open,
+                false,
+                false,
                 vec![
-                    PropertyData::new("Name", PropertyType::String(self.name.clone()), true),
-                    PropertyData::new("Id", PropertyType::String(self.id.to_string()), false),
+                    PropertyData::new("Name", PropertyValue::String(self.name.clone()), true),
+                    PropertyData::new("Id", PropertyValue::String(self.id.to_string().into_boxed_str()), false),
                     PropertyData::new(
                         "File",
-                        PropertyType::File(
+                        PropertyValue::File(
                             self.source_file.clone(),
                             vec![FileConstraint::new("Tileset", globals::TILESET_FILE_FORMATS)]
                         ),
@@ -108,31 +121,39 @@ impl HasProperties for TilesetData {
                     // TODO: add tileset image preview
                     PropertyData::new(
                         "Tile Width",
-                        PropertyType::Uint(self.tile_width.to_string()),
+                        PropertyValue::Uint(self.tile_width.to_string().into_boxed_str()),
                         true
                     ),
                     PropertyData::new(
                         "Tile Height",
-                        PropertyType::Uint(self.tile_height.to_string()),
+                        PropertyValue::Uint(self.tile_height.to_string().into_boxed_str()),
                         true
                     )
                 ],
-                Self::on_open_toggled,
-                Self::on_modified
+                Self::property_event
+            ),
+            PropertyGroup::new(
+                "Properties",
+                self.id.clone(),
+                self.custom_properties_open,
+                true,
+                self.editing_properties,
+                self.properties.clone(),
+                Self::property_event
             )
         ]
     }
 
     fn update_property(&mut self, value: &PropertyData) -> bool {
-        match value.name.as_str() {
+        match value.name.as_ref() {
             "Name" => {
-                if let PropertyType::String(name) = &value.value {
+                if let PropertyValue::String(name) = &value.value {
                     self.name = name.clone();
                     return true;
                 }
             }
             "File" => {
-                if let PropertyType::File(file, _) = &value.value {
+                if let PropertyValue::File(file, _) = &value.value {
                     if file.is_some() {
                         self.source_file = file.clone();
                         return true;
@@ -140,18 +161,27 @@ impl HasProperties for TilesetData {
                 }
             }
             "Tile Width" => {
-                if let PropertyType::Uint(width) = &value.value {
+                if let PropertyValue::Uint(width) = &value.value {
                     self.tile_width = width.parse().unwrap_or_default();
                     return true;
                 }
             }
             "Tile Height" => {
-                if let PropertyType::Uint(height) = &value.value {
+                if let PropertyValue::Uint(height) = &value.value {
                     self.tile_height = height.parse().unwrap_or_default();
                     return true;
                 }
             }
             _ => {
+                let property_maybe = self.properties
+                    .iter_mut()
+                    .find(|property| property.id == value.id);
+
+                if let Some(property) = property_maybe {
+                    property.value = value.value.clone();
+                    return true;
+                }
+
                 log_err!("Unknown tileset property '{}'", value.name);
             }
         }
@@ -159,10 +189,64 @@ impl HasProperties for TilesetData {
         return false;
     }
 
-    fn toggle_group_open(&mut self, group: String) {
-        if group == "Tileset" {
-            self.properties_open = !self.properties_open;
+    fn toggle_group_open(&mut self, group: Box<str>) {
+        match group.as_ref() {
+            "Tileset" => {
+                self.properties_open = !self.properties_open;
+            }
+            "Properties" => {
+                self.custom_properties_open = !self.custom_properties_open;
+            }
+			_ => { }
         }
+    }
+
+	fn enable_editing(&mut self, group: Box<str>) {
+		if group.as_ref() != "Properties" {
+			return;
+		}
+
+		self.editing_properties = true;
+	}
+
+	fn disable_editing(&mut self, group: Box<str>) {
+		if group.as_ref() != "Properties" {
+			return;
+		}
+
+		self.editing_properties = false;
+	}
+
+	fn reset_editing(&mut self) {
+		self.editing_properties = false;
+	}
+
+    fn add_property(&mut self, group: Box<str>, value: &PropertyData) {
+        if group.as_ref() != "Properties" {
+            return;
+        }
+
+        self.properties.push(value.clone());
+    }
+
+    fn rename_property(&mut self, group: Box<str>, prop_id: &ID, new_name: Box<str>) {
+        if group.as_ref() != "Properties" {
+            return;
+        }
+
+        let property_maybe = self.properties.iter_mut().find(|prop| prop.id == *prop_id);
+
+        if let Some(property) = property_maybe {
+            property.name = new_name;
+        }
+    }
+
+    fn remove_property(&mut self, group: Box<str>, prop_id: &ID) {
+        if group.as_ref() != "Properties" {
+            return;
+        }
+
+        let _ = self.properties.find_pop(|prop| prop.id == *prop_id);
     }
 }
 
@@ -306,7 +390,7 @@ impl Tileset {
         let rows = source.source.height() / tile_height;
 
         return Self {
-            name: data.name.into_boxed_str(),
+            name: data.name,
             id: data.id,
             cols: cols,
             rows: rows,
@@ -410,7 +494,7 @@ impl std::fmt::Display for TilesetData {
 impl From<&Tileset> for TilesetData {
     fn from(value: &Tileset) -> Self {
         Self {
-            name: value.name.clone().into_string(),
+            name: value.name.clone(),
             id: value.id,
             source_file: Some(value.image.source_file.to_owned()),
             tile_height: value.tile_height,

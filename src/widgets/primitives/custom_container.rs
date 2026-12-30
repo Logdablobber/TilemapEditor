@@ -1,33 +1,50 @@
 use iced::{
-    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow,
-    Size, Vector,
+    Background,
+    Border,
+    Color,
+    Element,
+    Event,
+    Length,
+    Padding,
+    Pixels,
+    Point,
+    Rectangle,
+    Shadow,
+    Size,
+    Vector,
     advanced::{
-        Clipboard, Layout, Shell, Widget, layout, overlay,
-        renderer::{self, Quad},
-        widget::{Operation, Tree, tree},
+        Clipboard,
+        Layout,
+        Shell,
+        Widget,
+        layout,
+        overlay,
+        renderer::{ self, Quad },
+        widget::{ Operation, Tree, tree },
     },
-    alignment, mouse,
-    widget::{self, Id},
+    alignment,
+    mouse,
+    widget::{ self, Id },
 };
 
-use crate::{log, theme::Theme, utils::extensions::point::as_vector};
+use crate::{ theme::Theme, utils::extensions::point::as_vector };
 
 pub fn custom_container<'a, Message, Theme, Renderer>(
-    contents: impl Into<Element<'a, Message, Theme, Renderer>>,
-) -> CustomContainer<'a, Message, Theme, Renderer>
-where
-    Message: Clone + 'a,
-    Theme: Catalog + 'a,
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
+    contents: impl Into<Element<'a, Message, Theme, Renderer>>
+)
+    -> CustomContainer<'a, Message, Theme, Renderer>
+    where
+        Message: Clone + 'a,
+        Theme: Catalog + 'a,
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     CustomContainer::new(contents)
 }
 
 pub struct CustomContainer<'a, Message, Theme, Renderer = iced::Renderer>
-where
-    Theme: Catalog,
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
-{
+    where
+        Theme: Catalog,
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer {
     id: Option<Id>,
     padding: Padding,
     width: Length,
@@ -43,12 +60,12 @@ where
 }
 
 impl<'a, Message, Theme, Renderer> CustomContainer<'a, Message, Theme, Renderer>
-where
-    Theme: Catalog,
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
+    where
+        Theme: Catalog,
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     pub fn new(
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        content: impl Into<Element<'a, Message, Theme, Renderer>>
     ) -> CustomContainer<'a, Message, Theme, Renderer> {
         let content = content.into();
         let size = content.as_widget().size_hint();
@@ -187,8 +204,7 @@ where
     /// Sets the style of the [`CustomContainer`].
     #[must_use]
     pub fn style(mut self, style: impl (Fn(&Theme) -> Style) + 'a) -> Self
-    where
-        Theme::Class<'a>: From<StyleFn<'a, Theme>>,
+        where Theme::Class<'a>: From<StyleFn<'a, Theme>>
     {
         self.class = (Box::new(style) as StyleFn<'a, Theme>).into();
         self
@@ -204,9 +220,9 @@ where
 
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for CustomContainer<'a, Message, Theme, Renderer>
-where
-    Theme: Catalog,
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
+    where
+        Theme: Catalog,
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     fn tag(&self) -> tree::Tag {
         self.content.as_widget().tag()
@@ -235,7 +251,7 @@ where
         &mut self,
         tree: &mut Tree,
         renderer: &Renderer,
-        limits: &layout::Limits,
+        limits: &layout::Limits
     ) -> layout::Node {
         widget::container::layout(
             limits,
@@ -246,7 +262,7 @@ where
             self.padding,
             self.horizontal_alignment,
             self.vertical_alignment,
-            |limits| self.content.as_widget_mut().layout(tree, renderer, limits),
+            |limits| self.content.as_widget_mut().layout(tree, renderer, limits)
         )
     }
 
@@ -255,18 +271,15 @@ where
         tree: &mut Tree,
         layout: Layout<'_>,
         renderer: &Renderer,
-        operation: &mut dyn Operation,
+        operation: &mut dyn Operation
     ) {
         operation.container(self.id.as_ref(), layout.bounds());
         operation.traverse(
             &mut (|operation| {
-                self.content.as_widget_mut().operate(
-                    tree,
-                    layout.children().next().unwrap(),
-                    renderer,
-                    operation,
-                );
-            }),
+                self.content
+                    .as_widget_mut()
+                    .operate(tree, layout.children().next().unwrap(), renderer, operation);
+            })
         );
     }
 
@@ -279,18 +292,20 @@ where
         renderer: &Renderer,
         clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        viewport: &Rectangle,
+        viewport: &Rectangle
     ) {
-        self.content.as_widget_mut().update(
-            tree,
-            event,
-            layout.children().next().unwrap(),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        self.content
+            .as_widget_mut()
+            .update(
+                tree,
+                event,
+                layout.children().next().unwrap(),
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport
+            );
     }
 
     fn mouse_interaction(
@@ -299,15 +314,11 @@ where
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
-        renderer: &Renderer,
+        renderer: &Renderer
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            tree,
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .as_widget()
+            .mouse_interaction(tree, layout.children().next().unwrap(), cursor, viewport, renderer)
     }
 
     fn draw(
@@ -318,7 +329,7 @@ where
         renderer_style: &renderer::Style,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
-        viewport: &Rectangle,
+        viewport: &Rectangle
     ) {
         let bounds = layout.bounds();
         let style = Catalog::style(theme, &self.class);
@@ -326,30 +337,23 @@ where
         let clipped_bounds = draw_borders(renderer, viewport, &bounds, &style);
 
         if let Some(clipped_viewport) = clipped_bounds.intersection(viewport) {
-            renderer.with_layer(
-                if self.clip {
-                    clipped_viewport
-                } else {
-                    *viewport
-                },
-                |renderer| {
-                    self.content.as_widget().draw(
-                        tree,
-                        renderer,
-                        theme,
-                        &(renderer::Style {
-                            text_color: self.text_color.unwrap_or(renderer_style.text_color),
-                        }),
-                        layout.children().next().unwrap(),
-                        cursor,
-                        if self.clip {
-                            &clipped_viewport
-                        } else {
-                            viewport
-                        },
-                    );
-                },
-            );
+            renderer.with_layer(if self.clip { clipped_viewport } else { *viewport }, |renderer| {
+                self.content.as_widget().draw(
+                    tree,
+                    renderer,
+                    theme,
+                    &(renderer::Style {
+                        text_color: self.text_color.unwrap_or(renderer_style.text_color),
+                    }),
+                    layout.children().next().unwrap(),
+                    cursor,
+                    if self.clip {
+                        &clipped_viewport
+                    } else {
+                        viewport
+                    }
+                );
+            });
         }
     }
 
@@ -359,24 +363,20 @@ where
         layout: Layout<'b>,
         renderer: &Renderer,
         viewport: &Rectangle,
-        translation: Vector,
+        translation: Vector
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
-            tree,
-            layout.children().next().unwrap(),
-            renderer,
-            viewport,
-            translation,
-        )
+        self.content
+            .as_widget_mut()
+            .overlay(tree, layout.children().next().unwrap(), renderer, viewport, translation)
     }
 }
 
 impl<'a, Message, Theme, Renderer> Into<Element<'a, Message, Theme, Renderer>>
     for CustomContainer<'a, Message, Theme, Renderer>
-where
-    Message: Clone + 'a,
-    Theme: Catalog + 'a,
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a,
+    where
+        Message: Clone + 'a,
+        Theme: Catalog + 'a,
+        Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'a
 {
     fn into(self) -> Element<'a, Message, Theme, Renderer> {
         Element::new(self)
@@ -387,10 +387,9 @@ pub fn draw_borders<'b, Renderer>(
     renderer: &mut Renderer,
     viewport: &Rectangle,
     bounds: &Rectangle,
-    style: &Style,
+    style: &Style
 ) -> Rectangle
-where
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b,
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b
 {
     if style.background.is_none() {
         return *bounds;
@@ -413,7 +412,7 @@ where
                                 snap: style.snap,
                                 ..Default::default()
                             },
-                            Color::WHITE,
+                            Color::WHITE
                         );
                     }
 
@@ -432,13 +431,13 @@ where
                                         pos,
                                         Size::new(
                                             bounds.width - top_left_inset - bottom_right_inset,
-                                            bounds.height - top_left_inset - bottom_right_inset,
-                                        ),
+                                            bounds.height - top_left_inset - bottom_right_inset
+                                        )
                                     ),
                                     snap: style.snap,
                                     ..Default::default()
                                 },
-                                bottom_right,
+                                bottom_right
                             );
 
                             bottom_right_inset += border.width;
@@ -453,13 +452,13 @@ where
                                             pos,
                                             Size::new(
                                                 bounds.width - top_left_inset - bottom_right_inset,
-                                                bounds.height - top_left_inset - bottom_right_inset,
-                                            ),
+                                                bounds.height - top_left_inset - bottom_right_inset
+                                            )
                                         ),
                                         snap: style.snap,
                                         ..Default::default()
                                     },
-                                    top_left,
+                                    top_left
                                 );
                             }
 
@@ -471,7 +470,7 @@ where
                     pos = iced::Point::new(top_left_inset, top_left_inset) + offset;
                     size = Size::new(
                         bounds.width - top_left_inset - bottom_right_inset,
-                        bounds.height - top_left_inset - bottom_right_inset,
+                        bounds.height - top_left_inset - bottom_right_inset
                     );
 
                     draw_background(
@@ -480,7 +479,7 @@ where
                         Shadow::default(),
                         style.snap,
                         &Rectangle::new(pos - offset, size),
-                        &(*viewport - offset),
+                        &(*viewport - offset)
                     );
                 });
             });
@@ -494,13 +493,13 @@ where
                 style.shadow,
                 style.snap,
                 bounds,
-                viewport,
+                viewport
             );
 
             let pos = Point::new(border.width, border.width);
             let size = Size::new(
                 bounds.width - border.width * 2.0,
-                bounds.height - border.width * 2.0,
+                bounds.height - border.width * 2.0
             );
 
             return Rectangle::new(pos, size);
@@ -512,7 +511,7 @@ where
                 style.shadow,
                 style.snap,
                 bounds,
-                viewport,
+                viewport
             );
 
             return *bounds;
@@ -526,9 +525,9 @@ pub fn draw_background<'b, Renderer>(
     shadow: Shadow,
     snap: bool,
     bounds: &Rectangle,
-    viewport: &Rectangle,
-) where
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b,
+    viewport: &Rectangle
+)
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer + 'b
 {
     match background {
         DynamicBackground::Normal(background) => {
@@ -540,7 +539,7 @@ pub fn draw_background<'b, Renderer>(
                         snap: snap,
                         ..Default::default()
                     },
-                    *background,
+                    *background
                 );
             });
         }
@@ -557,9 +556,9 @@ pub fn dither_rect<'b, Renderer>(
     snap: bool,
     shadow: Shadow,
     bounds: &Rectangle,
-    viewport: &Rectangle,
-) where
-    Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer,
+    viewport: &Rectangle
+)
+    where Renderer: iced::advanced::Renderer + iced::advanced::graphics::geometry::Renderer
 {
     let dither_size = Size::new(dither.dither_size, dither.dither_size);
 
@@ -572,7 +571,7 @@ pub fn dither_rect<'b, Renderer>(
                     snap: snap,
                     ..Default::default()
                 },
-                dither.background,
+                dither.background
             );
 
             for y in 0..(bounds.height / dither_size.height).ceil() as i32 {
@@ -585,12 +584,12 @@ pub fn dither_rect<'b, Renderer>(
                         Quad {
                             bounds: Rectangle::new(
                                 Point::new(x_f32 * dither_size.width, y_f32 * dither_size.height),
-                                dither_size,
+                                dither_size
                             ),
                             snap: snap,
                             ..Default::default()
                         },
-                        dither.dither_color,
+                        dither.dither_color
                     );
                 }
             }
@@ -756,10 +755,7 @@ pub fn inset_container(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(theme.background.into()),
-        border: theme
-            .inset_border
-            .clone()
-            .unwrap_or_else(|| theme.default_border.clone()),
+        border: theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone()),
         shadow: theme.container_shadow,
         snap: theme.snap,
     }
@@ -769,10 +765,7 @@ pub fn extruded_container(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(theme.background.into()),
-        border: theme
-            .extruded_border
-            .clone()
-            .unwrap_or_else(|| theme.default_border.clone()),
+        border: theme.extruded_border.clone().unwrap_or_else(|| theme.default_border.clone()),
         shadow: theme.container_shadow,
         snap: theme.snap,
     }
@@ -783,12 +776,11 @@ pub fn extruded_container2(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(theme.background.into()),
-        border: theme.extruded_border2.clone().unwrap_or_else(|| {
-            theme
-                .extruded_border
-                .clone()
-                .unwrap_or_else(|| theme.default_border.clone())
-        }),
+        border: theme.extruded_border2
+            .clone()
+            .unwrap_or_else(|| {
+                theme.extruded_border.clone().unwrap_or_else(|| theme.default_border.clone())
+            }),
         shadow: theme.container_shadow,
         snap: theme.snap,
     }
@@ -798,12 +790,11 @@ pub fn inset_content_container(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(theme.content_background.into()),
-        border: theme.inset_content_border.clone().unwrap_or_else(|| {
-            theme
-                .inset_border
-                .clone()
-                .unwrap_or_else(|| theme.default_border.clone())
-        }),
+        border: theme.inset_content_border
+            .clone()
+            .unwrap_or_else(|| {
+                theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
+            }),
         shadow: theme.container_shadow,
         snap: theme.snap,
     }
@@ -813,12 +804,11 @@ pub fn transparent_content_container(theme: &Theme) -> Style {
     Style {
         text_color: Some(theme.text_color),
         background: Some(Color::TRANSPARENT.into()),
-        border: theme.inset_content_border.clone().unwrap_or_else(|| {
-            theme
-                .inset_border
-                .clone()
-                .unwrap_or_else(|| theme.default_border.clone())
-        }),
+        border: theme.inset_content_border
+            .clone()
+            .unwrap_or_else(|| {
+                theme.inset_border.clone().unwrap_or_else(|| theme.default_border.clone())
+            }),
         shadow: theme.container_shadow,
         snap: theme.snap,
     }
